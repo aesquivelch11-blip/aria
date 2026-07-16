@@ -72,7 +72,7 @@ export function DailyCheckInCard() {
                     onClick={() => handleLog(sys.id, level)}
                     className={cn(
                       "flex-1 rounded-button border px-2 py-1.5 text-center transition-[background-color,border-color,color] duration-200",
-                      isHit ? "border-accent bg-accent text-accent-foreground" : "border-border bg-surface text-text-secondary hover:border-accent/50"
+                      isHit ? "motion-glow-pulse border-accent bg-accent text-accent-foreground" : "border-border bg-surface text-text-secondary hover:border-accent/50"
                     )}
                   >
                     <span className="block text-xs font-bold">{level}</span>
