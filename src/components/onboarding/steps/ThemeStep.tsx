@@ -33,6 +33,17 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
           <span className="text-sm text-text">Light</span>
         </button>
       </div>
+      <label className="mb-6 flex items-center justify-center gap-3">
+        <input
+          type="checkbox"
+          defaultChecked={localStorage.getItem("aria-ambience") !== "off"}
+          onChange={(event) =>
+            localStorage.setItem("aria-ambience", event.target.checked ? "rain" : "off")
+          }
+          className="h-5 w-5 rounded border-border accent-accent"
+        />
+        <span className="text-sm text-text">Rain on the window — a quiet ambient scene behind your work</span>
+      </label>
       <div className="text-center">
         <Button onClick={onNext}>Continue</Button>
       </div>

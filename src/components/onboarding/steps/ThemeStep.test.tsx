@@ -39,4 +39,11 @@ describe("ThemeStep ARIA", () => {
     expect(darkRadio).toHaveAttribute("aria-checked", "false");
     expect(lightRadio).toHaveAttribute("aria-checked", "true");
   });
+
+  it("offers the ambience opt-out, checked by default", () => {
+    localStorage.removeItem("aria-ambience");
+    renderWithTheme();
+    const checkbox = screen.getByRole("checkbox");
+    expect(checkbox).toBeChecked();
+  });
 });
