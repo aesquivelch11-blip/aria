@@ -44,7 +44,7 @@ export function MonthlyCheckIn({ onComplete, onCancel }: MonthlyCheckInProps) {
   const progress = `${step + 1} / ${MONTHLY_CHECKIN_QUESTIONS.length}`;
 
   return (
-    <PageContainer>
+    <PageContainer className="motion-view-enter">
       {discardDialog}
       <div className="flex items-center justify-between">
         <div>
