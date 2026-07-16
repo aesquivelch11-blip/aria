@@ -106,7 +106,7 @@
   --shadow-lift: 0 2px 6px -2px var(--shadow), 0 16px 40px -12px var(--shadow-ambient);
 }
 
-body { background-color: var(--bg); color: var(--text); font-family: var(--font-sans); margin: 0; -webkit-font-smoothing: antialiased; }
+body { background-color: var(--bg); color: var(--text); font-family: var(--font-sans); margin: 0; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 
 /* Focus ring system — one global accent outline, no stacked rings */
 :focus:not(:focus-visible) {
