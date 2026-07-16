@@ -1,5 +1,10 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { requestNotificationPermission } from "./lib/notifications";
+import { startReminderScheduler } from "./lib/reminderScheduler";
+import { applySavedHotkey } from "./lib/hotkey";
+import * as tasksRepo from "./db/repositories/tasks";
 import { ThemeProvider } from "./stores/theme";
+import { AmbienceProvider } from "./stores/ambience";
 import { AppShell } from "./components/layout/AppShell";
 import { Sidebar, ViewId } from "./components/layout/Sidebar";
 import { HomeView } from "./views/HomeView";
@@ -10,10 +15,58 @@ import { NotesView } from "./views/NotesView";
 import { CalendarView } from "./views/CalendarView";
 import { SettingsView } from "./views/SettingsView";
 import { OnboardingWizard } from "./components/onboarding/OnboardingWizard";
+import { SearchPalette } from "./components/search/SearchPalette";
+import type { SearchResult } from "./db/repositories/search";
+import type { GoalSearchTarget } from "./views/GoalsView";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ViewId>("home");
   const [onboarded, setOnboarded] = useState(() => localStorage.getItem("aria-onboarded") === "true");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [pendingNoteId, setPendingNoteId] = useState<number | null>(null);
+  const [pendingTaskId, setPendingTaskId] = useState<number | null>(null);
+  const [pendingProjectId, setPendingProjectId] = useState<number | null>(null);
+  const [pendingGoalTarget, setPendingGoalTarget] = useState<GoalSearchTarget | null>(null);
+
+  useEffect(() => {
+    if (!onboarded) return;
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void (async () => {
+      await tasksRepo.normalizeLegacyReminderTimestamps();
+      await requestNotificationPermission();
+      await applySavedHotkey();
+      if (!cancelled) cleanup = startReminderScheduler();
+    })().catch((error) => console.error("Aria startup services failed", error));
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [onboarded]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === "f") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const onOpenNote = useCallback((noteId: number) => {
+    setPendingNoteId(noteId);
+    setActiveView("notes");
+  }, []);
+
+  const onInitialNoteHandled = useCallback(() => {
+    setPendingNoteId(null);
+  }, []);
+
+  const onInitialTaskHandled = useCallback(() => setPendingTaskId(null), []);
+  const onInitialProjectHandled = useCallback(() => setPendingProjectId(null), []);
+  const onInitialGoalTargetHandled = useCallback(() => setPendingGoalTarget(null), []);
 
   if (!onboarded) {
     return (
@@ -24,15 +77,45 @@ export default function App() {
   }
 
   const views: Record<ViewId, JSX.Element> = {
-    home: <HomeView />, goals: <GoalsView />, projects: <ProjectsView />,
-    tasks: <TasksView />, notes: <NotesView />, calendar: <CalendarView />, settings: <SettingsView />,
+    home: <HomeView onOpenNote={onOpenNote} onOpenTasks={() => setActiveView("tasks")} />,
+    goals: <GoalsView initialTarget={pendingGoalTarget} onInitialTargetHandled={onInitialGoalTargetHandled} />,
+    projects: <ProjectsView initialProjectId={pendingProjectId} onInitialProjectHandled={onInitialProjectHandled} onOpenNote={onOpenNote} />,
+    tasks: <TasksView initialTaskId={pendingTaskId} onInitialTaskHandled={onInitialTaskHandled} />,
+    notes: <NotesView initialNoteId={pendingNoteId} onInitialNoteHandled={onInitialNoteHandled} />,
+    calendar: <CalendarView />,
+    settings: <SettingsView />,
   };
 
   return (
     <ThemeProvider>
-      <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} />}>
-        {views[activeView]}
-      </AppShell>
+      <AmbienceProvider>
+        <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} />}>
+          {views[activeView]}
+        </AppShell>
+        <SearchPalette
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          onNavigate={(result: SearchResult) => {
+            if (result.entity_type === "task") {
+              setPendingTaskId(result.entity_id);
+              setActiveView("tasks");
+            } else if (result.entity_type === "note") {
+              setPendingNoteId(result.entity_id);
+              setActiveView("notes");
+            } else if (result.entity_type === "project") {
+              setPendingProjectId(result.entity_id);
+              setActiveView("projects");
+            } else if (
+              result.entity_type === "goal" ||
+              result.entity_type === "checkpoint" ||
+              result.entity_type === "mission"
+            ) {
+              setPendingGoalTarget({ type: result.entity_type as GoalSearchTarget["type"], id: result.entity_id });
+              setActiveView("goals");
+            }
+          }}
+        />
+      </AmbienceProvider>
     </ThemeProvider>
   );
 }

@@ -9,7 +9,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       className={cn(
         "flex h-10 w-10 items-center justify-center rounded-button",
-        "text-text-secondary hover:text-text hover:bg-surface-elevated",
+        "text-text-secondary hover:text-text hover:bg-surface-elevated pressable",
         "transition-colors duration-200"
       )}
       aria-label="Toggle theme"

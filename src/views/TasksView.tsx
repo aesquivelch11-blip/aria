@@ -11,6 +11,7 @@ import { cn } from "../lib/utils";
 import { formatLocalDateKey } from "../lib/dateTime";
 import { EmptyState } from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/ui/Skeleton";
+import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import type { Task } from "../db/types";
 import * as tasksRepo from "../db/repositories/tasks";
 import * as projectsRepo from "../db/repositories/projects";
@@ -177,13 +178,15 @@ export function TasksView({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-serif text-2xl text-text">Tasks</h2>
-        <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>
-          <Plus size={16} strokeWidth={1.5} /> New Task
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Tasks"
+        action={
+          <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>
+            <Plus size={16} strokeWidth={1.5} /> New Task
+          </Button>
+        }
+      />
 
       <TaskFilter
         status={filterStatus} onStatusChange={setFilterStatus}
@@ -195,7 +198,7 @@ export function TasksView({
       {showForm && (
         <Card variant="elevated" className="motion-inline-form-enter">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-serif text-lg text-text">{editingTask ? "Edit Task" : "New Task"}</h3>
+            <h3 className="text-lg font-semibold text-text">{editingTask ? "Edit Task" : "New Task"}</h3>
             <IconButton label="Close task form" onClick={() => { setShowForm(false); setEditingTask(null); }} icon={<X size={18} />} />
           </div>
           <TaskForm
@@ -255,6 +258,6 @@ export function TasksView({
           </Card>
         </div>
       ))}
-    </div>
+    </PageContainer>
   );
 }

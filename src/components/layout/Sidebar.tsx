@@ -1,10 +1,33 @@
-import { Home, Target, FolderKanban, CheckSquare, StickyNote, Calendar, Settings } from "lucide-react";
+import { useState } from "react";
+import {
+  Calendar,
+  CheckSquare,
+  FolderKanban,
+  Home,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  StickyNote,
+  Target,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import { ThemeToggle } from "../ui/ThemeToggle";
 
-export type ViewId = "home" | "goals" | "projects" | "tasks" | "notes" | "calendar" | "settings";
+export type ViewId =
+  | "home"
+  | "goals"
+  | "projects"
+  | "tasks"
+  | "notes"
+  | "calendar"
+  | "settings";
 
-interface SidebarProps { activeView: ViewId; onNavigate: (view: ViewId) => void; }
+interface SidebarProps {
+  activeView: ViewId;
+  onNavigate: (view: ViewId) => void;
+}
+
+const SIDEBAR_EXPANDED_KEY = "aria-sidebar-expanded";
 
 const NAV_ITEMS: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "home", label: "Home", icon: Home },
@@ -16,27 +39,114 @@ const NAV_ITEMS: { id: ViewId; label: string; icon: typeof Home }[] = [
 ];
 
 export function Sidebar({ activeView, onNavigate }: SidebarProps) {
+  const [expanded, setExpanded] = useState<boolean>(() => {
+    const stored = localStorage.getItem(SIDEBAR_EXPANDED_KEY);
+    return stored === "true";
+  });
+
+  function toggleExpanded() {
+    setExpanded((prev) => {
+      const next = !prev;
+      localStorage.setItem(SIDEBAR_EXPANDED_KEY, String(next));
+      return next;
+    });
+  }
+
   return (
-    <nav className="glass flex h-full w-64 flex-col border-r border-border p-4">
-      <div className="mb-8 px-2"><h1 className="font-serif text-2xl text-text">Aria</h1></div>
-      <div className="flex flex-1 flex-col gap-1">
+    <nav
+      aria-label="Primary"
+      className={cn(
+        "bg-surface flex h-full shrink-0 flex-col border-r border-border motion-sidebar-width",
+        expanded ? "w-64 p-4" : "w-16 p-2",
+      )}
+    >
+      <div className={cn("mb-8 flex h-8 items-center", expanded ? "justify-start px-2" : "justify-center")}>
+        <h1 className="font-serif text-2xl text-text">
+          {expanded ? (
+            <span>Aria</span>
+          ) : (
+            <span aria-hidden="true">A</span>
+          )}
+          {!expanded && <span className="sr-only">Aria</span>}
+        </h1>
+      </div>
+
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-label={expanded ? "Hide navigation labels" : "Show navigation labels"}
+        onClick={toggleExpanded}
+        className={cn(
+          "flex w-full items-center rounded-button py-2 text-sm text-text-secondary transition-colors duration-200 hover:bg-surface-elevated hover:text-text pressable",
+          expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
+        )}
+      >
+        {expanded ? <PanelLeftClose aria-hidden="true" size={18} strokeWidth={1.5} /> : <PanelLeftOpen aria-hidden="true" size={18} strokeWidth={1.5} />}
+        <span
+          aria-hidden="true"
+          className="motion-sidebar-label overflow-hidden whitespace-nowrap"
+          style={expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }}
+        >
+          {expanded ? "Hide" : "Show"}
+        </span>
+      </button>
+
+      <div className="mt-2 flex flex-1 flex-col gap-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeView === item.id;
           return (
-            <button key={item.id} onClick={() => onNavigate(item.id)}
-              className={cn("flex items-center gap-3 rounded-button px-3 py-2 text-sm transition-all duration-200",
-                isActive ? "bg-accent/10 text-accent" : "text-text-secondary hover:text-text hover:bg-surface-elevated")}>
-              <Icon size={18} strokeWidth={1.5} /><span>{item.label}</span>
+            <button
+              key={item.id}
+              type="button"
+              title={item.label}
+              aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => onNavigate(item.id)}
+              className={cn(
+                "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-200 pressable",
+                expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
+                isActive
+                  ? "bg-accent/10 text-accent"
+                  : "text-text-secondary hover:bg-surface-elevated hover:text-text",
+              )}
+            >
+              <Icon aria-hidden="true" size={18} strokeWidth={1.5} />
+              <span
+                aria-hidden="true"
+                className="motion-sidebar-label overflow-hidden whitespace-nowrap"
+                style={expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }}
+              >
+                {item.label}
+              </span>
             </button>
           );
         })}
       </div>
-      <div className="flex items-center justify-between border-t border-border pt-3">
-        <button onClick={() => onNavigate("settings")}
-          className={cn("flex items-center gap-3 rounded-button px-3 py-2 text-sm transition-all duration-200",
-            activeView === "settings" ? "bg-accent/10 text-accent" : "text-text-secondary hover:text-text hover:bg-surface-elevated")}>
-          <Settings size={18} strokeWidth={1.5} /><span>Settings</span>
+
+      <div className={cn("mt-auto flex flex-col gap-2 border-t border-border pt-3", expanded ? "items-stretch" : "items-center")}>
+        <button
+          type="button"
+          title="Settings"
+          aria-label="Settings"
+          aria-current={activeView === "settings" ? "page" : undefined}
+          onClick={() => onNavigate("settings")}
+          className={cn(
+            "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-200 pressable",
+            expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
+            activeView === "settings"
+              ? "bg-accent/10 text-accent"
+              : "text-text-secondary hover:bg-surface-elevated hover:text-text",
+          )}
+        >
+          <Settings aria-hidden="true" size={18} strokeWidth={1.5} />
+          <span
+            aria-hidden="true"
+            className="motion-sidebar-label overflow-hidden whitespace-nowrap"
+            style={expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }}
+          >
+            Settings
+          </span>
         </button>
         <ThemeToggle />
       </div>

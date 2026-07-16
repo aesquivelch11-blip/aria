@@ -1,0 +1,138 @@
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import * as tasksRepo from "../../db/repositories/tasks";
+import { ProjectDetail } from "./ProjectDetail";
+
+vi.mock("../../db/repositories/tasks", () => ({
+  getTasksByProject: vi.fn().mockResolvedValue([]),
+  createTask: vi.fn(),
+  updateTask: vi.fn(),
+  completeTask: vi.fn(),
+  uncompleteTask: vi.fn(),
+  deleteTask: vi.fn().mockResolvedValue(undefined),
+  updateKanbanStatus: vi.fn(),
+  updateSortOrder: vi.fn(),
+}));
+
+const sampleTask = {
+  id: 10,
+  project_id: 1,
+  title: "Existing task",
+  notes: "",
+  due_date: null,
+  due_time: null,
+  completed: 0 as const,
+  completed_at: null,
+  created_at: "2026-07-16T00:00:00Z",
+  updated_at: "2026-07-16T00:00:00Z",
+  tags: "[]",
+  sort_order: 0,
+  kanban_status: "todo",
+  recurrence_source_task_id: null,
+  reminder_at: null,
+  reminder_sent: 0 as const,
+  recurrence_rule: null,
+  goal_id: null,
+};
+vi.mock("../../db/repositories/big_goals", () => ({
+  getAllBigGoals: vi.fn().mockResolvedValue([]),
+}));
+vi.mock("../../db/repositories/notes", () => ({
+  getNotesByProject: vi.fn().mockResolvedValue([
+    {
+      id: 44,
+      title: "Project brief",
+      content_markdown: "Body",
+      project_id: 1,
+      created_at: "2026-07-16T00:00:00Z",
+      updated_at: "2026-07-16T00:00:00Z",
+    },
+  ]),
+}));
+
+const project = { id: 1, name: "Test", description: "", goal_id: null, created_at: "2026-01-01T00:00:00Z" };
+const baseProps = {
+  project,
+  goals: [] as { id: number; title: string }[],
+  tagSuggestions: [] as string[],
+  onBack: vi.fn(),
+  onEdit: vi.fn(),
+  onDelete: vi.fn(),
+  onOpenNote: vi.fn(),
+};
+
+async function renderDetail(props = baseProps) {
+  const view = render(<ProjectDetail {...props} />);
+  // Flush the mount-time getTasksByProject/getAllBigGoals promises.
+  await act(async () => {});
+  return view;
+}
+
+describe("ProjectDetail actions", () => {
+  it("invokes onEdit when Edit project is clicked", async () => {
+    await renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: /Edit project/i }));
+    expect(baseProps.onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes onDelete when Delete project is clicked", async () => {
+    await renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: /Delete project/i }));
+    expect(baseProps.onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes onBack when Back is clicked", async () => {
+    await renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: /Back/i }));
+    expect(baseProps.onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ProjectDetail view toggle ARIA", () => {
+  it("has accessible names 'List view' and 'Kanban view'", async () => {
+    await renderDetail();
+    expect(screen.getByRole("button", { name: "List view" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kanban view" })).toBeInTheDocument();
+  });
+
+  it("sets aria-pressed true only on the active view mode", async () => {
+    await renderDetail();
+    const listBtn = screen.getByRole("button", { name: "List view" });
+    const kanbanBtn = screen.getByRole("button", { name: "Kanban view" });
+
+    expect(listBtn).toHaveAttribute("aria-pressed", "true");
+    expect(kanbanBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(kanbanBtn);
+
+    expect(listBtn).toHaveAttribute("aria-pressed", "false");
+    expect(kanbanBtn).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+it("renders linked notes and opens the exact note", async () => {
+  await renderDetail();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Project brief" }));
+
+  expect(baseProps.onOpenNote).toHaveBeenCalledWith(44);
+});
+
+it("confirms deletion of the task being edited", async () => {
+  vi.mocked(
+    (await import("../../db/repositories/tasks")).getTasksByProject,
+  ).mockResolvedValueOnce([sampleTask]);
+  await renderDetail();
+
+  // Click the task in the list to open the edit form
+  fireEvent.click(await screen.findByText("Existing task"));
+
+  // The TaskForm should now show the delete button
+  fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
+  expect(tasksRepo.deleteTask).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete task permanently" }));
+  await waitFor(() =>
+    expect(tasksRepo.deleteTask).toHaveBeenCalledWith(10),
+  );
+});

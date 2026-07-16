@@ -34,7 +34,7 @@ export function MissionCard({ mission, isActive, onClick }: MissionCardProps) {
     >
       <div className="mb-1 flex items-center gap-2">
         <Compass aria-hidden="true" size={16} strokeWidth={1.5} style={{ color }} />
-        <h3 className="font-serif text-base text-text">{mission.title}</h3>
+        <h3 className="text-sm font-medium text-text">{mission.title}</h3>
       </div>
       {mission.description && <p className="text-xs text-text-secondary line-clamp-2">{mission.description}</p>}
       <div className="mt-2 flex items-center justify-between">

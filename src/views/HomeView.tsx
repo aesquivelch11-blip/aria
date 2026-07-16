@@ -92,16 +92,16 @@ export function HomeView({ onOpenNote, onOpenTasks }: HomeViewProps) {
 
       {loading ? (
         <div
-          className="grid grid-cols-1 gap-6 xl:grid-cols-10"
+          className="grid grid-cols-1 gap-6 desk:grid-cols-10"
           role="status"
           aria-live="polite"
         >
           <span className="sr-only">Loading Home…</span>
-          <div className="space-y-6 xl:col-span-7">
+          <div className="space-y-6 desk:col-span-7">
             <SkeletonCard />
             <SkeletonCard />
           </div>
-          <div className="space-y-6 xl:col-span-3">
+          <div className="space-y-6 desk:col-span-3">
             <SkeletonCard />
           </div>
         </div>
@@ -117,9 +117,9 @@ export function HomeView({ onOpenNote, onOpenTasks }: HomeViewProps) {
       ) : (
         <div
           data-testid="home-grid"
-          className="grid grid-cols-1 gap-6 xl:grid-cols-10"
+          className="grid grid-cols-1 gap-6 desk:grid-cols-10"
         >
-          <div data-testid="home-primary" className="space-y-6 xl:col-span-7">
+          <div data-testid="home-primary" className="space-y-6 desk:col-span-7">
             <Card>
               <CardTitle>
                 <span className="flex items-center gap-2">
@@ -156,7 +156,7 @@ export function HomeView({ onOpenNote, onOpenTasks }: HomeViewProps) {
 
           <aside
             data-testid="home-secondary"
-            className="space-y-6 xl:col-span-3"
+            className="space-y-6 desk:col-span-3"
             aria-label="Home supporting information"
           >
             <GoalPulse />

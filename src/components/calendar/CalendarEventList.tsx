@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useState } from "react";
+import { Calendar, RefreshCw } from "lucide-react";
+import { Button } from "../ui/Button";
+import { Card, CardTitle } from "../ui/Card";
+import { LoadErrorNotice } from "../ui/LoadErrorNotice";
+import { googleCalendarProvider } from "../../lib/calendar/googleCalendar";
+import type { CalendarDayResult } from "../../lib/calendar/calendarProvider";
+
+export function CalendarEventList({ date }: { date: string }) {
+  const [result, setResult] = useState<CalendarDayResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setResult(await googleCalendarProvider.getEventsForDate(date));
+    } catch {
+      setError("Couldn't load calendar events or cached data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [date]);
+
+  useEffect(() => {
+    setResult(null);
+    void load();
+  }, [load]);
+
+  const reconnect = async () => {
+    setReconnecting(true);
+    setError(null);
+    try {
+      const connected = await googleCalendarProvider.authenticate();
+      if (connected) await load();
+      else setError("Google Calendar authorization did not complete.");
+    } catch {
+      setError("Couldn't reconnect Google Calendar. Try again.");
+    } finally {
+      setReconnecting(false);
+    }
+  };
+
+  const events = result?.events ?? [];
+  const initialLoading = loading && result === null;
+
+  return (
+    <Card>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <CardTitle>
+          <span className="flex items-center gap-2">
+            <Calendar size={18} strokeWidth={1.5} aria-hidden="true" />
+            {new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </span>
+        </CardTitle>
+        <Button
+          variant="ghost"
+          aria-label="Refresh calendar"
+          disabled={loading || reconnecting}
+          onClick={() => void load()}
+        >
+          <RefreshCw aria-hidden="true" size={14} strokeWidth={1.5} />
+          {loading && result !== null ? "Refreshing…" : "Refresh"}
+        </Button>
+      </div>
+
+      {result && (
+        <div aria-live="polite" className="mb-4 flex flex-wrap items-center gap-2 text-xs">
+          {result.issue === "offline" && (
+            <span className="rounded-full bg-warning/10 px-2 py-1 text-warning">
+              Offline · showing cached events
+            </span>
+          )}
+          {result.syncedAt && (
+            <span className="text-text-tertiary">
+              Last synced {new Date(result.syncedAt).toLocaleString()}
+            </span>
+          )}
+        </div>
+      )}
+
+      {result?.issue === "auth-expired" && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-button border border-warning/40 bg-warning/5 p-3">
+          <p className="text-sm text-warning">Google Calendar needs to be reconnected.</p>
+          <Button
+            variant="secondary"
+            disabled={reconnecting}
+            onClick={() => void reconnect()}
+          >
+            {reconnecting ? "Reconnecting…" : "Reconnect Google Calendar"}
+          </Button>
+        </div>
+      )}
+
+      {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
+
+      {initialLoading ? (
+        <p role="status" className="text-sm text-text-tertiary">Loading calendar…</p>
+      ) : result && events.length === 0 ? (
+        <p className="text-sm text-text-tertiary">
+          {result.source === "network" ? "No events today." : "No cached events for this date."}
+        </p>
+      ) : result ? (
+        <div className="space-y-2">
+          {events.map((event) => (
+            <div key={event.id} className="flex items-center gap-3 rounded-button border border-border p-2">
+              <span className="w-20 flex-shrink-0 text-xs text-text-tertiary">
+                {event.allDay
+                  ? "All day"
+                  : new Date(event.startTime).toLocaleTimeString(undefined, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+              </span>
+              <span className="min-w-0 flex-1 text-sm text-text">{event.title}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Card>
+  );
+}

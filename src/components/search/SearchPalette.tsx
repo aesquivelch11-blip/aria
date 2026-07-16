@@ -1,0 +1,273 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import {
+  CheckSquare,
+  Compass,
+  FolderKanban,
+  Mountain,
+  Search,
+  StickyNote,
+  Target,
+  X,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { cn } from "../../lib/utils";
+import { search, type SearchResult } from "../../db/repositories/search";
+import { HighlightedSnippet } from "./HighlightedSnippet";
+
+interface SearchPaletteProps {
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (result: SearchResult) => void;
+}
+
+const ENTITY_ICONS: Record<string, LucideIcon> = {
+  task: CheckSquare,
+  note: StickyNote,
+  project: FolderKanban,
+  goal: Target,
+  checkpoint: Mountain,
+  mission: Compass,
+};
+
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "a[href]",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+export function SearchPalette({
+  open,
+  onClose,
+  onNavigate,
+}: SearchPaletteProps) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const listboxId = `${titleId}-results`;
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
+
+  useEffect(() => {
+    if (!open) return;
+
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setQuery("");
+    setResults([]);
+    setSelectedIndex(0);
+    inputRef.current?.focus();
+
+    return () => {
+      previouslyFocusedRef.current?.focus();
+    };
+  }, [open]);
+
+  const doSearch = useCallback(async () => {
+    if (!query.trim()) {
+      setResults([]);
+      return;
+    }
+
+    const nextResults = await search(query);
+    setResults(nextResults);
+    setSelectedIndex(0);
+  }, [query]);
+
+  useEffect(() => {
+    const timer = setTimeout(doSearch, 200);
+    return () => clearTimeout(timer);
+  }, [doSearch]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
+    if (event.key === "Tab") {
+      const focusableElements = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [],
+      );
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (!firstElement || !lastElement) return;
+
+      if (event.shiftKey && document.activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && document.activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+      return;
+    }
+
+    if (event.target !== inputRef.current || results.length === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setSelectedIndex((previous) =>
+        Math.min(previous + 1, results.length - 1),
+      );
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setSelectedIndex((previous) => Math.max(previous - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      onNavigate(results[selectedIndex]);
+      onClose();
+    }
+  };
+
+  if (!open) return null;
+
+  const groupedResults = Object.entries(
+    results.reduce<Record<string, SearchResult[]>>((groups, result) => {
+      (groups[result.entity_type] ??= []).push(result);
+      return groups;
+    }, {}),
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-black/30 backdrop-blur-sm animate-fade-in"
+        onMouseDown={onClose}
+      />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="motion-dialog-enter glass relative w-full max-w-xl rounded-card border border-border shadow-xl"
+        onKeyDown={handleKeyDown}
+      >
+        <h2 id={titleId} className="sr-only">
+          Search Aria
+        </h2>
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+          <Search
+            aria-hidden="true"
+            size={18}
+            strokeWidth={1.5}
+            className="text-text-tertiary"
+          />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-label="Search everything"
+            aria-autocomplete="list"
+            aria-expanded="true"
+            aria-controls={listboxId}
+            aria-activedescendant={
+              results[selectedIndex] ? optionId(selectedIndex) : undefined
+            }
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search everything..."
+            className="flex-1 bg-transparent text-sm text-text placeholder:text-text-tertiary focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-text-tertiary hover:text-text"
+            aria-label="Close search"
+          >
+            <X aria-hidden="true" size={16} />
+          </button>
+        </div>
+
+        <div className="max-h-96 overflow-y-auto p-2">
+          {results.length === 0 && query.trim() && (
+            <p
+              role="status"
+              className="py-6 text-center text-sm text-text-tertiary"
+            >
+              No results found.
+            </p>
+          )}
+          <div id={listboxId} role="listbox" aria-label="Search results">
+            {groupedResults.map(([type, items]) => {
+              const headingId = `${listboxId}-${type}-heading`;
+              return (
+                <div key={type} role="group" aria-labelledby={headingId}>
+                  <p
+                    id={headingId}
+                    className="px-2 py-1 text-xs font-medium uppercase tracking-wide text-text-tertiary"
+                  >
+                    {type}s
+                  </p>
+                  {items.map((result) => {
+                    const index = results.indexOf(result);
+                    const Icon = ENTITY_ICONS[result.entity_type];
+                    return (
+                      <button
+                        id={optionId(index)}
+                        key={`${result.entity_type}-${result.entity_id}`}
+                        type="button"
+                        role="option"
+                        tabIndex={-1}
+                        aria-selected={index === selectedIndex}
+                        onMouseEnter={() => setSelectedIndex(index)}
+                        onClick={() => {
+                          onNavigate(result);
+                          onClose();
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-button px-3 py-2 text-left transition-colors",
+                          index === selectedIndex
+                            ? "bg-accent/10"
+                            : "hover:bg-surface-elevated",
+                        )}
+                      >
+                        {Icon ? (
+                          <Icon
+                            aria-hidden="true"
+                            size={16}
+                            strokeWidth={1.5}
+                            className="flex-shrink-0 text-text-tertiary"
+                          />
+                        ) : (
+                          <span aria-hidden="true" className="text-sm">
+                            {"•"}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm text-text">
+                            {result.title || "Untitled"}
+                          </span>
+                          <span className="block truncate text-xs text-text-tertiary">
+                            <HighlightedSnippet snippet={result.snippet} />
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,226 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { TaskForm } from "./TaskForm";
+import type { Task } from "../../db/types";
+
+function renderTaskForm(onSave = vi.fn(), onCancel = vi.fn()) {
+  render(
+    <TaskForm
+      projects={[{ id: 2, name: "Accessibility" }]}
+      goals={[{ id: 4, title: "Ship Aria" }]}
+      tagSuggestions={["focus"]}
+      onSave={onSave}
+      onCancel={onCancel}
+    />,
+  );
+
+  return { onSave, onCancel };
+}
+
+describe("TaskForm", () => {
+  it("associates every visible form control with a label", () => {
+    renderTaskForm();
+
+    expect(screen.getByRole("form", { name: "Create task" })).toBeInTheDocument();
+    for (const label of [
+      "Task title",
+      "Notes",
+      "Due date",
+      "Due time",
+      "Project",
+      "Goal",
+      "Tags",
+      "Reminder date",
+      "Reminder time",
+      "Repeat",
+    ]) {
+      const control = screen.getByLabelText(label);
+      expect(control).toHaveAttribute("id");
+    }
+
+    fireEvent.change(screen.getByLabelText("Repeat"), {
+      target: { value: "daily" },
+    });
+    expect(screen.getByLabelText("Repeat interval")).toHaveAttribute("id");
+  });
+
+  it("submits labeled values and names the remove-tag icon button", () => {
+    const { onSave } = renderTaskForm();
+
+    fireEvent.change(screen.getByLabelText("Task title"), {
+      target: { value: "  Audit controls  " },
+    });
+    fireEvent.change(screen.getByLabelText("Notes"), {
+      target: { value: "Keyboard and screen reader pass" },
+    });
+    fireEvent.change(screen.getByLabelText("Project"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(screen.getByLabelText("Tags"), {
+      target: { value: "focus" },
+    });
+    fireEvent.keyDown(screen.getByLabelText("Tags"), { key: "Enter" });
+
+    expect(
+      screen.getByRole("button", { name: "Remove tag focus" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Task" }));
+
+    expect(onSave).toHaveBeenCalledWith({
+      title: "Audit controls",
+      notes: "Keyboard and screen reader pass",
+      due_date: null,
+      due_time: null,
+      project_id: 2,
+      goal_id: null,
+      reminder_at: null,
+      recurrence_rule: null,
+      tags: ["focus"],
+    });
+  });
+
+  it("converts reminder date and time to a UTC ISO instant on save", () => {
+    const onSave = vi.fn();
+    renderTaskForm(onSave, vi.fn());
+
+    fireEvent.change(screen.getByLabelText("Task title"), {
+      target: { value: "Remind me" },
+    });
+    fireEvent.change(screen.getByLabelText("Reminder date"), {
+      target: { value: "2026-07-15" },
+    });
+    fireEvent.change(screen.getByLabelText("Reminder time"), {
+      target: { value: "09:30" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Task" }));
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reminder_at: expect.stringMatching(/^2026-07-15T/),
+      }),
+    );
+    expect(new Date(onSave.mock.calls[0][0].reminder_at).getHours()).toBe(9);
+    expect(new Date(onSave.mock.calls[0][0].reminder_at).getMinutes()).toBe(30);
+  });
+
+  it("restores local date and time fields from a UTC reminder instant on edit", () => {
+    const utcTimestamp = "2026-07-15T09:30:00.000Z";
+    const initialTask: Task = {
+      id: 1,
+      title: "Existing task",
+      notes: "",
+      due_date: null,
+      due_time: null,
+      completed: 0,
+      completed_at: null,
+      created_at: "2026-07-14T00:00:00",
+      project_id: null,
+      goal_id: null,
+      reminder_at: utcTimestamp,
+      reminder_sent: 0,
+      recurrence_rule: null,
+      tags: "[]",
+      sort_order: 0,
+      kanban_status: "todo",
+      recurrence_source_task_id: null,
+    };
+    render(
+      <TaskForm
+        projects={[]}
+        goals={[]}
+        tagSuggestions={[]}
+        initialTask={initialTask}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const d = new Date(utcTimestamp);
+    expect((screen.getByLabelText("Reminder date") as HTMLInputElement).value).toBe(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    );
+    expect((screen.getByLabelText("Reminder time") as HTMLInputElement).value).toBe(
+      `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
+    );
+  });
+
+  it("closes an unchanged form via Escape by calling onCancel once", () => {
+    const onCancel = vi.fn();
+    renderTaskForm(vi.fn(), onCancel);
+
+    fireEvent.keyDown(screen.getByLabelText("Task title"), { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Discard changes? after editing and Keep editing does not cancel, Discard changes does", () => {
+    const onCancel = vi.fn();
+    renderTaskForm(vi.fn(), onCancel);
+
+    fireEvent.change(screen.getByLabelText("Task title"), {
+      target: { value: "Edited title" },
+    });
+
+    fireEvent.keyDown(screen.getByLabelText("Task title"), { key: "Escape" });
+    expect(screen.getByText("Discard changes?")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.queryByText("Discard changes?")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByLabelText("Task title"), { key: "Escape" });
+    expect(screen.getByText("Discard changes?")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows delete only for an existing task", () => {
+    const onDelete = vi.fn();
+    const existingTask: Task = {
+      id: 1,
+      title: "Existing task",
+      notes: "",
+      due_date: null,
+      due_time: null,
+      completed: 0,
+      completed_at: null,
+      created_at: "2026-07-16T00:00:00Z",
+      project_id: null,
+      goal_id: null,
+      reminder_at: null,
+      reminder_sent: 0,
+      recurrence_rule: null,
+      tags: "[]",
+      sort_order: 0,
+      kanban_status: "todo",
+      recurrence_source_task_id: null,
+    };
+    const { rerender } = render(
+      <TaskForm
+        initialTask={existingTask}
+        projects={[]}
+        goals={[]}
+        tagSuggestions={[]}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        onDelete={onDelete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TaskForm
+        projects={[]}
+        goals={[]}
+        tagSuggestions={[]}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        onDelete={onDelete}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Delete task" })).not.toBeInTheDocument();
+  });
+});

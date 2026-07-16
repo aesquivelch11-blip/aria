@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import "../../test/mocks/tauri-sql";
+import { mockSelect } from "../../test/mocks/tauri-sql";
 import { getMeta, setMeta, deleteMeta } from "./meta";
+
+mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
 
 describe("meta repository", () => {
   beforeEach(() => { vi.clearAllMocks(); });

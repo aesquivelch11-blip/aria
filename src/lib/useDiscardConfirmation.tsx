@@ -1,0 +1,42 @@
+import { useState, useCallback } from "react";
+import { useEscapeKey } from "./useEscapeKey";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+
+interface UseDiscardConfirmationOptions {
+  dirty: boolean;
+  onDiscard: () => void;
+}
+
+export function useDiscardConfirmation({
+  dirty,
+  onDiscard,
+}: UseDiscardConfirmationOptions) {
+  const [showDialog, setShowDialog] = useState(false);
+
+  const requestDiscard = useCallback(() => {
+    if (dirty) {
+      setShowDialog(true);
+    } else {
+      onDiscard();
+    }
+  }, [dirty, onDiscard]);
+
+  useEscapeKey(requestDiscard, { ignoreFormFields: false });
+
+  const discardDialog = showDialog ? (
+    <ConfirmDialog
+      open
+      title="Discard changes?"
+      message="Your unsaved changes will be lost."
+      confirmLabel="Discard changes"
+      cancelLabel="Keep editing"
+      onConfirm={() => {
+        setShowDialog(false);
+        onDiscard();
+      }}
+      onCancel={() => setShowDialog(false)}
+    />
+  ) : null;
+
+  return { requestDiscard, discardDialog };
+}

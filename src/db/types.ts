@@ -1,0 +1,148 @@
+export interface Task {
+  id: number;
+  title: string;
+  notes: string;
+  due_date: string | null;
+  due_time: string | null;
+  completed: 0 | 1;
+  completed_at: string | null;
+  created_at: string;
+  project_id: number | null;
+  goal_id: number | null;
+  reminder_at: string | null;
+  reminder_sent: 0 | 1;
+  recurrence_rule: string | null;
+  tags: string; // JSON array stored as string
+  sort_order: number;
+  kanban_status: string; // 'todo' | 'in_progress' | 'done'
+  recurrence_source_task_id: number | null;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  description: string;
+  goal_id: number | null;
+  created_at: string;
+}
+
+export interface Mission {
+  id: number;
+  title: string;
+  description: string;
+  category: string;
+  created_at: string;
+}
+
+export interface BigGoal {
+  id: number;
+  mission_id: number | null;
+  title: string;
+  description: string;
+  who_does_this_serve: string;
+  created_at: string;
+}
+
+export interface CheckpointGoal {
+  id: number;
+  big_goal_id: number;
+  title: string;
+  description: string;
+  completed: 0 | 1;
+  completed_at: string | null;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface DailySystem {
+  id: number;
+  checkpoint_goal_id: number;
+  title: string;
+  level_a: string;
+  level_b: string;
+  level_c: string;
+  active: 0 | 1;
+  created_at: string;
+}
+
+export interface DailySystemLog {
+  id: number;
+  daily_system_id: number;
+  log_date: string;
+  level_hit: 'A' | 'B' | 'C' | null;
+  created_at: string;
+}
+
+export interface AntiGoal {
+  id: number;
+  big_goal_id: number;
+  title: string;
+  created_at: string;
+}
+
+export interface Note {
+  id: number;
+  title: string;
+  content_markdown: string;
+  project_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoteTag {
+  id: number;
+  note_id: number;
+  tag: string;
+}
+
+export interface CheckIn {
+  id: number;
+  type: 'monthly' | 'annual' | 'wants_review';
+  date: string;
+  content_markdown: string;
+  created_at: string;
+}
+
+export interface CalendarEventCache {
+  id: number;
+  google_event_id: string;
+  title: string;
+  start_time: string;
+  end_time: string;
+  date_key: string;
+  all_day: 0 | 1;
+  updated_at: string;
+}
+
+export interface CalendarSyncState {
+  date_key: string;
+  synced_at: string;
+}
+
+export type TaskInput = Omit<
+  Task,
+  | "id"
+  | "completed"
+  | "completed_at"
+  | "created_at"
+  | "reminder_sent"
+  | "sort_order"
+  | "kanban_status"
+  | "recurrence_source_task_id"
+> & {
+  recurrence_source_task_id?: number | null;
+};
+export type ProjectInput = Omit<Project, 'id' | 'created_at'>;
+export type MissionInput = Omit<Mission, 'id' | 'created_at'>;
+export type BigGoalInput = Omit<BigGoal, 'id' | 'created_at'>;
+export type CheckpointGoalInput = Omit<CheckpointGoal, 'id' | 'completed' | 'completed_at' | 'created_at'>;
+export type DailySystemInput = Omit<DailySystem, 'id' | 'active' | 'created_at'>;
+export type AntiGoalInput = Omit<AntiGoal, 'id' | 'created_at'>;
+export type NoteInput = Pick<Note, "title" | "content_markdown"> & {
+  project_id?: number | null;
+};
+
+export type NoteUpdate = Partial<
+  Pick<Note, "title" | "content_markdown" | "project_id">
+>;
+export type CheckInInput = Pick<CheckIn, 'type' | 'date' | 'content_markdown'>;

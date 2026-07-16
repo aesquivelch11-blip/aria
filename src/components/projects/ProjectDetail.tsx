@@ -8,6 +8,7 @@ import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { TaskList } from "../tasks/TaskList";
 import { KanbanBoard } from "./KanbanBoard";
 import { TaskForm, type TaskFormData } from "../tasks/TaskForm";
+import { PageContainer } from "../layout/PageContainer";
 import { cn } from "../../lib/utils";
 import type { Note, Project, Task } from "../../db/types";
 import * as notesRepo from "../../db/repositories/notes";
@@ -115,11 +116,16 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center justify-between">
-        <button onClick={onBack} className="flex items-center gap-2 text-sm text-text-secondary hover:text-text">
-          <ArrowLeft size={16} strokeWidth={1.5} /> Back
-        </button>
+    <PageContainer width="roomy">
+      <button onClick={onBack} className="flex items-center gap-2 text-sm text-text-secondary hover:text-text">
+        <ArrowLeft size={16} strokeWidth={1.5} /> Back
+      </button>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-balance text-2xl font-semibold tracking-tight text-text">{project.name}</h2>
+          {project.description && <p className="mt-1 text-sm text-text-secondary">{project.description}</p>}
+        </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={onEdit}>
             <Pencil size={16} strokeWidth={1.5} /> Edit project
@@ -138,11 +144,6 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
             </button>
           </div>
         </div>
-      </div>
-
-      <div>
-        <h2 className="font-serif text-2xl text-text">{project.name}</h2>
-        {project.description && <p className="mt-1 text-sm text-text-secondary">{project.description}</p>}
       </div>
 
       <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>Add Task to Project</Button>
@@ -184,10 +185,10 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
 
       {notes.length > 0 && (
         <section aria-label="Linked Notes">
-          <h3 className="mb-3 font-serif text-lg text-text">Linked Notes</h3>
+          <h3 className="mb-3 text-lg font-semibold text-text">Linked Notes</h3>
           <div className="space-y-2">
             {notes.map((note) => (
-              <Card key={note.id} variant="panel" className="flex items-center justify-between gap-3 !p-3">
+              <Card key={note.id} variant="panel" padding="compact" className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-text">{note.title}</p>
                   <p className="truncate text-xs text-text-tertiary">{note.content_markdown}</p>
@@ -216,6 +217,6 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
         onCancel={() => { setTaskPendingDelete(null); }}
         busy={deleteBusy}
       />
-    </div>
+    </PageContainer>
   );
 }

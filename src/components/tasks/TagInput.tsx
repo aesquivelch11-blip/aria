@@ -1,0 +1,110 @@
+import { useState, useEffect, useRef } from "react";
+import { cn } from "../../lib/utils";
+import { X } from "lucide-react";
+
+interface TagInputProps {
+  id?: string;
+  value: string[];
+  onChange: (tags: string[]) => void;
+  suggestions?: string[];
+  placeholder?: string;
+}
+
+export function TagInput({
+  id,
+  value,
+  onChange,
+  suggestions = [],
+  placeholder = "Add tags...",
+}: TagInputProps) {
+  const [input, setInput] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const addTag = (tag: string) => {
+    const trimmed = tag.trim().toLowerCase();
+    if (trimmed && !value.includes(trimmed)) {
+      onChange([...value, trimmed]);
+    }
+    setInput("");
+    setShowSuggestions(false);
+  };
+
+  const removeTag = (tag: string) => {
+    onChange(value.filter((t) => t !== tag));
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      addTag(input);
+    } else if (e.key === "Backspace" && input === "" && value.length > 0) {
+      removeTag(value[value.length - 1]);
+    }
+  };
+
+  const filteredSuggestions = suggestions.filter(
+    (s) => s.toLowerCase().includes(input.toLowerCase()) && !value.includes(s)
+  );
+
+  return (
+    <div className="relative">
+      <div
+        className="flex flex-wrap items-center gap-2 rounded-input border border-border bg-surface px-3 py-2"
+        onClick={() => inputRef.current?.focus()}
+      >
+        {value.map((tag) => (
+          <span
+            key={tag}
+            className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-1 text-xs text-accent"
+          >
+            {tag}
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                removeTag(tag);
+              }}
+              className="hover:text-accent-hover"
+              aria-label={`Remove tag ${tag}`}
+            >
+              <X aria-hidden="true" size={12} strokeWidth={2} />
+            </button>
+          </span>
+        ))}
+        <input
+          id={id}
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setShowSuggestions(true);
+          }}
+          onKeyDown={handleKeyDown}
+          onFocus={() => setShowSuggestions(true)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+          placeholder={value.length === 0 ? placeholder : ""}
+          className="flex-1 bg-transparent text-sm text-text placeholder:text-text-tertiary focus:outline-none"
+        />
+      </div>
+      {showSuggestions && filteredSuggestions.length > 0 && (
+        <div className="absolute z-10 mt-1 w-full rounded-input border border-border bg-surface-elevated shadow-[0_16px_40px_var(--shadow-ambient)]">
+          {filteredSuggestions.slice(0, 5).map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onMouseDown={(event) => {
+                event.preventDefault();
+                addTag(suggestion);
+              }}
+              className="block w-full px-3 py-2 text-left text-sm text-text hover:bg-surface"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,41 @@
+import { StickyNote } from "lucide-react";
+import type { Note } from "../../db/types";
+
+interface NoteListItemProps {
+  note: Note;
+  isActive: boolean;
+  onClick: () => void;
+  projectName?: string;
+}
+
+export function NoteListItem({ note, isActive, onClick, projectName }: NoteListItemProps) {
+  const preview = note.content_markdown.replace(/[#*`>\-]/g, "").slice(0, 60) || "Empty note";
+  const date = new Date(note.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-200 ${
+        isActive ? "bg-accent/10 border border-accent/30" : "hover:bg-surface-elevated border border-transparent"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <StickyNote size={14} strokeWidth={1.5} className="text-accent flex-shrink-0" />
+        <h4 className="flex-1 truncate text-sm font-medium text-text">
+          {note.title || "Untitled"}
+        </h4>
+        <span className="text-xs text-text-tertiary">{date}</span>
+      </div>
+      <div className="mt-1 flex min-w-0 items-center gap-2">
+        <p className="min-w-0 flex-1 truncate text-xs leading-5 text-text-secondary">
+          {preview}
+        </p>
+        {projectName && (
+          <span className="max-w-28 truncate rounded-full bg-accent/10 px-2 py-0.5 text-[11px] text-accent">
+            {projectName}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}

@@ -1,0 +1,114 @@
+import { DndContext, closestCenter, useDroppable, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { cn } from "../../lib/utils";
+import { Calendar } from "lucide-react";
+import type { Task } from "../../db/types";
+
+const COLUMNS = [
+  { id: "todo", label: "To Do" },
+  { id: "in_progress", label: "In Progress" },
+  { id: "done", label: "Done" },
+] as const;
+
+type ColumnId = (typeof COLUMNS)[number]["id"];
+
+interface KanbanBoardProps {
+  tasks: Task[];
+  onMoveTask: (taskId: number, newStatus: string) => void;
+  onTaskClick: (task: Task) => void;
+}
+
+function KanbanCard({ task, onClick }: { task: Task; onClick: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      {...attributes} {...listeners}
+      onClick={onClick}
+      className="cursor-pointer rounded-button border border-border bg-surface-elevated p-3 transition-colors duration-200 hover:border-accent"
+    >
+      <p className="text-sm text-text">{task.title}</p>
+      {task.due_date && (
+        <div className="mt-1 flex items-center gap-1 text-xs text-text-tertiary">
+          <Calendar size={10} strokeWidth={1.5} />
+          {task.due_date}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function KanbanColumn({ column, tasks, onTaskClick }: { column: (typeof COLUMNS)[number]; tasks: Task[]; onTaskClick: (task: Task) => void }) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  return (
+    <div
+      ref={setNodeRef}
+      data-over={isOver || undefined}
+      className={cn(
+        "min-h-[200px] rounded-card border border-border bg-surface p-3 transition-colors duration-200",
+        isOver && "border-accent/60 bg-accent/5",
+      )}
+    >
+      <h4 className="mb-3 text-xs font-medium uppercase tracking-wide text-text-tertiary">
+        {column.label} <span className="text-text-tertiary/50">({tasks.length})</span>
+      </h4>
+      <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
+        <div className="space-y-2">
+          {tasks.map((task) => (
+            <KanbanCard key={task.id} task={task} onClick={() => onTaskClick(task)} />
+          ))}
+        </div>
+      </SortableContext>
+    </div>
+  );
+}
+
+export function resolveKanbanStatus(
+  overId: string | number | null,
+  tasks: Task[],
+): ColumnId | null {
+  if (overId === null) return null;
+  if (overId === "todo" || overId === "in_progress" || overId === "done") {
+    return overId;
+  }
+  const task = tasks.find((t) => t.id === Number(overId));
+  if (task && (task.kanban_status === "todo" || task.kanban_status === "in_progress" || task.kanban_status === "done")) {
+    return task.kanban_status as ColumnId;
+  }
+  return null;
+}
+
+export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps) {
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) return;
+    const task = tasks.find((t) => t.id === Number(active.id));
+    if (!task) return;
+    const destination = resolveKanbanStatus(over.id, tasks);
+    if (!destination || destination === task.kanban_status) return;
+    onMoveTask(Number(active.id), destination);
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label="Kanban board"
+      tabIndex={0}
+      className="overflow-x-auto pb-2"
+    >
+      {/* Keep three usable drag targets at Aria's 800px Tauri minimum. This board intentionally scrolls instead of compressing below 720px. */}
+      <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <div className="grid min-w-[720px] grid-cols-3 gap-4">
+          {COLUMNS.map((col) => {
+            const colTasks = tasks.filter(t => t.kanban_status === col.id);
+            return (
+              <KanbanColumn key={col.id} column={col} tasks={colTasks} onTaskClick={onTaskClick} />
+            );
+          })}
+        </div>
+      </DndContext>
+    </div>
+  );
+}
