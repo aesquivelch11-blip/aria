@@ -46,7 +46,7 @@ export function GuidancePanel({ category, storageKey = "guidance-big-goal-dismis
         <div className="mt-3">
           <button
             onClick={() => setShowExamples(!showExamples)}
-            className="flex items-center gap-1 text-xs text-accent hover:text-accent-hover"
+            className="flex items-center gap-1 text-xs text-accent transition-colors duration-200 hover:text-accent-hover"
           >
             {showExamples ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             Need help? See example goals for {category}

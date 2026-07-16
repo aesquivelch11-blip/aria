@@ -117,7 +117,7 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
 
   return (
     <PageContainer width="roomy">
-      <button onClick={onBack} className="flex items-center gap-2 text-sm text-text-secondary hover:text-text">
+      <button onClick={onBack} className="flex items-center gap-2 text-sm text-text-secondary transition-colors duration-200 hover:text-text">
         <ArrowLeft size={16} strokeWidth={1.5} /> Back
       </button>
 
