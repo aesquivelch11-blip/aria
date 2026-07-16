@@ -28,8 +28,8 @@ describe("ThemeStep ARIA", () => {
 
   it("sets aria-checked correctly based on selected theme", () => {
     renderWithTheme();
-    const darkRadio = screen.getByRole("radio", { name: /Slate Dark/ });
-    const lightRadio = screen.getByRole("radio", { name: /Slate Light/ });
+    const darkRadio = screen.getByRole("radio", { name: /Dark/ });
+    const lightRadio = screen.getByRole("radio", { name: /Light/ });
 
     expect(darkRadio).toHaveAttribute("aria-checked", "true");
     expect(lightRadio).toHaveAttribute("aria-checked", "false");

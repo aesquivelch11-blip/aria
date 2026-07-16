@@ -114,8 +114,8 @@ describe("SettingsView", () => {
     expect(screen.getByRole("region", { name: "Startup" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Data" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "About" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Slate Dark" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Slate Light" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dark" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Light" })).toBeInTheDocument();
     expect(screen.queryByText("Warm Dark")).not.toBeInTheDocument();
     expect(screen.queryByText("Warm Light")).not.toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe("SettingsView", () => {
     renderSettings();
     await waitFor(() => expect(mocks.isAuthenticated).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole("button", { name: "Slate Light" }));
+    fireEvent.click(screen.getByRole("button", { name: "Light" }));
     await waitFor(() => {
       expect(document.documentElement).toHaveAttribute("data-theme", "light");
     });

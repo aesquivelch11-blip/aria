@@ -151,13 +151,13 @@ export function SettingsView() {
                 variant={theme === "dark" ? "primary" : "secondary"}
                 onClick={() => setTheme("dark")}
               >
-                Slate Dark
+                Dark
               </Button>
               <Button
                 variant={theme === "light" ? "primary" : "secondary"}
                 onClick={() => setTheme("light")}
               >
-                Slate Light
+                Light
               </Button>
             </div>
           </div>
