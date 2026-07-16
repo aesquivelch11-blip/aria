@@ -1,29 +1,45 @@
-import { ThemeProvider, useTheme } from "../../stores/theme";
-import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
+import { useState } from "react";
+import { ThemeProvider } from "../../stores/theme";
+import { WelcomeStep } from "./steps/WelcomeStep";
+import { ThemeStep } from "./steps/ThemeStep";
+import { MissionsStep } from "./steps/MissionsStep";
+import { CalendarStep } from "./steps/CalendarStep";
+import { HotkeyStep } from "./steps/HotkeyStep";
 import { cn } from "../../lib/utils";
 
-export function OnboardingWizard({ onComplete }: { onComplete: () => void }) {
-  const { setTheme, theme } = useTheme();
+interface OnboardingWizardProps {
+  onComplete: () => void;
+}
+
+const STEPS = ["welcome", "theme", "missions", "calendar", "hotkey"];
+
+export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
+  const [step, setStep] = useState(0);
+
+  const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
+
   return (
     <ThemeProvider>
       <div className="flex h-screen w-screen items-center justify-center bg-bg">
-        <Card className="max-w-lg text-center" elevated>
-          <h1 className="mb-2 font-serif text-3xl text-text">Aria</h1>
-          <p className="mb-8 text-text-secondary">A calm space for your goals, tasks, and thoughts.</p>
-          <p className="mb-6 text-sm text-text-secondary">Choose your theme:</p>
-          <div className="mb-8 flex justify-center gap-4">
-            <button onClick={() => setTheme("dark")} className={cn("rounded-card border-2 p-6 transition-all", theme === "dark" ? "border-accent" : "border-border")}>
-              <div className="mb-2 h-16 w-24 rounded-lg" style={{ background: "#1a1816" }} />
-              <span className="text-sm text-text">Dark</span>
-            </button>
-            <button onClick={() => setTheme("light")} className={cn("rounded-card border-2 p-6 transition-all", theme === "light" ? "border-accent" : "border-border")}>
-              <div className="mb-2 h-16 w-24 rounded-lg" style={{ background: "#f5f1e8" }} />
-              <span className="text-sm text-text">Light</span>
-            </button>
+        <div className="w-full max-w-xl px-8">
+          {/* Progress dots */}
+          <div className="mb-8 flex justify-center gap-2">
+            {STEPS.map((s, i) => (
+              <div key={s} className={cn(
+                "h-2 w-2 rounded-full transition-colors duration-200",
+                i <= step ? "bg-accent" : "bg-border"
+              )} />
+            ))}
           </div>
-          <Button onClick={onComplete}>Begin</Button>
-        </Card>
+
+          <div className="rounded-card border border-border bg-surface p-8 shadow-lift">
+            {step === 0 && <WelcomeStep onNext={next} />}
+            {step === 1 && <ThemeStep onNext={next} />}
+            {step === 2 && <MissionsStep onNext={next} />}
+            {step === 3 && <CalendarStep onNext={next} />}
+            {step === 4 && <HotkeyStep onComplete={onComplete} />}
+          </div>
+        </div>
       </div>
     </ThemeProvider>
   );
