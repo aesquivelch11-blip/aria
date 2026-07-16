@@ -14,7 +14,9 @@ export function ThemeToggle() {
       )}
       aria-label="Toggle theme"
     >
-      {theme === "dark" ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}
+      <span key={theme} className="motion-icon-swap inline-flex">
+        {theme === "dark" ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}
+      </span>
     </button>
   );
 }
