@@ -1,0 +1,221 @@
+import { useState, useEffect } from "react";
+import { ArrowLeft, Columns3, List, Pencil, StickyNote, Trash2 } from "lucide-react";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { EmptyState } from "../ui/EmptyState";
+import { LoadErrorNotice } from "../ui/LoadErrorNotice";
+import { TaskList } from "../tasks/TaskList";
+import { KanbanBoard } from "./KanbanBoard";
+import { TaskForm, type TaskFormData } from "../tasks/TaskForm";
+import { cn } from "../../lib/utils";
+import type { Note, Project, Task } from "../../db/types";
+import * as notesRepo from "../../db/repositories/notes";
+import * as tasksRepo from "../../db/repositories/tasks";
+import * as bigGoalsRepo from "../../db/repositories/big_goals";
+
+interface ProjectDetailProps {
+  project: Project;
+  onBack: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onOpenNote: (noteId: number) => void;
+  goals: { id: number; title: string }[];
+  tagSuggestions: string[];
+}
+
+export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, goals, tagSuggestions }: ProjectDetailProps) {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
+  const [showForm, setShowForm] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [taskPendingDelete, setTaskPendingDelete] = useState<number | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const loadTasks = async () => {
+    try {
+      setLoadError(null);
+      setTasks(await tasksRepo.getTasksByProject(project.id));
+    } catch {
+      setLoadError("Couldn't load this project's tasks.");
+    }
+  };
+
+  const loadNotes = async () => {
+    try {
+      setNotes(await notesRepo.getNotesByProject(project.id));
+    } catch {
+      /* notes are optional */
+    }
+  };
+
+  useEffect(() => { loadTasks(); loadNotes(); }, [project.id]);
+
+  const handleToggleComplete = async (id: number) => {
+    const task = tasks.find(t => t.id === id);
+    if (task?.completed === 0) {
+      await tasksRepo.completeTask(id);
+    } else {
+      await tasksRepo.uncompleteTask(id);
+    }
+    loadTasks();
+  };
+
+  const handleMoveTask = async (taskId: number, newStatus: string) => {
+    await tasksRepo.updateKanbanStatus(taskId, newStatus);
+    if (newStatus === "done") await tasksRepo.completeTask(taskId);
+    else await tasksRepo.uncompleteTask(taskId);
+    loadTasks();
+  };
+
+  const handleSaveTask = async (data: TaskFormData) => {
+    if (editingTask) {
+      await tasksRepo.updateTask(editingTask.id, {
+        title: data.title, notes: data.notes, due_date: data.due_date,
+        due_time: data.due_time, goal_id: data.goal_id, reminder_at: data.reminder_at,
+        recurrence_rule: data.recurrence_rule, tags: JSON.stringify(data.tags), reminder_sent: 0,
+      });
+    } else {
+      await tasksRepo.createTask({
+        title: data.title, notes: data.notes, due_date: data.due_date,
+        due_time: data.due_time, project_id: project.id, goal_id: data.goal_id,
+        reminder_at: data.reminder_at, recurrence_rule: data.recurrence_rule,
+        tags: JSON.stringify(data.tags),
+      });
+    }
+    setShowForm(false);
+    setEditingTask(null);
+    loadTasks();
+  };
+
+  const handleReorder = async (reordered: Task[]) => {
+    setTasks(reordered);
+    for (let i = 0; i < reordered.length; i++) {
+      await tasksRepo.updateSortOrder(reordered[i].id, i);
+    }
+  };
+
+  const handleDeleteTask = async (id: number) => {
+    setDeleteBusy(true);
+    try {
+      await tasksRepo.deleteTask(id);
+      setTaskPendingDelete(null);
+      setShowForm(false);
+      setEditingTask(null);
+      await loadTasks();
+    } catch (error) {
+      setActionError("Task deletion failed. Please try again.");
+      console.error("Task delete failed:", error);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex items-center justify-between">
+        <button onClick={onBack} className="flex items-center gap-2 text-sm text-text-secondary hover:text-text">
+          <ArrowLeft size={16} strokeWidth={1.5} /> Back
+        </button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={onEdit}>
+            <Pencil size={16} strokeWidth={1.5} /> Edit project
+          </Button>
+          <Button variant="ghost" onClick={onDelete} className="text-danger">
+            <Trash2 size={16} strokeWidth={1.5} /> Delete project
+          </Button>
+          <div className="flex gap-1 rounded-button bg-surface p-1">
+            <button type="button" aria-label="List view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}
+              className={cn("rounded-button p-1.5 transition-colors", viewMode === "list" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
+              <List size={16} strokeWidth={1.5} />
+            </button>
+            <button type="button" aria-label="Kanban view" aria-pressed={viewMode === "kanban"} onClick={() => setViewMode("kanban")}
+              className={cn("rounded-button p-1.5 transition-colors", viewMode === "kanban" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
+              <Columns3 size={16} strokeWidth={1.5} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 className="font-serif text-2xl text-text">{project.name}</h2>
+        {project.description && <p className="mt-1 text-sm text-text-secondary">{project.description}</p>}
+      </div>
+
+      <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>Add Task to Project</Button>
+
+      {showForm && (
+        <Card variant="elevated" className="motion-inline-form-enter">
+          <TaskForm
+            initialTask={editingTask}
+            projects={[{ id: project.id, name: project.name }]}
+            goals={goals}
+            tagSuggestions={tagSuggestions}
+            onSave={handleSaveTask}
+            onCancel={() => { setShowForm(false); setEditingTask(null); }}
+            onDelete={editingTask ? () => setTaskPendingDelete(editingTask.id) : () => {}}
+          />
+        </Card>
+      )}
+
+      {loadError ? (
+        <LoadErrorNotice message={loadError} onRetry={() => void loadTasks()} />
+      ) : tasks.length === 0 && !showForm ? (
+        <p className="py-12 text-center text-text-tertiary">No tasks in this project yet.</p>
+      ) : viewMode === "list" ? (
+        <Card>
+          <TaskList
+            tasks={tasks}
+            onToggleComplete={handleToggleComplete}
+            onClick={(t) => { setEditingTask(t); setShowForm(true); }}
+            onReorder={handleReorder}
+          />
+        </Card>
+      ) : (
+        <KanbanBoard
+          tasks={tasks}
+          onMoveTask={handleMoveTask}
+          onTaskClick={(t) => { setEditingTask(t); setShowForm(true); }}
+        />
+      )}
+
+      {notes.length > 0 && (
+        <section aria-label="Linked Notes">
+          <h3 className="mb-3 font-serif text-lg text-text">Linked Notes</h3>
+          <div className="space-y-2">
+            {notes.map((note) => (
+              <Card key={note.id} variant="panel" className="flex items-center justify-between gap-3 !p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-text">{note.title}</p>
+                  <p className="truncate text-xs text-text-tertiary">{note.content_markdown}</p>
+                </div>
+                <Button variant="ghost" aria-label={`Open note ${note.title}`} onClick={() => onOpenNote(note.id)}>
+                  <StickyNote size={14} strokeWidth={1.5} />
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {actionError && (
+        <div role="alert" className="rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {actionError}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={taskPendingDelete !== null}
+        title="Delete task"
+        message="This permanently removes the task. This cannot be undone."
+        confirmLabel="Delete task permanently"
+        onConfirm={taskPendingDelete !== null ? () => { void handleDeleteTask(taskPendingDelete); } : () => {}}
+        onCancel={() => { setTaskPendingDelete(null); }}
+        busy={deleteBusy}
+      />
+    </div>
+  );
+}
