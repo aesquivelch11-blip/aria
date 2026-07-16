@@ -57,7 +57,7 @@ export function IntentionLine() {
   if (!loaded) {
     return (
       <div className="pb-2 text-sm text-text-tertiary" role="status" aria-live="polite">
-        Loading focus\u2026
+        Loading focus…
       </div>
     );
   }
