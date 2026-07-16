@@ -20,6 +20,7 @@ describe("AmbienceLayer", () => {
   });
 
   it("renders nothing while ambience is off", () => {
+    localStorage.setItem("aria-ambience", "off");
     const { container } = renderLayer();
     expect(container.firstChild).toBeNull();
   });

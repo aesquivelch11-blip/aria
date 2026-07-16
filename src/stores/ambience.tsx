@@ -11,7 +11,8 @@ const AmbienceContext = createContext<AmbienceContextValue | undefined>(undefine
 
 export function AmbienceProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<AmbienceMode>(() => {
-    return localStorage.getItem("aria-ambience") === "rain" ? "rain" : "off";
+    // Signature feature: on unless the user explicitly turned it off.
+    return localStorage.getItem("aria-ambience") === "off" ? "off" : "rain";
   });
 
   useEffect(() => {

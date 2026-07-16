@@ -16,7 +16,18 @@ describe("ambience store", () => {
     localStorage.clear();
   });
 
-  it("defaults to off", () => {
+  it("defaults to rain when nothing is stored", () => {
+    localStorage.removeItem("aria-ambience");
+    render(
+      <AmbienceProvider>
+        <Probe />
+      </AmbienceProvider>,
+    );
+    expect(screen.getByRole("button")).toHaveTextContent("rain");
+  });
+
+  it("respects a stored explicit off", () => {
+    localStorage.setItem("aria-ambience", "off");
     render(
       <AmbienceProvider>
         <Probe />
@@ -31,9 +42,10 @@ describe("ambience store", () => {
         <Probe />
       </AmbienceProvider>,
     );
-    fireEvent.click(screen.getByRole("button"));
     expect(screen.getByRole("button")).toHaveTextContent("rain");
-    expect(localStorage.getItem("aria-ambience")).toBe("rain");
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("button")).toHaveTextContent("off");
+    expect(localStorage.getItem("aria-ambience")).toBe("off");
   });
 
   it("restores a saved mode", () => {

@@ -30,6 +30,7 @@ describe("AppShell", () => {
   });
 
   it("hosts no ambience canvas while ambience is off", () => {
+    localStorage.setItem("aria-ambience", "off");
     const { container } = renderShell();
     expect(container.querySelector("canvas")).toBeNull();
   });

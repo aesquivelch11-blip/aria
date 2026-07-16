@@ -151,6 +151,7 @@ describe("SettingsView", () => {
   });
 
   it("toggles the rain ambience", async () => {
+    localStorage.setItem("aria-ambience", "off");
     renderSettings();
     await waitFor(() => expect(mocks.isAuthenticated).toHaveBeenCalled());
 
