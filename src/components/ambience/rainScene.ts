@@ -17,31 +17,31 @@ export interface ScenePalette {
   scrimAlpha: number;
 }
 
-/** Twilight rain — pairs with the Slate Dark theme. */
+/** Twilight rain — pairs with the Dark theme. */
 export const DARK_PALETTE: ScenePalette = {
-  skyTop: "#161920",
-  skyBottom: "#1e222b",
-  ridge: "#1b1f27",
-  midTrees: "#171a21",
-  nearTrees: "#13161c",
-  mist: "rgba(177, 181, 189, 0.05)",
-  rain: "rgba(175, 193, 209, 0.16)",
-  droplet: "rgba(229, 231, 236, 0.10)",
-  scrim: "#1a1b1e",
+  skyTop: "#141a17",
+  skyBottom: "#1b2320",
+  ridge: "#182019",
+  midTrees: "#141b15",
+  nearTrees: "#101610",
+  mist: "rgba(178, 184, 179, 0.05)",
+  rain: "rgba(176, 205, 188, 0.16)",
+  droplet: "rgba(230, 233, 230, 0.10)",
+  scrim: "#171917",
   scrimAlpha: 0.42,
 };
 
-/** Foggy morning — pairs with the Slate Light theme. */
+/** Foggy morning — pairs with the Light theme. */
 export const LIGHT_PALETTE: ScenePalette = {
-  skyTop: "#e6eaee",
-  skyBottom: "#eef0f3",
-  ridge: "#d3d9de",
-  midTrees: "#c3ccd2",
-  nearTrees: "#b0bbc2",
+  skyTop: "#e7ebe7",
+  skyBottom: "#eff1ee",
+  ridge: "#d4dad4",
+  midTrees: "#c4cdc5",
+  nearTrees: "#b1bbb2",
   mist: "rgba(255, 255, 255, 0.35)",
-  rain: "rgba(82, 107, 130, 0.14)",
-  droplet: "rgba(44, 46, 52, 0.08)",
-  scrim: "#f2f3f5",
+  rain: "rgba(71, 105, 90, 0.14)",
+  droplet: "rgba(38, 43, 39, 0.08)",
+  scrim: "#f3f4f2",
   scrimAlpha: 0.38,
 };
 
