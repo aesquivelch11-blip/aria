@@ -33,11 +33,13 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           </div>
 
           <div className="rounded-card border border-border bg-surface p-8 shadow-lift">
-            {step === 0 && <WelcomeStep onNext={next} />}
-            {step === 1 && <ThemeStep onNext={next} />}
-            {step === 2 && <MissionsStep onNext={next} />}
-            {step === 3 && <CalendarStep onNext={next} />}
-            {step === 4 && <HotkeyStep onComplete={onComplete} />}
+            <div key={step} className="motion-view-enter">
+              {step === 0 && <WelcomeStep onNext={next} />}
+              {step === 1 && <ThemeStep onNext={next} />}
+              {step === 2 && <MissionsStep onNext={next} />}
+              {step === 3 && <CalendarStep onNext={next} />}
+              {step === 4 && <HotkeyStep onComplete={onComplete} />}
+            </div>
           </div>
         </div>
       </div>
