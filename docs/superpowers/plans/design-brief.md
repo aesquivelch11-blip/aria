@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-07-16):** This was the original vision document. The shipped design system diverged deliberately (graphite-mist palette, restrained glass, Crimson Pro). The living source of truth is now [`DESIGN.md`](../../../DESIGN.md).
+
 # Aria — Design Brief
 
 ## Vision

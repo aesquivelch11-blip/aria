@@ -1,0 +1,81 @@
+# Aria Design System — Source of Truth
+
+This file describes the SHIPPED aesthetic. If code and this file disagree, fix one of them — never let them drift. The historical vision doc (`docs/superpowers/plans/design-brief.md`) is superseded.
+
+## Identity
+
+Premium, soothing, calm — never dull. Quiet graphite-mist base; life comes from the rain ambience, responsive motion, accent glow-moments, and layered depth. Not a journal: serif is an accent voice, not the app's voice.
+
+## Color
+
+All tokens live in `src/index.css` (`:root[data-theme="dark"]` / `:root[data-theme="light"]`, bridged to Tailwind in `@theme inline`). `scripts/check-contrast.mjs` pins every hex and enforces WCAG AA (4.5:1) on all 46 text/surface pairs — change a color there AND in the CSS, never in only one place.
+
+| Token | Dark | Light | Role |
+|---|---|---|---|
+| bg | #171917 | #f3f4f2 | app background |
+| surface | #1e211f | #fafbf9 | cards, sidebar |
+| surface-elevated | #262a27 | #ffffff | raised cards, inputs |
+| border | #39403b | #d8ded9 | hairlines |
+| text | #e6e9e6 | #262b27 | primary text |
+| text-secondary | #b2b8b3 | #545b55 | supporting text |
+| text-tertiary | #9ba19c | #616861 | captions, labels |
+| accent | #9fc0ad | #47695a | THE accent (sage-mist); one per app |
+| accent-hover | #b0cdbc | #3a584a | hover state |
+| accent-foreground | #17211b | #ffffff | text on accent fills |
+| success / warning / danger | #8fb39a / #d0ad72 / #d09a9a | #4b7457 / #8a642b / #8a3b41 | status only |
+
+Rules: one accent, desaturated at rest, allowed to glow only at meaningful moments (task complete, system logged). Category colors (`--cat-*`) are decorative-only inline-style variables. Never hardcode a hex in a component. Never use a Tailwind color class without a matching `--color-*` token (`check-ui-patterns.mjs` fails the build).
+
+## Typography
+
+- Sans (Bricolage Grotesque) is the app's voice: all chrome, headings, controls.
+- Serif (Crimson Pro) is reserved for emotional beats ONLY: sidebar logo, Home greeting, daily focus input, ritual headings/prompts, onboarding welcome, notes content (`.note-prose`), `CardTitle reflective`.
+- Scale: greeting/welcome `text-4xl` (serif) → page titles `text-2xl font-semibold tracking-tight` (via `PageHeader`) → section/card titles `text-lg font-semibold` (via `CardTitle`) → body `text-sm` → captions `text-xs`.
+- Body uses `font-variant-numeric: tabular-nums`. Headings and empty-state titles use `text-balance`.
+
+## Layout
+
+- `PageContainer` (src/components/layout/PageContainer.tsx) wraps every page: width tiers `narrow`(max-w-3xl: Tasks, Calendar, Settings, rituals) / `roomy`(max-w-5xl: Goals, Projects) / `wide`(max-w-7xl: Home, Notes). Vertical rhythm `space-y-6`.
+- `PageHeader` renders every page title + right-aligned action. Title first, actions beside — never actions above title.
+- App-shell splits use the `desk:` breakpoint (68rem / 1088px) — NOT `xl:` (1280px is wider than the default 1200px window; layouts gated on it never render). Tauri window: 1200×800 default, 800×600 min.
+- Card padding: `md` (p-6, default), `compact` (px-4 py-3), `none` — via the `padding` prop, never className overrides.
+
+## Depth
+
+- Elevation ladder: bg → surface (+border) → surface-elevated (+border +`shadow-lift`).
+- `shadow-lift` is the only drop shadow (theme-tinted, defined in `@theme inline`). Generic black `shadow-lg`/`hover:shadow-lg` are banned.
+- Glass (`@utility glass`) is allowed in SearchPalette only (enforced).
+
+## Motion
+
+Vocabulary in `src/index.css`, enforced by `scripts/check-motion-contract.mjs`:
+
+| Class | Use |
+|---|---|
+| motion-overlay-enter / motion-dialog-enter | modals + scrims |
+| motion-inline-form-enter | inline create/edit forms |
+| motion-view-enter | rituals, onboarding steps (full swaps outside src/views) |
+| motion-disclosure-enter / -icon | expand/collapse |
+| motion-task-check-enter / -ripple | task completion |
+| motion-glow-pulse | daily-system logged (accent glow, 500ms) |
+| motion-icon-swap | icon state swaps (theme toggle) |
+| motion-skeleton | loading skeletons |
+| motion-sidebar-width / -label | sidebar expand |
+| pressable | every clickable (scale 0.98 on press) |
+
+Rules: durations only 120/180/220ms tokens (+500ms glow, 1.1s skeleton loop); easing only the two `--motion-ease-*` tokens; NO `animation-delay` (no staggering — a standing decision); NO `transition-all`; NO whole-view fades inside `src/views/`; every `.motion-*` class must appear in the reduced-motion block; hover color changes always carry `transition-colors duration-200`.
+
+## Ambience
+
+Rain-on-the-window scene = the signature. On by default (explicit off honored), toggled in sidebar or Settings, offered at onboarding. Scene colors are hardcoded artwork in `rainScene.ts` (deliberately outside the token system) but must harmonize with the palette: `scrim` equals the theme `--bg`; rain/droplet tints derive from accent/text.
+
+## Focus & interaction states
+
+One global accent outline (`:focus-visible`, index.css) — never stack Tailwind rings (enforced). Every interactive element: visible hover + `pressable` press. Errors: `text-danger` on `bg-danger/10` with `border-danger/40`, inline, no alert() ever. Loading: skeletons matching layout shape. Empty: `EmptyState` with icon + action.
+
+## Guardrails (npm run check)
+
+1. `check-contrast.mjs` — pins palette hexes + AA contrast.
+2. `check-ui-patterns.mjs` — bans transition-all, stray glass, universal fades, hover:shadow-lg, ring stacking, undefined color-token classes.
+3. `check-motion-contract.mjs` — motion vocabulary + reduced-motion completeness + no animation-delay.
+Run before every merge. Extend the scripts when adding vocabulary — the contract is the design system's test suite.
