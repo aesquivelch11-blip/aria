@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AmbienceProvider } from "../../stores/ambience";
 import { Sidebar } from "./Sidebar";
 
 vi.mock("../ui/ThemeToggle", () => ({
@@ -13,7 +14,11 @@ describe("Sidebar", () => {
   });
 
   it("is a 64px rail when no preference is stored and every nav button is accessible by name", () => {
-    render(<Sidebar activeView="home" onNavigate={vi.fn()} />);
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={vi.fn()} />
+      </AmbienceProvider>,
+    );
 
     const navigation = screen.getByRole("navigation", { name: "Primary" });
     expect(navigation).toHaveClass("w-16");
@@ -25,7 +30,11 @@ describe("Sidebar", () => {
   });
 
   it("shows toggle button with aria-expanded=false; clicking it toggles labels and persists expanded=true", () => {
-    render(<Sidebar activeView="home" onNavigate={vi.fn()} />);
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={vi.fn()} />
+      </AmbienceProvider>,
+    );
 
     const toggle = screen.getByRole("button", { name: "Show navigation labels" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -39,7 +48,11 @@ describe("Sidebar", () => {
 
   it("starts expanded when persisted preference is true", () => {
     localStorage.setItem("aria-sidebar-expanded", "true");
-    render(<Sidebar activeView="home" onNavigate={vi.fn()} />);
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={vi.fn()} />
+      </AmbienceProvider>,
+    );
 
     expect(screen.getByRole("button", { name: "Hide navigation labels" })).toBeInTheDocument();
     expect(screen.getByText("Home")).toBeInTheDocument();
@@ -47,7 +60,11 @@ describe("Sidebar", () => {
   });
 
   it("toggling expanded then collapsing persists false", () => {
-    render(<Sidebar activeView="home" onNavigate={vi.fn()} />);
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={vi.fn()} />
+      </AmbienceProvider>,
+    );
 
     const toggle = screen.getByRole("button", { name: "Show navigation labels" });
     fireEvent.click(toggle);
@@ -59,7 +76,11 @@ describe("Sidebar", () => {
   });
 
   it("labels never appear from hover", () => {
-    render(<Sidebar activeView="home" onNavigate={vi.fn()} />);
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={vi.fn()} />
+      </AmbienceProvider>,
+    );
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const labels = nav.querySelectorAll(".motion-sidebar-label");
@@ -68,5 +89,18 @@ describe("Sidebar", () => {
     labels.forEach((label) => {
       expect((label as HTMLElement).style.display).toBe("none");
     });
+  });
+
+  it("toggles rain ambience", () => {
+    localStorage.removeItem("aria-ambience");
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={() => {}} />
+      </AmbienceProvider>,
+    );
+    const toggle = screen.getByRole("button", { name: "Rain ambience" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 });

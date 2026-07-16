@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Calendar,
   CheckSquare,
+  CloudRain,
   FolderKanban,
   Home,
   PanelLeftClose,
@@ -11,6 +12,7 @@ import {
   Target,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useAmbience } from "../../stores/ambience";
 import { ThemeToggle } from "../ui/ThemeToggle";
 
 export type ViewId =
@@ -39,6 +41,7 @@ const NAV_ITEMS: { id: ViewId; label: string; icon: typeof Home }[] = [
 ];
 
 export function Sidebar({ activeView, onNavigate }: SidebarProps) {
+  const { mode, setMode } = useAmbience();
   const [expanded, setExpanded] = useState<boolean>(() => {
     const stored = localStorage.getItem(SIDEBAR_EXPANDED_KEY);
     return stored === "true";
@@ -147,6 +150,21 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
           >
             Settings
           </span>
+        </button>
+        <button
+          type="button"
+          title="Rain ambience"
+          aria-label="Rain ambience"
+          aria-pressed={mode === "rain"}
+          onClick={() => setMode(mode === "rain" ? "off" : "rain")}
+          className={cn(
+            "flex h-10 w-10 items-center justify-center rounded-button pressable transition-colors duration-200",
+            mode === "rain"
+              ? "text-accent hover:bg-surface-elevated"
+              : "text-text-secondary hover:bg-surface-elevated hover:text-text",
+          )}
+        >
+          <CloudRain size={20} strokeWidth={1.5} />
         </button>
         <ThemeToggle />
       </div>
