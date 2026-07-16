@@ -13,6 +13,11 @@
   --radius-button: 12px;
   --radius-input: 10px;
 
+  /* Desktop split point. Tauri window: default 1200px, min 800px.
+     Stock xl (1280px) is above the default width, so xl-gated layouts
+     never rendered. 68rem = 1088px: two-column at default, stacked at min. */
+  --breakpoint-desk: 68rem;
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -27,23 +32,23 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #1a1b1e;
-  --surface: #21232a;
-  --surface-elevated: #292c33;
-  --border: #383c45;
-  --text: #e5e7ec;
-  --text-secondary: #b1b5bd;
-  --text-tertiary: #9aa0aa;
-  --accent: #9fb4c7;
-  --accent-hover: #afc1d1;
-  --accent-foreground: #18212a;
+  --bg: #171917;
+  --surface: #1e211f;
+  --surface-elevated: #262a27;
+  --border: #39403b;
+  --text: #e6e9e6;
+  --text-secondary: #b2b8b3;
+  --text-tertiary: #9ba19c;
+  --accent: #9fc0ad;
+  --accent-hover: #b0cdbc;
+  --accent-foreground: #17211b;
   --success: #8fb39a;
   --warning: #d0ad72;
   --danger: #d09a9a;
   --glass: rgba(255,255,255,0.05);
   --glass-border: rgba(255,255,255,0.08);
-  --shadow: rgba(0,0,0,0.3);
-  --shadow-ambient: rgba(0,0,0,0.30);
+  --shadow: rgba(8,12,10,0.35);
+  --shadow-ambient: rgba(8,12,10,0.32);
   --cat-health: #7a9a82;
   --cat-personal: #9088aa;
   --cat-professional: #8a9aaa;
@@ -55,23 +60,23 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #f2f3f5;
-  --surface: #fafafb;
+  --bg: #f3f4f2;
+  --surface: #fafbf9;
   --surface-elevated: #ffffff;
-  --border: #d9dde2;
-  --text: #2c2e34;
-  --text-secondary: #585f68;
-  --text-tertiary: #666d77;
-  --accent: #526b82;
-  --accent-hover: #465d71;
+  --border: #d8ded9;
+  --text: #262b27;
+  --text-secondary: #545b55;
+  --text-tertiary: #616861;
+  --accent: #47695a;
+  --accent-hover: #3a584a;
   --accent-foreground: #ffffff;
   --success: #4b7457;
   --warning: #8a642b;
   --danger: #8a3b41;
   --glass: rgba(255,255,255,0.6);
   --glass-border: rgba(0,0,0,0.06);
-  --shadow: rgba(0,0,0,0.08);
-  --shadow-ambient: rgba(0,0,0,0.10);
+  --shadow: rgba(24,32,27,0.08);
+  --shadow-ambient: rgba(24,32,27,0.10);
   --cat-health: #4e6e56;
   --cat-personal: #5e5680;
   --cat-professional: #4e6276;
