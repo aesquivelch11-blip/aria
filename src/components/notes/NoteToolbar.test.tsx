@@ -70,3 +70,12 @@ describe("NoteToolbar", () => {
     expect(onEditLink).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("NoteToolbar label-in-name", () => {
+  it("keeps accessible names containing visible text", () => {
+    const editor = createEditor();
+    render(<NoteToolbar editor={editor as never} onEditLink={vi.fn()} />);
+    const numbered = screen.getByRole("button", { name: "Numbered list" });
+    expect(numbered).toHaveTextContent("1. List");
+  });
+});
