@@ -30,3 +30,21 @@ describe("NoteListItem preview", () => {
     expect(screen.getByText("Empty note")).toBeInTheDocument();
   });
 });
+
+describe("NoteListItem active state", () => {
+  it("applies the accent left-border marker when active", () => {
+    const { container } = render(
+      <NoteListItem note={makeNote("hello")} isActive={true} onClick={() => {}} />,
+    );
+    const button = container.querySelector("button");
+    expect(button).toHaveClass("border-l-accent", "pressable");
+  });
+
+  it("does not apply the accent marker when inactive", () => {
+    const { container } = render(
+      <NoteListItem note={makeNote("hello")} isActive={false} onClick={() => {}} />,
+    );
+    const button = container.querySelector("button");
+    expect(button).not.toHaveClass("border-l-accent");
+  });
+});
