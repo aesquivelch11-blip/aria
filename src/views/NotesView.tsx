@@ -321,7 +321,7 @@ export function NotesView({
                   icon={<X size={18} />}
                 />
               </div>
-              <div className="mx-auto mt-2 max-w-[720px]">
+              <div className="mx-auto mt-3 max-w-[720px]">
                 <label className="flex items-center gap-2 text-xs text-text-secondary">
                   <span>Project</span>
                   <select

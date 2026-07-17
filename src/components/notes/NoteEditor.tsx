@@ -64,7 +64,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
   if (!editor) return <div className="p-4 text-text-tertiary">Loading editor...</div>;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-elevated">
       {editable && (
         <div className="sticky top-0 z-10">
           <NoteToolbar
