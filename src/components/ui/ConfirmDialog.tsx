@@ -90,7 +90,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="motion-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-bg/40"
+      className="motion-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-bg/60"
       onMouseDown={() => {
         if (!busy) onCancel();
       }}
@@ -101,12 +101,12 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="motion-dialog-enter rounded-card border border-border bg-surface p-6 shadow-[0_20px_60px_var(--shadow-ambient)]"
+        className="motion-dialog-enter rounded-card border border-border bg-surface p-6 shadow-lift"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2
           id={titleId}
-          className="mb-2 text-base font-medium text-text"
+          className="mb-2 text-lg font-semibold text-text"
         >
           {title}
         </h2>
