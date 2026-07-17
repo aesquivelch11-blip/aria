@@ -37,6 +37,8 @@ export function ProjectsView({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const requestFormDiscardRef = useRef<(() => void) | null>(null);
 
+  const closeForm = useCallback(() => { setShowForm(false); setEditingProject(null); }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -164,7 +166,7 @@ export function ProjectsView({
             initial={editingProject}
             goals={goals}
             onSave={handleSave}
-            onCancel={() => { setShowForm(false); setEditingProject(null); }}
+            onCancel={closeForm}
             requestDiscardRef={requestFormDiscardRef}
           />
         </Card>
