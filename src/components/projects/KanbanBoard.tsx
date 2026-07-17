@@ -1,5 +1,5 @@
-import { DndContext, closestCenter, useDroppable, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "../../lib/utils";
 import { Calendar } from "lucide-react";
@@ -85,6 +85,11 @@ export function resolveKanbanStatus(
 }
 
 export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) return;
@@ -103,7 +108,7 @@ export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps
       className="overflow-x-auto pb-2"
     >
       {/* Keep three usable drag targets at Aria's 800px Tauri minimum. This board intentionally scrolls instead of compressing below 720px. */}
-      <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <div className="grid min-w-[720px] grid-cols-3 gap-4">
           {COLUMNS.map((col) => {
             const colTasks = tasks.filter(t => t.kanban_status === col.id);

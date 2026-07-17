@@ -5,18 +5,25 @@ import { KanbanBoard, resolveKanbanStatus } from "./KanbanBoard";
 import type { Task } from "../../db/types";
 
 let capturedOnDragEnd: ((event: any) => void) | null = null;
+let capturedDndProps: any = null;
 vi.mock("@dnd-kit/core", () => ({
   closestCenter: vi.fn(),
   useDroppable: vi.fn(() => ({ setNodeRef: vi.fn(), isOver: false })),
-  DndContext: ({ children, onDragEnd }: { children: ReactNode; onDragEnd: (e: any) => void }) => {
-    capturedOnDragEnd = onDragEnd;
-    return <>{children}</>;
+  useSensor: vi.fn((sensor: unknown, options: unknown) => ({ sensor, options })),
+  useSensors: vi.fn((...sensors: unknown[]) => sensors),
+  PointerSensor: vi.fn(),
+  KeyboardSensor: vi.fn(),
+  DndContext: (props: any) => {
+    capturedDndProps = props;
+    capturedOnDragEnd = props.onDragEnd;
+    return <>{props.children}</>;
   },
 }));
 vi.mock("@dnd-kit/sortable", () => ({
   SortableContext: ({ children }: { children: ReactNode }) => <>{children}</>,
   useSortable: vi.fn(() => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: null, isDragging: false })),
   verticalListSortingStrategy: vi.fn(),
+  sortableKeyboardCoordinates: vi.fn(),
 }));
 vi.mock("@dnd-kit/utilities", () => ({
   CSS: { Transform: { toString: vi.fn(() => "") } },
@@ -49,7 +56,7 @@ describe("resolveKanbanStatus", () => {
 });
 
 describe("KanbanBoard", () => {
-  beforeEach(() => { capturedOnDragEnd = null; });
+  beforeEach(() => { capturedOnDragEnd = null; capturedDndProps = null; });
 
   it("uses a local horizontal scroller with a documented minimum width", () => {
     render(
@@ -90,5 +97,13 @@ describe("KanbanBoard", () => {
     const card = screen.getByText("Task A").parentElement;
     expect(card).toHaveClass("motion-sortable-item");
     expect(card?.getAttribute("style") ?? "").not.toContain("transition");
+  });
+
+  it("guards drags with a 6px pointer activation distance and a keyboard sensor", () => {
+    render(
+      <KanbanBoard tasks={sampleTasks} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
+    );
+    expect(capturedDndProps.sensors).toHaveLength(2);
+    expect(capturedDndProps.sensors[0].options).toEqual({ activationConstraint: { distance: 6 } });
   });
 });
