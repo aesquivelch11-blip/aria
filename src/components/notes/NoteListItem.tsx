@@ -9,13 +9,18 @@ interface NoteListItemProps {
 }
 
 export function NoteListItem({ note, isActive, onClick, projectName }: NoteListItemProps) {
+  // ponytail: regex chain for markdown preview; order matters — fences before rules
+  // before markers before formatting. Each pass strips one syntax layer.
   const preview =
     note.content_markdown
+      .replace(/^```.*$/gm, "") // code fences
       .replace(/^#{1,6}\s+/gm, "") // headings
+      .replace(/^\s*(?:---|\*\*\*|___)\s*$/gm, "") // horizontal rules
+      .replace(/^\s*\d+\.\s+/gm, "") // ordered list markers
+      .replace(/^[-*+]\s+/gm, "") // bullet markers
+      .replace(/^>\s?/gm, "") // blockquote markers
       .replace(/(\*\*|__)(.*?)\1/g, "$2") // bold
       .replace(/(\*|_)(.*?)\1/g, "$2") // italic
-      .replace(/^>\s?/gm, "") // blockquote markers
-      .replace(/^[-*+]\s+/gm, "") // list bullets
       .replace(/`([^`]+)`/g, "$1") // inline code
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") // links -> text
       .replace(/\s+/g, " ")
@@ -28,15 +33,15 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
       onClick={onClick}
       className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-200 pressable ${
         isActive
-          ? "border-l-2 border-l-accent bg-accent/15 border-y border-r border-border"
+          ? "border border-border bg-accent/15"
           : "border border-transparent hover:bg-surface-elevated"
       }`}
     >
       <div className="flex items-center gap-2">
         <StickyNote size={14} strokeWidth={1.5} className="text-accent flex-shrink-0" aria-hidden="true" />
-        <h4 className="flex-1 truncate text-sm font-medium text-text">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
           {note.title || "Untitled"}
-        </h4>
+        </span>
         <span className="text-xs text-text-tertiary">{date}</span>
       </div>
       <div className="mt-1 flex min-w-0 items-center gap-2">

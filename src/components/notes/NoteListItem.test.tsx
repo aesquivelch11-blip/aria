@@ -32,19 +32,46 @@ describe("NoteListItem preview", () => {
 });
 
 describe("NoteListItem active state", () => {
-  it("applies the accent left-border marker when active", () => {
+  it("marks the active item with an accent fill and no side-stripe", () => {
     const { container } = render(
       <NoteListItem note={makeNote("hello")} isActive={true} onClick={() => {}} />,
     );
     const button = container.querySelector("button");
-    expect(button).toHaveClass("border-l-accent", "pressable");
+    expect(button).toHaveClass("bg-accent/15", "pressable");
+    expect(button).not.toHaveClass("border-l-accent");
+    expect(button?.className).not.toContain("border-l-2");
   });
 
-  it("does not apply the accent marker when inactive", () => {
+  it("does not apply the accent fill when inactive", () => {
     const { container } = render(
       <NoteListItem note={makeNote("hello")} isActive={false} onClick={() => {}} />,
     );
     const button = container.querySelector("button");
-    expect(button).not.toHaveClass("border-l-accent");
+    expect(button).not.toHaveClass("bg-accent/15");
+  });
+});
+
+describe("NoteListItem preview cleanup", () => {
+  it("drops ordered-list numbers, horizontal rules, and code fences", () => {
+    render(
+      <NoteListItem
+        note={makeNote("```js\ncode\n```\n\n1. Eggs\n2. Milk\n\n---\ntrailing")}
+        isActive={false}
+        onClick={() => {}}
+      />,
+    );
+    const preview = screen.getByText(/Eggs/);
+    expect(preview.textContent).not.toContain("1.");
+    expect(preview.textContent).not.toContain("---");
+    expect(preview.textContent).not.toContain("```");
+  });
+});
+
+describe("NoteListItem title semantics", () => {
+  it("does not render the note title as a heading", () => {
+    const { container } = render(
+      <NoteListItem note={makeNote("hi")} isActive={false} onClick={() => {}} />,
+    );
+    expect(container.querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
   });
 });
