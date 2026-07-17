@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mockSelect } from "../../test/mocks/tauri-sql";
-import { createTask, getTaskById, getAllTasks, getTodaysTasks, getOverdueTasks, updateTask, completeTask, deleteTask, getTasksByProject, getTasksByGoal, normalizeLegacyReminderTimestamps, createNextOccurrence } from "./tasks";
+import { createTask, getTaskById, getAllTasks, getTodaysTasks, getOverdueTasks, updateTask, completeTask, deleteTask, getTasksByProject, getTasksByGoal, normalizeLegacyReminderTimestamps, createNextOccurrence, updateTaskOrder } from "./tasks";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
 import type { Task, TaskInput } from "../types";
@@ -124,5 +124,24 @@ describe("tasks repository", () => {
         ["2026-07-15"],
       );
     });
+  });
+
+  it("persists a complete task order in one SQL statement", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    mockExecute.mockResolvedValue(undefined);
+
+    await updateTaskOrder([30, 10, 20]);
+
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+    expect(mockExecute).toHaveBeenCalledWith(
+      "UPDATE tasks SET sort_order = CASE id WHEN $1 THEN $2 WHEN $3 THEN $4 WHEN $5 THEN $6 ELSE sort_order END WHERE id IN ($1, $3, $5)",
+      [30, 0, 10, 1, 20, 2],
+    );
+  });
+
+  it("does not issue SQL for an empty task order", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    await updateTaskOrder([]);
+    expect(mockExecute).not.toHaveBeenCalled();
   });
 });

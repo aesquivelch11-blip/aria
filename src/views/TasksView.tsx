@@ -17,6 +17,7 @@ import * as tasksRepo from "../db/repositories/tasks";
 import * as projectsRepo from "../db/repositories/projects";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
 import { parseRecurrenceRule, getNextOccurrence } from "../lib/recurrence";
+import { mergeReorderedTaskGroup } from "../components/tasks/taskOrdering";
 
 interface TaskGroup {
   label: string;
@@ -138,10 +139,16 @@ export function TasksView({
     loadData();
   };
 
-  const handleReorder = async (reordered: Task[]) => {
-    setTasks(reordered);
-    for (let i = 0; i < reordered.length; i++) {
-      await tasksRepo.updateSortOrder(reordered[i].id, i);
+  const handleReorder = async (reorderedGroup: Task[]) => {
+    const reorderedTasks = mergeReorderedTaskGroup(tasks, reorderedGroup);
+    setTasks(reorderedTasks);
+    setActionError(null);
+    try {
+      await tasksRepo.updateTaskOrder(reorderedTasks.map((task) => task.id));
+    } catch (error) {
+      setActionError("Task order couldn't be saved. Reload and try again.");
+      console.error("Task reorder failed:", error);
+      await loadData();
     }
   };
 

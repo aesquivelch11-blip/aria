@@ -163,3 +163,20 @@ export async function updateSortOrder(id: number, order: number): Promise<void> 
   const db = await getDb();
   await db.execute("UPDATE tasks SET sort_order = $1 WHERE id = $2", [order, id]);
 }
+
+export async function updateTaskOrder(taskIds: number[]): Promise<void> {
+  if (taskIds.length === 0) return;
+
+  const cases = taskIds
+    .map((_, index) => `WHEN $${index * 2 + 1} THEN $${index * 2 + 2}`)
+    .join(" ");
+  const ids = taskIds
+    .map((_, index) => `$${index * 2 + 1}`)
+    .join(", ");
+  const parameters = taskIds.flatMap((id, index) => [id, index]);
+  const db = await getDb();
+  await db.execute(
+    `UPDATE tasks SET sort_order = CASE id ${cases} ELSE sort_order END WHERE id IN (${ids})`,
+    parameters,
+  );
+}

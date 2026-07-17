@@ -18,6 +18,7 @@ vi.mock("../db/repositories/tasks", () => ({
   updateTask: vi.fn(),
   deleteTask: vi.fn(),
   updateSortOrder: vi.fn(),
+  updateTaskOrder: vi.fn(),
 }));
 vi.mock("../db/repositories/projects", () => ({
   getAllProjects: vi.fn().mockResolvedValue([]),
@@ -25,21 +26,28 @@ vi.mock("../db/repositories/projects", () => ({
 vi.mock("../db/repositories/big_goals", () => ({
   getAllBigGoals: vi.fn().mockResolvedValue([]),
 }));
-import { DndContext, closestCenter } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import type { Task as TaskType } from "../db/types";
 import { TaskItem } from "../components/tasks/TaskItem";
 
 vi.mock("../components/tasks/TaskList", () => ({
-  TaskList: ({ tasks, onToggleComplete, onClick }: any) => (
-    <DndContext collisionDetection={closestCenter} onDragEnd={vi.fn()}>
-      <SortableContext items={tasks.map((t: any) => t.id)} strategy={verticalListSortingStrategy}>
-        <div className="space-y-1">
-          {tasks.map((task: any) => (
-            <TaskItem key={task.id} task={task} onToggleComplete={onToggleComplete} onClick={onClick} />
-          ))}
-        </div>
-      </SortableContext>
-    </DndContext>
+  TaskList: ({ tasks, onToggleComplete, onClick, onReorder }: any) => (
+    <div>
+      <button
+        type="button"
+        aria-label={`Reverse group: ${tasks.map((task: TaskType) => task.title).join(", ")}`}
+        onClick={() => onReorder([...tasks].reverse())}
+      >
+        Reverse group
+      </button>
+      {tasks.map((task: TaskType) => (
+        <TaskItem
+          key={task.id}
+          task={task}
+          onToggleComplete={onToggleComplete}
+          onClick={onClick}
+        />
+      ))}
+    </div>
   ),
 }));
 vi.mock("../components/tasks/TaskForm", () => ({
@@ -280,4 +288,71 @@ it("confirms deletion of the task being edited", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Delete task permanently" }));
   await waitFor(() => expect(tasksRepo.deleteTask).toHaveBeenCalledWith(7));
+});
+
+function orderedTask(
+  id: number,
+  title: string,
+  dueDate: string | null,
+  sortOrder: number,
+): Task {
+  return {
+    ...sampleTask,
+    id,
+    title,
+    due_date: dueDate,
+    sort_order: sortOrder,
+  };
+}
+
+describe("TasksView grouped reordering", () => {
+  const overdueA = orderedTask(1, "Overdue A", "2000-01-01", 0);
+  const someday = orderedTask(2, "Someday task", null, 1);
+  const overdueB = orderedTask(3, "Overdue B", "2000-01-02", 2);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(tasksRepo.getAllTasks).mockResolvedValue([
+      overdueA,
+      someday,
+      overdueB,
+    ]);
+    vi.mocked(tasksRepo.getAllTags).mockResolvedValue([]);
+    vi.mocked(tasksRepo.updateTaskOrder).mockResolvedValue(undefined);
+  });
+
+  it("reorders one group while retaining every task and one global order", async () => {
+    render(<TasksView />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Reverse group: Overdue A, Overdue B",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(tasksRepo.updateTaskOrder).toHaveBeenCalledWith([3, 2, 1]);
+    });
+    expect(screen.getByText("Overdue A")).toBeInTheDocument();
+    expect(screen.getByText("Overdue B")).toBeInTheDocument();
+    expect(screen.getByText("Someday task")).toBeInTheDocument();
+  });
+
+  it("restores repository state and reports a failed reorder", async () => {
+    vi.mocked(tasksRepo.updateTaskOrder).mockRejectedValueOnce(
+      new Error("write failed"),
+    );
+    render(<TasksView />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Reverse group: Overdue A, Overdue B",
+      }),
+    );
+
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent("Task order couldn't be saved. Reload and try again.");
+    await waitFor(() => expect(tasksRepo.getAllTasks).toHaveBeenCalledTimes(2));
+  });
 });
