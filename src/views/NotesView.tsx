@@ -200,6 +200,14 @@ export function NotesView({
     projects.map((project) => [project.id, project.name]),
   );
 
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center" aria-busy="true">
+        <span className="motion-skeleton h-4 w-32 rounded-full bg-surface-elevated" />
+      </div>
+    );
+  }
+
   if (loadError) {
     return (
       <div role="alert" className="flex h-full flex-col items-center justify-center gap-3">

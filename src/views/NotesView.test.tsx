@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Note } from "../db/types";
+import type { Note, Project } from "../db/types";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
 import { NotesView } from "./NotesView";
@@ -359,5 +359,20 @@ describe("NotesView editor motion", () => {
       "animate-fade-in",
       "motion-note-editor-enter",
     );
+  });
+});
+
+describe("NotesView loading state", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Never resolves during the test window -> stays loading
+    vi.mocked(notesRepo.getAllNotes).mockReturnValue(new Promise(() => {}) as unknown as Promise<Note[]>);
+    vi.mocked(projectsRepo.getAllProjects).mockReturnValue(new Promise(() => {}) as unknown as Promise<Project[]>);
+  });
+
+  it("shows a loading skeleton and does not claim 'No notes yet' while fetching", async () => {
+    const { container } = render(<NotesView />);
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    expect(screen.queryByText("No notes yet. Create one to get started.")).not.toBeInTheDocument();
   });
 });
