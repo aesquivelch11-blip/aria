@@ -276,7 +276,7 @@ export function NotesView({
 
       <section
         aria-label="Note editor"
-        className={"min-h-0 border-l border-border bg-surface" + (showMobileEditor ? " block" : " hidden lg:block")}
+        className={"min-h-0 border-border bg-surface" + (showMobileEditor ? " block" : " hidden lg:block")}
       >
         {activeNote ? (
           <div
