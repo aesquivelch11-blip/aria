@@ -338,7 +338,7 @@ export function NotesView({
                 </label>
               </div>
             </div>
-            <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 flex-col px-4 py-4 sm:px-6">
+            <div className="mx-auto flex min-h-0 w-full flex-1 flex-col px-2 py-2 sm:px-4">
               <NoteEditor content={content} onChange={handleContentChange} />
             </div>
           </div>
