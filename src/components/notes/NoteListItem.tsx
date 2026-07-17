@@ -33,7 +33,7 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
       }`}
     >
       <div className="flex items-center gap-2">
-        <StickyNote size={14} strokeWidth={1.5} className="text-accent flex-shrink-0" />
+        <StickyNote size={14} strokeWidth={1.5} className="text-accent flex-shrink-0" aria-hidden="true" />
         <h4 className="flex-1 truncate text-sm font-medium text-text">
           {note.title || "Untitled"}
         </h4>
