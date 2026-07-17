@@ -373,8 +373,8 @@ export function NotesView({
           <div className="flex h-full items-center justify-center p-6">
             <EmptyState
               icon={PenLine}
-              title="Select a note"
-              description="Choose a note from the list or start a new one."
+              title="Start writing"
+              description="Notes support Markdown, task lists, and project organization. Pick one from the list or create your first."
               actionLabel="New note"
               onAction={handleNewNote}
             />

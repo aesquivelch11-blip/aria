@@ -115,7 +115,7 @@ describe("NotesView initial note", () => {
     await waitFor(() => {
       expect(onInitialNoteHandled).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByText("Select a note")).toBeInTheDocument();
+    expect(screen.getByText("Start writing")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Note title")).not.toBeInTheDocument();
   });
 
@@ -304,7 +304,7 @@ describe("NotesView deletion", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete note permanently" }));
 
     await waitFor(() => expect(notesRepo.deleteNote).toHaveBeenCalledWith(1));
-    expect(screen.getByText("Select a note")).toBeInTheDocument();
+    expect(screen.getByText("Start writing")).toBeInTheDocument();
   });
 
   it("does not save a pending draft after deleting its note", async () => {
