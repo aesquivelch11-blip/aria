@@ -395,4 +395,24 @@ describe("NotesView loading state", () => {
   });
 });
 
+describe("NotesView new-note busy guard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(notesRepo.getAllNotes).mockResolvedValue(notes);
+    vi.mocked(notesRepo.createNote).mockResolvedValue(3);
+    vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
+  });
+
+  it("creates exactly one note on rapid double-click of New note", async () => {
+    render(<NotesView />);
+    await screen.findByText("First");
+    const newNoteButtons = screen.getAllByRole("button", { name: /new note/i });
+    fireEvent.click(newNoteButtons[0]);
+    fireEvent.click(newNoteButtons[0]);
+    await waitFor(() => {
+      expect(notesRepo.createNote).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
 

@@ -33,36 +33,11 @@ export function NotesView({
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [notePendingDelete, setNotePendingDelete] = useState<Note | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [creatingNote, setCreatingNote] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const handledNoteIdRef = useRef<number | null>(null);
+  const creatingNoteRef = useRef(false);
   const autosaveRef = useRef<ReturnType<typeof createNoteAutosaveController> | null>(null);
-
-  if (!autosaveRef.current) {
-    autosaveRef.current = createNoteAutosaveController(async (snapshot: NoteSaveSnapshot) => {
-      setSaveStatus("saving");
-      try {
-        await notesRepo.updateNote(snapshot.noteId, {
-          title: snapshot.title.trim() || "Untitled",
-          content_markdown: snapshot.content,
-        });
-        setNotes((current) => current
-          .map((note) => note.id === snapshot.noteId
-            ? {
-                ...note,
-                title: snapshot.title.trim() || "Untitled",
-                content_markdown: snapshot.content,
-              }
-            : note)
-          .sort((a, b) => (
-            a.id === snapshot.noteId ? -1 : b.id === snapshot.noteId ? 1 : 0
-          )));
-        setSaveStatus("saved");
-      } catch {
-        setSaveStatus("error");
-        throw new Error("Couldn't save note");
-      }
-    }, 700);
-  }
 
   const loadNotes = useCallback(async () => {
     setLoadError(null);
@@ -89,6 +64,34 @@ export function NotesView({
   useEffect(() => { loadNotes(); }, [loadNotes]);
 
   useEffect(() => {
+    autosaveRef.current = createNoteAutosaveController(async (snapshot: NoteSaveSnapshot) => {
+      setSaveStatus("saving");
+      try {
+        await notesRepo.updateNote(snapshot.noteId, {
+          title: snapshot.title.trim() || "Untitled",
+          content_markdown: snapshot.content,
+        });
+        setNotes((current) => current
+          .map((note) => note.id === snapshot.noteId
+            ? {
+                ...note,
+                title: snapshot.title.trim() || "Untitled",
+                content_markdown: snapshot.content,
+              }
+            : note)
+          .sort((a, b) => (
+            a.id === snapshot.noteId ? -1 : b.id === snapshot.noteId ? 1 : 0
+          )));
+        setSaveStatus("saved");
+      } catch {
+        setSaveStatus("error");
+        throw new Error("Couldn't save note");
+      }
+    }, 700);
+    return () => { void autosaveRef.current?.dispose(); };
+  }, []);
+
+  useEffect(() => {
     if (loading || loadError || initialNoteId == null || handledNoteIdRef.current === initialNoteId) return;
     const match = notes.find((n) => n.id === initialNoteId);
     if (match) {
@@ -100,8 +103,6 @@ export function NotesView({
     handledNoteIdRef.current = initialNoteId;
     onInitialNoteHandled?.();
   }, [loading, loadError, initialNoteId, notes, onInitialNoteHandled]);
-
-  useEffect(() => () => { void autosaveRef.current?.dispose(); }, []);
 
   const scheduleSave = (nextTitle: string, nextContent: string) => {
     if (!activeNote) return;
@@ -148,19 +149,27 @@ export function NotesView({
   };
 
   const handleNewNote = async () => {
+    if (creatingNoteRef.current) return;
+    creatingNoteRef.current = true;
+    setCreatingNote(true);
     await flushPendingSave();
-    const id = await notesRepo.createNote({
-      title: "",
-      content_markdown: "",
-      project_id: null,
-    });
-    await loadNotes();
-    const newNote = (await notesRepo.getAllNotes()).find(n => n.id === id);
-    if (newNote) {
-      setActiveNote(newNote);
-      setTitle("");
-      setContent("");
-      setShowMobileEditor(true);
+    try {
+      const id = await notesRepo.createNote({
+        title: "",
+        content_markdown: "",
+        project_id: null,
+      });
+      await loadNotes();
+      const newNote = (await notesRepo.getAllNotes()).find(n => n.id === id);
+      if (newNote) {
+        setActiveNote(newNote);
+        setTitle("");
+        setContent("");
+        setShowMobileEditor(true);
+      }
+    } finally {
+      creatingNoteRef.current = false;
+      setCreatingNote(false);
     }
   };
 
@@ -238,7 +247,7 @@ export function NotesView({
             <h2 className="text-xl font-semibold text-text">Notes</h2>
             <div className="flex items-center gap-1">
               <ImportExportButtons onImportComplete={loadNotes} />
-              <Button onClick={handleNewNote} aria-label="New note">
+              <Button onClick={handleNewNote} aria-label="New note" disabled={creatingNote}>
                 <Plus size={14} strokeWidth={1.5} />
               </Button>
             </div>
