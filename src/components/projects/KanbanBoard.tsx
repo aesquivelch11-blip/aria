@@ -51,7 +51,7 @@ function KanbanColumn({ column, tasks, onTaskClick }: { column: (typeof COLUMNS)
       ref={setNodeRef}
       data-over={isOver || undefined}
       className={cn(
-        "min-h-[200px] rounded-card border border-border bg-surface p-3 transition-colors duration-200",
+        "min-h-[200px] rounded-card border border-border bg-surface p-3 transition-colors duration-[var(--motion-duration-base)]",
         isOver && "border-accent/60 bg-accent/5",
       )}
     >

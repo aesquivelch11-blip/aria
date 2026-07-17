@@ -14,7 +14,7 @@ export function ProjectCard({ project, goalTitle, onClick }: ProjectCardProps) {
     <button
       type="button"
       onClick={onClick}
-      className="pressable rounded-card border border-border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-200 hover:border-accent/40 hover:bg-surface-elevated"
+      className="pressable rounded-card border border-border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-[var(--motion-duration-base)] hover:border-accent/40 hover:bg-surface-elevated"
     >
       <div className="mb-2 flex items-center gap-2">
         <FolderKanban size={18} strokeWidth={1.5} className="flex-shrink-0 text-accent" />
