@@ -11,6 +11,7 @@ interface ToolbarButtonProps {
   text: string;
   active?: boolean;
   disabled?: boolean;
+  hint?: string;
   onRun: () => void;
 }
 
@@ -19,12 +20,14 @@ function ToolbarButton({
   text,
   active = false,
   disabled = false,
+  hint,
   onRun,
 }: ToolbarButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
+      title={hint ? `${label} (${hint})` : label}
       aria-pressed={active || undefined}
       disabled={disabled}
       onMouseDown={(event) => {
@@ -32,7 +35,7 @@ function ToolbarButton({
         if (!disabled) onRun();
       }}
       className={cn(
-        "h-8 min-w-8 rounded-button px-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        "h-8 min-w-8 rounded-button px-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 pressable",
         active
           ? "bg-accent text-accent-foreground"
           : "text-text-secondary hover:bg-surface-elevated hover:text-text",
