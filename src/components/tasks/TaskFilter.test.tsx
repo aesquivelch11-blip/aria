@@ -53,6 +53,24 @@ describe("TaskFilter", () => {
     expect(callbacks.onToggleTodayOnly).toHaveBeenCalledWith(true);
   });
 
+  it("uses one interaction vocabulary for project and Today controls", () => {
+    renderFilter();
+
+    expect(screen.getByLabelText("Project")).toHaveClass(
+      "transition-colors",
+      "duration-200",
+      "hover:border-accent",
+      "pressable",
+    );
+
+    const todayOnly = screen.getByRole("checkbox", { name: "Today only" });
+    expect(todayOnly.closest("label")).toHaveClass(
+      "transition-colors",
+      "duration-200",
+      "pressable",
+    );
+  });
+
   it("disables Today only for the Completed status", () => {
     render(
       <TaskFilter
@@ -67,5 +85,8 @@ describe("TaskFilter", () => {
     );
 
     expect(screen.getByRole("checkbox", { name: "Today only" })).toBeDisabled();
+    expect(
+      screen.getByRole("checkbox", { name: "Today only" }).closest("label"),
+    ).toHaveClass("cursor-not-allowed", "opacity-60");
   });
 });

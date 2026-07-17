@@ -59,7 +59,7 @@ export function TaskFilter({
         id={projectIdAttribute}
         value={projectId}
         onChange={(event) => onProjectChange(event.target.value)}
-        className="rounded-button border border-border bg-surface px-3 py-1.5 text-xs text-text focus:outline-none"
+        className="rounded-button border border-border bg-surface px-3 py-1.5 text-xs text-text transition-colors duration-200 hover:border-accent pressable"
       >
         <option value="">All projects</option>
         {projects.map((project) => (
@@ -69,17 +69,24 @@ export function TaskFilter({
         ))}
       </select>
 
-      <span className="flex items-center gap-2 text-xs text-text-secondary">
+      <label
+        htmlFor={todayOnlyId}
+        className={cn(
+          "flex cursor-pointer items-center gap-2 rounded-button px-2 py-1.5 text-xs text-text-secondary transition-colors duration-200 hover:bg-surface hover:text-text pressable",
+          todayOnlyDisabled &&
+            "cursor-not-allowed opacity-60 hover:bg-transparent hover:text-text-secondary",
+        )}
+      >
         <input
           id={todayOnlyId}
           type="checkbox"
           checked={showTodayOnly}
           disabled={todayOnlyDisabled}
           onChange={(event) => onToggleTodayOnly(event.target.checked)}
-          className="h-4 w-4 rounded border-border accent-accent"
+          className="h-4 w-4 rounded border-border accent-accent disabled:cursor-not-allowed"
         />
-        <label htmlFor={todayOnlyId}>Today only</label>
-      </span>
+        <span>Today only</span>
+      </label>
     </div>
   );
 }
