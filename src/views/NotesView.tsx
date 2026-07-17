@@ -246,9 +246,9 @@ export function NotesView({
         )}
       >
         <div className="border-b border-border p-3">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-text">Notes</h2>
-            <div className="flex items-center gap-1">
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <h2 className="min-w-0 truncate text-lg font-semibold text-text">Notes</h2>
+            <div className="flex shrink-0 items-center gap-1">
               <ImportExportButtons onImportComplete={loadNotes} />
               <Button onClick={handleNewNote} aria-label="New note" disabled={creatingNote}>
                 <Plus size={14} strokeWidth={1.5} />

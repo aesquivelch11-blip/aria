@@ -458,4 +458,20 @@ describe("NotesView save status", () => {
   });
 });
 
+describe("NotesView list header", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(notesRepo.getAllNotes).mockResolvedValue(notes);
+    vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
+  });
+
+  it("scales the panel heading to the section-title size", async () => {
+    render(<NotesView />);
+    await screen.findByText("First");
+    const heading = screen.getByRole("heading", { name: "Notes" });
+    expect(heading).toHaveClass("text-lg");
+    expect(heading.className).not.toContain("text-xl");
+  });
+});
+
 
