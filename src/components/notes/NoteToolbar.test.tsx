@@ -48,7 +48,7 @@ describe("NoteToolbar", () => {
       "Quote",
       "Inline code",
       "Code block",
-      "Divider",
+      "Horizontal rule",
       "Edit link",
       "Undo",
       "Redo",
@@ -77,5 +77,24 @@ describe("NoteToolbar label-in-name", () => {
     render(<NoteToolbar editor={editor as never} onEditLink={vi.fn()} />);
     const numbered = screen.getByRole("button", { name: "Numbered list" });
     expect(numbered).toHaveTextContent("1. List");
+  });
+});
+
+describe("NoteToolbar keyboard access", () => {
+  it("exposes a single tab stop via roving tabindex", () => {
+    const editor = createEditor();
+    render(<NoteToolbar editor={editor as never} onEditLink={vi.fn()} />);
+    const tabbable = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("tabindex") !== "-1");
+    expect(tabbable).toHaveLength(1);
+    expect(tabbable[0]).toHaveAccessibleName("Heading 1");
+  });
+
+  it("activates a command when Enter is pressed on a button", () => {
+    const editor = createEditor();
+    render(<NoteToolbar editor={editor as never} onEditLink={vi.fn()} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Bold" }), { key: "Enter" });
+    expect(editor.chainMock.toggleBold).toHaveBeenCalled();
   });
 });
