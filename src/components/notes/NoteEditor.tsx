@@ -4,7 +4,7 @@ import Link from "@tiptap/extension-link";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Placeholder from "@tiptap/extension-placeholder";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { NoteToolbar } from "./NoteToolbar";
 import {
   htmlToMarkdown,
@@ -19,7 +19,6 @@ interface NoteEditorProps {
 }
 
 export function NoteEditor({ content, onChange, editable = true }: NoteEditorProps) {
-  const skipNextUpdate = useRef(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
 
@@ -27,6 +26,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
+        link: false,
       }),
       Link.configure({ openOnClick: false }),
       TaskList,
@@ -36,7 +36,6 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
     content: markdownToHtml(content),
     editable,
     onUpdate: ({ editor }) => {
-      if (skipNextUpdate.current) { skipNextUpdate.current = false; return; }
       const html = editor.getHTML();
       const md = htmlToMarkdown(html);
       onChange(md);
@@ -55,8 +54,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
     if (editor && content !== undefined) {
       const currentMd = htmlToMarkdown(editor.getHTML());
       if (content !== currentMd) {
-        skipNextUpdate.current = true;
-        editor.commands.setContent(markdownToHtml(content));
+        editor.commands.setContent(markdownToHtml(content), { emitUpdate: false });
       }
     }
   }, [content, editor]);
