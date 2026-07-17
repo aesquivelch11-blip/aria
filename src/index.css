@@ -256,8 +256,25 @@ textarea:focus-visible,
   transition: opacity var(--motion-duration-base) var(--motion-ease-standard), max-width var(--motion-duration-slow) var(--ease-drawer);
 }
 
+.motion-sortable-item {
+  transition:
+    transform var(--motion-duration-base) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-base) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-base) var(--motion-ease-standard);
+}
+
+.motion-sortable-item[data-dragging="true"] {
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-base) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-base) var(--motion-ease-standard);
+}
+
 .pressable {
-  transition: transform var(--motion-duration-fast) var(--ease-out), opacity var(--motion-duration-fast) var(--ease-out);
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard);
   will-change: transform;
 }
 
@@ -287,7 +304,8 @@ textarea:focus-visible,
 
   .motion-sidebar-width,
   .motion-sidebar-label,
-  .motion-disclosure-icon {
+  .motion-disclosure-icon,
+  .motion-sortable-item {
     transition: none !important;
     transform: none !important;
   }

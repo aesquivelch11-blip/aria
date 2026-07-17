@@ -61,9 +61,12 @@ Vocabulary in `src/index.css`, enforced by `scripts/check-motion-contract.mjs`:
 | motion-icon-swap | icon state swaps (theme toggle) |
 | motion-skeleton | loading skeletons |
 | motion-sidebar-width / -label | sidebar expand |
+| motion-sortable-item | drag pickup + sortable list reordering |
 | pressable | every clickable (scale 0.98 on press) |
 
 Rules: durations only 120/180/220ms tokens (+500ms glow, 1.1s skeleton loop); easing only the two `--motion-ease-*` tokens; NO `animation-delay` (no staggering — a standing decision); NO `transition-all`; NO whole-view fades inside `src/views/`; every `.motion-*` class must appear in the reduced-motion block; hover color changes always carry `transition-colors duration-200`.
+
+Sortable transforms use `motion-sortable-item`; the active item drops transform interpolation so it follows the pointer directly, while peer movement, pickup opacity, surface, and elevation use the named tokens.
 
 ## Ambience
 

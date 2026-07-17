@@ -123,6 +123,31 @@ describe("TaskItem", () => {
     expect(done.querySelector("span")).not.toHaveClass("motion-task-check-ripple");
   });
 
+  it("renders a drag handle as a sibling of completion and detail actions", () => {
+    render(
+      <TaskItem
+        task={task}
+        onToggleComplete={vi.fn()}
+        onClick={vi.fn()}
+        dragHandle={
+          <button type="button" aria-label="Reorder task: Write accessibility plan">
+            Reorder
+          </button>
+        }
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Reorder task: Write accessibility plan",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(3);
+    for (const button of screen.getAllByRole("button")) {
+      expect(button.querySelector("button")).toBeNull();
+    }
+  });
+
   describe("local date handling", () => {
     beforeEach(() => {
       vi.useFakeTimers();

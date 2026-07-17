@@ -1,8 +1,24 @@
-import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { TaskItem } from "./TaskItem";
+import { GripVertical } from "lucide-react";
+import { cn } from "../../lib/utils";
 import type { Task } from "../../db/types";
+import { TaskItem } from "./TaskItem";
 
 interface TaskListProps {
   tasks: Task[];
@@ -11,38 +27,92 @@ interface TaskListProps {
   onReorder: (tasks: Task[]) => void;
 }
 
-function SortableTask({ task, onToggleComplete, onClick }: {
-  task: Task; onToggleComplete: (id: number) => void; onClick: (t: Task) => void;
+function SortableTask({
+  task,
+  onToggleComplete,
+  onClick,
+}: {
+  task: Task;
+  onToggleComplete: (id: number) => void;
+  onClick: (task: Task) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    isDragging,
+  } = useSortable({ id: task.id });
+
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
-      {...attributes}
-      {...listeners}
+      style={{ transform: CSS.Transform.toString(transform) }}
+      data-dragging={isDragging || undefined}
+      className={cn(
+        "motion-sortable-item rounded-button",
+        isDragging &&
+          "relative z-10 bg-surface-elevated opacity-80 shadow-lift",
+      )}
     >
-      <TaskItem task={task} onToggleComplete={onToggleComplete} onClick={onClick} />
+      <TaskItem
+        task={task}
+        onToggleComplete={onToggleComplete}
+        onClick={onClick}
+        dragHandle={
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder task: ${task.title}`}
+            className="mt-0.5 flex h-7 w-7 flex-shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary transition-colors duration-200 hover:bg-surface hover:text-text pressable active:cursor-grabbing"
+          >
+            <GripVertical aria-hidden="true" size={16} strokeWidth={1.5} />
+          </button>
+        }
+      />
     </div>
   );
 }
 
-export function TaskList({ tasks, onToggleComplete, onClick, onReorder }: TaskListProps) {
+export function TaskList({
+  tasks,
+  onToggleComplete,
+  onClick,
+  onReorder,
+}: TaskListProps) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      const oldIndex = tasks.findIndex((t) => t.id === active.id);
-      const newIndex = tasks.findIndex((t) => t.id === over.id);
+      const oldIndex = tasks.findIndex((task) => task.id === active.id);
+      const newIndex = tasks.findIndex((task) => task.id === over.id);
       onReorder(arrayMove(tasks, oldIndex, newIndex));
     }
   };
 
   return (
-    <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={handleDragEnd}
+    >
+      <SortableContext
+        items={tasks.map((task) => task.id)}
+        strategy={verticalListSortingStrategy}
+      >
         <div className="space-y-1">
           {tasks.map((task) => (
-            <SortableTask key={task.id} task={task} onToggleComplete={onToggleComplete} onClick={onClick} />
+            <SortableTask
+              key={task.id}
+              task={task}
+              onToggleComplete={onToggleComplete}
+              onClick={onClick}
+            />
           ))}
         </div>
       </SortableContext>

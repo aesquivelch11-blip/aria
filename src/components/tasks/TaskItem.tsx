@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { addLocalDays, formatLocalDateKey } from "../../lib/dateTime";
 import { Check, Calendar } from "lucide-react";
@@ -9,6 +9,7 @@ interface TaskItemProps {
   onToggleComplete: (id: number) => void;
   onClick: (task: Task) => void;
   compact?: boolean;
+  dragHandle?: ReactNode;
 }
 
 function formatDueDate(dueDate: string | null, dueTime: string | null): { label: string; isOverdue: boolean; isToday: boolean } {
@@ -37,7 +38,7 @@ function parseTags(tags: string): string[] {
   try { const parsed = JSON.parse(tags); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
 }
 
-export function TaskItem({ task, onToggleComplete, onClick, compact = false }: TaskItemProps) {
+export function TaskItem({ task, onToggleComplete, onClick, compact = false, dragHandle }: TaskItemProps) {
   const dueInfo = formatDueDate(task.due_date, task.due_time);
   const tags = parseTags(task.tags);
   const isCompleted = task.completed === 1;
@@ -54,6 +55,7 @@ export function TaskItem({ task, onToggleComplete, onClick, compact = false }: T
         compact && "py-2",
       )}
     >
+      {dragHandle}
       <button
         type="button"
         onClick={() => onToggleComplete(task.id)}

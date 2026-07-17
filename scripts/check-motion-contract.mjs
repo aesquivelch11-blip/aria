@@ -26,6 +26,7 @@ const requiredCss = [
   ".motion-icon-swap",
   ".motion-skeleton",
   ".motion-glow-pulse",
+  ".motion-sortable-item",
 ];
 
 for (const snippet of requiredCss) {
@@ -53,10 +54,19 @@ for (const selector of [
   ".motion-icon-swap",
   ".motion-skeleton",
   ".motion-glow-pulse",
+  ".motion-sortable-item",
 ]) {
   if (!reducedBlock.includes(selector)) {
     failures.push(`reduced-motion block is missing: ${selector}`);
   }
+}
+
+const pressableBlock = css.match(/\.pressable\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+if (!pressableBlock.includes("var(--motion-ease-standard)")) {
+  failures.push(".pressable must use --motion-ease-standard");
+}
+if (pressableBlock.includes("var(--ease-out)")) {
+  failures.push(".pressable must not use legacy --ease-out");
 }
 
 for (const entry of await readdir(viewsPath, { withFileTypes: true })) {
