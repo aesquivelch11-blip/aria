@@ -20,14 +20,18 @@ interface KanbanBoardProps {
 }
 
 function KanbanCard({ task, onClick }: { task: Task; onClick: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useSortable({ id: task.id });
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      style={{ transform: CSS.Transform.toString(transform) }}
+      data-dragging={isDragging || undefined}
       {...attributes} {...listeners}
       onClick={onClick}
-      className="cursor-pointer rounded-button border border-border bg-surface-elevated p-3 transition-colors duration-200 hover:border-accent"
+      className={cn(
+        "motion-sortable-item cursor-pointer rounded-button border border-border bg-surface-elevated p-3 hover:border-accent",
+        isDragging && "relative z-10 opacity-80 shadow-lift",
+      )}
     >
       <p className="text-sm text-text">{task.title}</p>
       {task.due_date && (

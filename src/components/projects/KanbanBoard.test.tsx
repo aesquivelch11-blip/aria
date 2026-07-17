@@ -82,4 +82,13 @@ describe("KanbanBoard", () => {
     capturedOnDragEnd!({ active: { id: 1 }, over: { id: "done" } });
     expect(onMoveTask).toHaveBeenCalledWith(1, "done");
   });
+
+  it("applies the tokenized sortable motion class to cards, with no inline transition", () => {
+    render(
+      <KanbanBoard tasks={sampleTasks} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
+    );
+    const card = screen.getByText("Task A").parentElement;
+    expect(card).toHaveClass("motion-sortable-item");
+    expect(card?.getAttribute("style") ?? "").not.toContain("transition");
+  });
 });
