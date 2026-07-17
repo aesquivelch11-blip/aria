@@ -15,8 +15,10 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
   return (
     <button
       onClick={onClick}
-      className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-200 ${
-        isActive ? "bg-accent/10 border border-accent/30" : "hover:bg-surface-elevated border border-transparent"
+      className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-200 pressable ${
+        isActive
+          ? "border-l-2 border-l-accent bg-accent/15 border-y border-r border-border"
+          : "border border-transparent hover:bg-surface-elevated"
       }`}
     >
       <div className="flex items-center gap-2">
