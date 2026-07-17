@@ -24,7 +24,7 @@ export function ProjectsView({
   onInitialProjectHandled?: () => void;
   onOpenNote?: (noteId: number) => void;
 } = {}) {
-  const [projects, setProjects] = useState<(Project & { task_count: number })[]>([]);
+  const [projects, setProjects] = useState<(Project & { task_count: number; completed_task_count: number })[]>([]);
   const [goals, setGoals] = useState<{ id: number; title: string }[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);

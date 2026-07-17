@@ -35,10 +35,12 @@ export async function deleteProject(id: number): Promise<void> {
   await db.execute("DELETE FROM projects WHERE id = $1", [id]);
 }
 
-export async function getProjectsWithTaskCount(): Promise<(Project & { task_count: number })[]> {
+export async function getProjectsWithTaskCount(): Promise<(Project & { task_count: number; completed_task_count: number })[]> {
   const db = await getDb();
-  return db.select<(Project & { task_count: number })[]>(
-    `SELECT p.*, COUNT(t.id) as task_count FROM projects p
+  return db.select<(Project & { task_count: number; completed_task_count: number })[]>(
+    `SELECT p.*, COUNT(t.id) as task_count,
+            COALESCE(SUM(t.completed), 0) as completed_task_count
+     FROM projects p
      LEFT JOIN tasks t ON t.project_id = p.id GROUP BY p.id ORDER BY p.created_at DESC`
   );
 }

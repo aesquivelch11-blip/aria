@@ -51,6 +51,7 @@ const sampleProject = {
   goal_id: null,
   created_at: "2026-07-14T08:00:00Z",
   task_count: 2,
+  completed_task_count: 1,
 };
 
 const baseMocks = {
