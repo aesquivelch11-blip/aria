@@ -38,4 +38,10 @@ describe("ImportExportButtons errors", () => {
     fireEvent.click(screen.getByRole("button", { name: /export/i }));
     expect(await screen.findByText("Exported 3 notes.")).toBeInTheDocument();
   });
+
+  it("renders export and import as icon-only controls", () => {
+    render(<ImportExportButtons />);
+    expect(screen.getByRole("button", { name: "Export" })).toHaveTextContent("");
+    expect(screen.getByRole("button", { name: "Import" })).toHaveTextContent("");
+  });
 });

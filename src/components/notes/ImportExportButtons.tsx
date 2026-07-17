@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 import { Download, Upload } from "lucide-react";
 import { exportNotesToFolder, importNotesFromFolder } from "../../lib/notesPort";
 
@@ -35,13 +35,21 @@ export function ImportExportButtons({ onImportComplete }: { onImportComplete?: (
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <Button variant="ghost" onClick={handleExport} title="Export all notes as .md files (Obsidian-compatible)">
-        <Download size={14} strokeWidth={1.5} /> Export
-      </Button>
-      <Button variant="ghost" onClick={handleImport} title="Import .md files from a folder">
-        <Upload size={14} strokeWidth={1.5} /> Import
-      </Button>
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-1">
+        <IconButton
+          label="Export"
+          title="Export all notes as .md files (Obsidian-compatible)"
+          onClick={handleExport}
+          icon={<Download size={16} strokeWidth={1.5} />}
+        />
+        <IconButton
+          label="Import"
+          title="Import .md files from a folder"
+          onClick={handleImport}
+          icon={<Upload size={16} strokeWidth={1.5} />}
+        />
+      </div>
       {status && (
         <span
           className={
