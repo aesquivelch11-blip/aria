@@ -220,6 +220,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
 
   const inputClass = "w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none transition-colors duration-200";
   const labelClass = "mb-1 block text-xs font-medium text-text-secondary";
+  const pairGridClass = "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]";
 
   return (
     <form
@@ -266,7 +267,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={pairGridClass}>
         <div>
           <label htmlFor={fieldIds.dueDate} className={labelClass}>
             Due date
@@ -312,7 +313,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
 
       {showDetails && (
         <div id={fieldIds.details} className="space-y-4 motion-disclosure-enter">
-          <div className="grid grid-cols-2 gap-3">
+          <div className={pairGridClass}>
             <div>
               <label htmlFor={fieldIds.project} className={labelClass}>
                 Project
@@ -363,7 +364,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={pairGridClass}>
             <div>
               <label htmlFor={fieldIds.reminderDate} className={labelClass}>
                 Reminder date
@@ -390,7 +391,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={pairGridClass}>
             <div>
               <label htmlFor={fieldIds.recurrenceType} className={labelClass}>
                 Repeat
@@ -428,7 +429,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div>
           {initialTask && onDelete && (
             <Button type="button" variant="ghost" className="text-danger" onClick={onDelete}>
@@ -436,7 +437,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
             </Button>
           )}
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={requestDiscard}>Cancel</Button>
           <Button type="submit" disabled={!title.trim()}>Save Task</Button>
         </div>

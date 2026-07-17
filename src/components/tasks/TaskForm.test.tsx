@@ -329,6 +329,29 @@ describe("TaskForm", () => {
     expect(screen.getByLabelText("Project")).toHaveValue("2");
   });
 
+  it("uses intrinsic pair grids and wrapping actions", () => {
+    renderTaskForm();
+
+    const dueDate = screen.getByLabelText("Due date");
+    const dueGrid = dueDate.parentElement?.parentElement;
+    expect(dueGrid).toHaveClass(
+      "grid",
+      "gap-3",
+      "[grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]",
+    );
+
+    const saveButton = screen.getByRole("button", { name: "Save Task" });
+    const footer = saveButton.parentElement?.parentElement;
+    expect(footer).toHaveClass("flex-wrap", "justify-between");
+    expect(saveButton.parentElement).toHaveClass("ml-auto", "flex-wrap");
+
+    openTaskDetails();
+    const project = screen.getByLabelText("Project");
+    expect(project.parentElement?.parentElement).toHaveClass(
+      "[grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]",
+    );
+  });
+
   it("opens secondary fields when an edited task already uses them", () => {
     render(
       <TaskForm
