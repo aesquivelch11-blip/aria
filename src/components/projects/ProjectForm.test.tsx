@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectForm } from "./ProjectForm";
 
@@ -33,5 +33,27 @@ describe("ProjectForm accessibility", () => {
   it("shows the save-shortcut hint", () => {
     renderForm();
     expect(screen.getByText("Ctrl+Enter saves")).toBeInTheDocument();
+  });
+});
+
+describe("ProjectForm requestDiscardRef", () => {
+  it("closes immediately via the ref when the form is clean", () => {
+    const ref = { current: null as (() => void) | null };
+    const { onCancel } = renderForm({ requestDiscardRef: ref });
+    expect(ref.current).not.toBeNull();
+    act(() => { ref.current!(); });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Discard changes?")).not.toBeInTheDocument();
+  });
+
+  it("asks for confirmation via the ref when the form is dirty", () => {
+    const ref = { current: null as (() => void) | null };
+    const { onCancel } = renderForm({ requestDiscardRef: ref });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Draft" } });
+    act(() => { ref.current!(); });
+    expect(screen.getByText("Discard changes?")).toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

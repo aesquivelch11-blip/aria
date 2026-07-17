@@ -21,13 +21,17 @@ vi.mock("../components/projects/ProjectCard", () => ({
     <button type="button" onClick={onClick}>{project.name}</button>
   ),
 }));
+const requestDiscardSpy = vi.hoisted(() => vi.fn());
 vi.mock("../components/projects/ProjectForm", () => ({
-  ProjectForm: ({ initial, onSave }: { initial?: any; onSave: (data: any) => void }) => (
-    <div>
-      Project form{initial ? ` (editing: ${initial.name})` : ""}
-      <button type="button" onClick={() => onSave({ name: "Updated", description: "", goal_id: null, tags: [] })}>Save</button>
-    </div>
-  ),
+  ProjectForm: ({ initial, onSave, requestDiscardRef }: { initial?: any; onSave: (data: any) => void; requestDiscardRef?: { current: (() => void) | null } }) => {
+    if (requestDiscardRef) requestDiscardRef.current = requestDiscardSpy;
+    return (
+      <div>
+        Project form{initial ? ` (editing: ${initial.name})` : ""}
+        <button type="button" onClick={() => onSave({ name: "Updated", description: "", goal_id: null, tags: [] })}>Save</button>
+      </div>
+    );
+  },
 }));
 vi.mock("../components/projects/ProjectDetail", () => ({
   ProjectDetail: ({ project, onEdit, onDelete, onBack }: { project: { name: string }; onEdit: () => void; onDelete: () => void; onBack: () => void }) => (
@@ -129,6 +133,14 @@ describe("ProjectsView project management", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep project" }));
 
     expect(baseMocks.deleteProject).not.toHaveBeenCalled();
+  });
+
+  it("routes the form's X button through the form's discard flow", async () => {
+    render(<ProjectsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "New Project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close project form" }));
+    expect(requestDiscardSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Project form/)).toBeInTheDocument();
   });
 
   it("explains that tasks and notes remain unassigned", async () => {

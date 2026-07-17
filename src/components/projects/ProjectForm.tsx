@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState, type MutableRefObject } from "react";
 import { Button } from "../ui/Button";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import type { Project } from "../../db/types";
@@ -14,9 +14,10 @@ interface ProjectFormProps {
   goals: { id: number; title: string }[];
   onSave: (data: ProjectFormData) => void;
   onCancel: () => void;
+  requestDiscardRef?: MutableRefObject<(() => void) | null>;
 }
 
-export function ProjectForm({ initial, goals, onSave, onCancel }: ProjectFormProps) {
+export function ProjectForm({ initial, goals, onSave, onCancel, requestDiscardRef }: ProjectFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [goalId, setGoalId] = useState(initial?.goal_id?.toString() ?? "");
@@ -27,6 +28,12 @@ export function ProjectForm({ initial, goals, onSave, onCancel }: ProjectFormPro
     || goalId !== (initial?.goal_id?.toString() ?? "");
 
   const { requestDiscard, discardDialog } = useDiscardConfirmation({ dirty, onDiscard: onCancel });
+
+  useEffect(() => {
+    if (!requestDiscardRef) return;
+    requestDiscardRef.current = requestDiscard;
+    return () => { requestDiscardRef.current = null; };
+  }, [requestDiscard, requestDiscardRef]);
 
   const inputClass = "w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:border-accent";
   const labelClass = "mb-1 block text-xs font-medium text-text-secondary";

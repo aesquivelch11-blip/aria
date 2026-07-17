@@ -35,6 +35,7 @@ export function ProjectsView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const requestFormDiscardRef = useRef<(() => void) | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -150,13 +151,21 @@ export function ProjectsView({
         <Card variant="elevated" className="motion-inline-form-enter">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-text">{editingProject ? "Edit Project" : "New Project"}</h3>
-            <IconButton label="Close project form" onClick={() => { setShowForm(false); setEditingProject(null); }} icon={<X size={18} />} />
+            <IconButton
+              label="Close project form"
+              onClick={() => {
+                if (requestFormDiscardRef.current) requestFormDiscardRef.current();
+                else { setShowForm(false); setEditingProject(null); }
+              }}
+              icon={<X size={18} />}
+            />
           </div>
           <ProjectForm
             initial={editingProject}
             goals={goals}
             onSave={handleSave}
             onCancel={() => { setShowForm(false); setEditingProject(null); }}
+            requestDiscardRef={requestFormDiscardRef}
           />
         </Card>
       )}
