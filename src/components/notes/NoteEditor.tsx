@@ -73,7 +73,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
             }}
           />
           {linkOpen && (
-            <div className="motion-inline-form-enter absolute left-3 top-full z-20 mt-1 flex items-center gap-2 rounded-button border border-border bg-surface-elevated p-2 shadow-sm">
+            <div className="motion-inline-form-enter flex items-center gap-2 border-b border-border bg-surface-elevated px-3 py-2">
               <input
                 autoFocus
                 type="url"
@@ -99,13 +99,14 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
               />
               <button
                 type="button"
+                disabled={!linkUrl.trim()}
                 onClick={() => {
                   const url = linkUrl.trim();
                   if (url) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
                   setLinkOpen(false);
                   setLinkUrl("");
                 }}
-                className="rounded-button bg-accent px-2 py-1 text-xs text-accent-foreground hover:bg-accent-hover"
+                className="rounded-button bg-accent px-2 py-1 text-xs text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40 pressable"
               >
                 Set
               </button>
@@ -116,7 +117,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
                   setLinkOpen(false);
                   setLinkUrl("");
                 }}
-                className="rounded-button px-2 py-1 text-xs text-text-secondary hover:text-text"
+                className="rounded-button px-2 py-1 text-xs text-text-secondary transition-colors hover:text-text pressable"
               >
                 Remove
               </button>
