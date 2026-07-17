@@ -9,7 +9,18 @@ interface NoteListItemProps {
 }
 
 export function NoteListItem({ note, isActive, onClick, projectName }: NoteListItemProps) {
-  const preview = note.content_markdown.replace(/[#*`>\-]/g, "").slice(0, 60) || "Empty note";
+  const preview =
+    note.content_markdown
+      .replace(/^#{1,6}\s+/gm, "") // headings
+      .replace(/(\*\*|__)(.*?)\1/g, "$2") // bold
+      .replace(/(\*|_)(.*?)\1/g, "$2") // italic
+      .replace(/^>\s?/gm, "") // blockquote markers
+      .replace(/^[-*+]\s+/gm, "") // list bullets
+      .replace(/`([^`]+)`/g, "$1") // inline code
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") // links -> text
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60) || "Empty note";
   const date = new Date(note.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
   return (
