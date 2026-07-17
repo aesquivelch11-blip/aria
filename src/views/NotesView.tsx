@@ -293,7 +293,7 @@ export function NotesView({
             className="motion-note-editor-enter flex h-full min-h-0 flex-col"
           >
             <div className="border-b border-border bg-surface px-4 py-3">
-              <div className="mx-auto flex max-w-[720px] items-center gap-2">
+              <div className="mx-auto flex max-w-[var(--editor-measure)] items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowMobileEditor(false)}
@@ -310,9 +310,19 @@ export function NotesView({
                   aria-label="Note title"
                   className="min-w-0 flex-1 rounded-input bg-transparent font-serif text-2xl text-text placeholder:text-text-tertiary focus:outline-none"
                 />
-                <span aria-live="polite" className="text-xs text-text-tertiary">
-                  {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved" : saveStatus === "error" ? "Save failed" : ""}
-                </span>
+                {saveStatus === "error" ? (
+                  <button
+                    type="button"
+                    onClick={() => void flushPendingSave()}
+                    className="rounded-button text-xs text-danger underline-offset-2 hover:underline pressable"
+                  >
+                    Save failed — retry
+                  </button>
+                ) : (
+                  <span aria-live="polite" className="text-xs text-text-tertiary">
+                    {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved" : ""}
+                  </span>
+                )}
                 <IconButton
                   label="Delete note"
                   variant="danger"

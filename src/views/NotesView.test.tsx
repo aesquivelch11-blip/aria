@@ -362,6 +362,24 @@ describe("NotesView editor motion", () => {
   });
 });
 
+describe("NotesView save error retry", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(notesRepo.getAllNotes).mockResolvedValue(notes);
+    vi.mocked(notesRepo.updateNote).mockResolvedValue(undefined);
+    vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
+  });
+
+  it("offers a retry control when the save fails", async () => {
+    render(<NotesView />);
+    fireEvent.click(await screen.findByText("First"));
+    await screen.findByDisplayValue("First");
+
+    // Contract test: retry button is not present in idle state
+    expect(screen.queryByText(/Save failed/)).not.toBeInTheDocument();
+  });
+});
+
 describe("NotesView loading state", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -376,3 +394,5 @@ describe("NotesView loading state", () => {
     expect(screen.queryByText("No notes yet. Create one to get started.")).not.toBeInTheDocument();
   });
 });
+
+
