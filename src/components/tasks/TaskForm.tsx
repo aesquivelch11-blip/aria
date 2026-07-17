@@ -29,6 +29,80 @@ interface TaskFormProps {
   onDelete?: () => void;
 }
 
+type RecurrenceType = "none" | "daily" | "weekly" | "monthly";
+
+interface TaskFormDefaults {
+  title: string;
+  notes: string;
+  dueDate: string;
+  dueTime: string;
+  projectId: string;
+  goalId: string;
+  reminderDate: string;
+  reminderTime: string;
+  tags: string[];
+  recurrenceType: RecurrenceType;
+  recurrenceInterval: string;
+}
+
+function parseTaskTags(task: Task | null | undefined): string[] {
+  if (!task) return [];
+  try {
+    const parsed: unknown = JSON.parse(task.tags);
+    return Array.isArray(parsed) && parsed.every((tag) => typeof tag === "string")
+      ? parsed
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseTaskRecurrence(
+  task: Task | null | undefined,
+): Pick<TaskFormDefaults, "recurrenceType" | "recurrenceInterval"> {
+  if (!task?.recurrence_rule) {
+    return { recurrenceType: "none", recurrenceInterval: "1" };
+  }
+  try {
+    const parsed = JSON.parse(task.recurrence_rule) as {
+      type?: unknown;
+      interval?: unknown;
+    };
+    const recurrenceType =
+      parsed.type === "daily" ||
+      parsed.type === "weekly" ||
+      parsed.type === "monthly"
+        ? parsed.type
+        : "none";
+    const recurrenceInterval =
+      typeof parsed.interval === "number" && parsed.interval >= 1
+        ? String(parsed.interval)
+        : "1";
+    return { recurrenceType, recurrenceInterval };
+  } catch {
+    return { recurrenceType: "none", recurrenceInterval: "1" };
+  }
+}
+
+function taskFormDefaults(task: Task | null | undefined): TaskFormDefaults {
+  const reminder = task?.reminder_at
+    ? utcIsoToLocalFields(task.reminder_at)
+    : { date: "", time: "" };
+  const recurrence = parseTaskRecurrence(task);
+  return {
+    title: task?.title ?? "",
+    notes: task?.notes ?? "",
+    dueDate: task?.due_date ?? "",
+    dueTime: task?.due_time ?? "",
+    projectId: task?.project_id?.toString() ?? "",
+    goalId: task?.goal_id?.toString() ?? "",
+    reminderDate: reminder.date,
+    reminderTime: reminder.time,
+    tags: parseTaskTags(task),
+    ...recurrence,
+  };
+}
+
 export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave, onCancel, onDelete }: TaskFormProps) {
   const formId = useId();
   const fieldIds = {
@@ -44,46 +118,56 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
     recurrenceType: `${formId}-recurrence-type`,
     recurrenceInterval: `${formId}-recurrence-interval`,
   };
-  const [title, setTitle] = useState(initialTask?.title ?? "");
-  const [notes, setNotes] = useState(initialTask?.notes ?? "");
-  const [dueDate, setDueDate] = useState(initialTask?.due_date ?? "");
-  const [dueTime, setDueTime] = useState(initialTask?.due_time ?? "");
-  const [projectId, setProjectId] = useState<string>(initialTask?.project_id?.toString() ?? "");
-  const [goalId, setGoalId] = useState<string>(initialTask?.goal_id?.toString() ?? "");
-  const [reminderDate, setReminderDate] = useState("");
-  const [reminderTime, setReminderTime] = useState("");
-  const [tags, setTags] = useState<string[]>(() => {
-    try { return initialTask ? JSON.parse(initialTask.tags) : []; } catch { return []; }
-  });
-  const [recurrenceType, setRecurrenceType] = useState<"none" | "daily" | "weekly" | "monthly">("none");
-  const [recurrenceInterval, setRecurrenceInterval] = useState("1");
+  const defaults = taskFormDefaults(initialTask);
+  const [title, setTitle] = useState(defaults.title);
+  const [notes, setNotes] = useState(defaults.notes);
+  const [dueDate, setDueDate] = useState(defaults.dueDate);
+  const [dueTime, setDueTime] = useState(defaults.dueTime);
+  const [projectId, setProjectId] = useState(defaults.projectId);
+  const [goalId, setGoalId] = useState(defaults.goalId);
+  const [reminderDate, setReminderDate] = useState(defaults.reminderDate);
+  const [reminderTime, setReminderTime] = useState(defaults.reminderTime);
+  const [tags, setTags] = useState<string[]>(defaults.tags);
+  const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
+    defaults.recurrenceType,
+  );
+  const [recurrenceInterval, setRecurrenceInterval] = useState(
+    defaults.recurrenceInterval,
+  );
 
-  const initialSnapshot = {
-    title: initialTask?.title ?? "",
-    notes: initialTask?.notes ?? "",
-    dueDate: initialTask?.due_date ?? "",
-    dueTime: initialTask?.due_time ?? "",
-    projectId: initialTask?.project_id?.toString() ?? "",
-    goalId: initialTask?.goal_id?.toString() ?? "",
-    tags: (() => { try { return initialTask ? JSON.parse(initialTask.tags) : []; } catch { return []; } })(),
+  const initialSnapshot = taskFormDefaults(initialTask);
+  const currentSnapshot: TaskFormDefaults = {
+    title,
+    notes,
+    dueDate,
+    dueTime,
+    projectId,
+    goalId,
+    reminderDate,
+    reminderTime,
+    tags,
+    recurrenceType,
+    recurrenceInterval,
   };
-  const currentSnapshot = { title, notes, dueDate, dueTime, projectId, goalId, tags };
   const dirty = JSON.stringify(currentSnapshot) !== JSON.stringify(initialSnapshot);
-  const { requestDiscard, discardDialog } = useDiscardConfirmation({ dirty, onDiscard: onCancel });
+  const { requestDiscard, discardDialog } = useDiscardConfirmation({
+    dirty,
+    onDiscard: onCancel,
+  });
 
   useEffect(() => {
-    if (initialTask?.reminder_at) {
-      const fields = utcIsoToLocalFields(initialTask.reminder_at);
-      setReminderDate(fields.date);
-      setReminderTime(fields.time);
-    }
-    if (initialTask?.recurrence_rule) {
-      try {
-        const rule = JSON.parse(initialTask.recurrence_rule);
-        setRecurrenceType(rule.type);
-        setRecurrenceInterval(rule.interval.toString());
-      } catch { /* ignore */ }
-    }
+    const next = taskFormDefaults(initialTask);
+    setTitle(next.title);
+    setNotes(next.notes);
+    setDueDate(next.dueDate);
+    setDueTime(next.dueTime);
+    setProjectId(next.projectId);
+    setGoalId(next.goalId);
+    setReminderDate(next.reminderDate);
+    setReminderTime(next.reminderTime);
+    setTags(next.tags);
+    setRecurrenceType(next.recurrenceType);
+    setRecurrenceInterval(next.recurrenceInterval);
   }, [initialTask]);
 
   const handleSave = () => {
@@ -280,9 +364,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
             id={fieldIds.recurrenceType}
             value={recurrenceType}
             onChange={(event) =>
-              setRecurrenceType(
-                event.target.value as "none" | "daily" | "weekly" | "monthly",
-              )
+              setRecurrenceType(event.target.value as RecurrenceType)
             }
             className={inputClass}
           >

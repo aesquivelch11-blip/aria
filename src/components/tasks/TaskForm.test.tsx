@@ -3,6 +3,29 @@ import { describe, expect, it, vi } from "vitest";
 import { TaskForm } from "./TaskForm";
 import type { Task } from "../../db/types";
 
+function makeTask(overrides: Partial<Task> = {}): Task {
+  return {
+    id: 1,
+    title: "Existing task",
+    notes: "",
+    due_date: null,
+    due_time: null,
+    completed: 0,
+    completed_at: null,
+    created_at: "2026-07-14T00:00:00Z",
+    project_id: null,
+    goal_id: null,
+    reminder_at: null,
+    reminder_sent: 0,
+    recurrence_rule: null,
+    tags: "[]",
+    sort_order: 0,
+    kanban_status: "todo",
+    recurrence_source_task_id: null,
+    ...overrides,
+  };
+}
+
 function renderTaskForm(onSave = vi.fn(), onCancel = vi.fn()) {
   render(
     <TaskForm
@@ -106,25 +129,7 @@ describe("TaskForm", () => {
 
   it("restores local date and time fields from a UTC reminder instant on edit", () => {
     const utcTimestamp = "2026-07-15T09:30:00.000Z";
-    const initialTask: Task = {
-      id: 1,
-      title: "Existing task",
-      notes: "",
-      due_date: null,
-      due_time: null,
-      completed: 0,
-      completed_at: null,
-      created_at: "2026-07-14T00:00:00",
-      project_id: null,
-      goal_id: null,
-      reminder_at: utcTimestamp,
-      reminder_sent: 0,
-      recurrence_rule: null,
-      tags: "[]",
-      sort_order: 0,
-      kanban_status: "todo",
-      recurrence_source_task_id: null,
-    };
+    const initialTask = makeTask({ reminder_at: utcTimestamp });
     render(
       <TaskForm
         projects={[]}
@@ -177,25 +182,7 @@ describe("TaskForm", () => {
 
   it("shows delete only for an existing task", () => {
     const onDelete = vi.fn();
-    const existingTask: Task = {
-      id: 1,
-      title: "Existing task",
-      notes: "",
-      due_date: null,
-      due_time: null,
-      completed: 0,
-      completed_at: null,
-      created_at: "2026-07-16T00:00:00Z",
-      project_id: null,
-      goal_id: null,
-      reminder_at: null,
-      reminder_sent: 0,
-      recurrence_rule: null,
-      tags: "[]",
-      sort_order: 0,
-      kanban_status: "todo",
-      recurrence_source_task_id: null,
-    };
+    const existingTask = makeTask();
     const { rerender } = render(
       <TaskForm
         initialTask={existingTask}
@@ -222,5 +209,81 @@ describe("TaskForm", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Delete task" })).not.toBeInTheDocument();
+  });
+
+  it("resets every controlled field when initialTask changes and when creation starts", () => {
+    const first = makeTask({
+      id: 1,
+      title: "First task",
+      notes: "First notes",
+      due_date: "2026-07-20",
+      due_time: "13:30",
+      project_id: 2,
+      goal_id: 4,
+      reminder_at: "2026-07-19T13:00:00.000Z",
+      recurrence_rule: '{"type":"weekly","interval":2}',
+      tags: '["focus"]',
+    });
+    const second = makeTask({
+      id: 2,
+      title: "Second task",
+      notes: "Second notes",
+    });
+
+    const props = {
+      projects: [{ id: 2, name: "Accessibility" }],
+      goals: [{ id: 4, title: "Ship Aria" }],
+      tagSuggestions: ["focus"],
+      onSave: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    const { rerender } = render(<TaskForm {...props} initialTask={first} />);
+
+    expect(screen.getByLabelText("Task title")).toHaveValue("First task");
+    expect(screen.getByLabelText("Notes")).toHaveValue("First notes");
+    expect(screen.getByLabelText("Due date")).toHaveValue("2026-07-20");
+    expect(screen.getByLabelText("Due time")).toHaveValue("13:30");
+    expect(screen.getByLabelText("Project")).toHaveValue("2");
+    expect(screen.getByLabelText("Goal")).toHaveValue("4");
+    expect(screen.getByRole("button", { name: "Remove tag focus" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Repeat")).toHaveValue("weekly");
+    expect(screen.getByLabelText("Repeat interval")).toHaveValue(2);
+
+    rerender(<TaskForm {...props} initialTask={second} />);
+
+    expect(screen.getByLabelText("Task title")).toHaveValue("Second task");
+    expect(screen.getByLabelText("Notes")).toHaveValue("Second notes");
+    expect(screen.getByLabelText("Due date")).toHaveValue("");
+    expect(screen.getByLabelText("Due time")).toHaveValue("");
+    expect(screen.getByLabelText("Project")).toHaveValue("");
+    expect(screen.getByLabelText("Goal")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Remove tag focus" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Reminder date")).toHaveValue("");
+    expect(screen.getByLabelText("Reminder time")).toHaveValue("");
+    expect(screen.getByLabelText("Repeat")).toHaveValue("none");
+    expect(screen.queryByLabelText("Repeat interval")).not.toBeInTheDocument();
+
+    rerender(<TaskForm {...props} />);
+    expect(screen.getByRole("form", { name: "Create task" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Task title")).toHaveValue("");
+    expect(screen.getByLabelText("Notes")).toHaveValue("");
+  });
+
+  it("protects reminder-only edits from accidental discard", () => {
+    renderTaskForm();
+    fireEvent.change(screen.getByLabelText("Reminder date"), {
+      target: { value: "2026-07-20" },
+    });
+    fireEvent.keyDown(screen.getByLabelText("Reminder date"), { key: "Escape" });
+    expect(screen.getByText("Discard changes?")).toBeInTheDocument();
+  });
+
+  it("protects recurrence-only edits from accidental discard", () => {
+    renderTaskForm();
+    fireEvent.change(screen.getByLabelText("Repeat"), {
+      target: { value: "weekly" },
+    });
+    fireEvent.keyDown(screen.getByLabelText("Repeat"), { key: "Escape" });
+    expect(screen.getByText("Discard changes?")).toBeInTheDocument();
   });
 });
