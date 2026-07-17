@@ -59,4 +59,18 @@ describe("Markdown conversion", () => {
     expect(clean).not.toContain("onclick=");
     expect(clean).not.toContain("javascript:");
   });
+
+  it("maps GFM task lists to Tiptap taskList markup so checkbox state survives the editor", () => {
+    const html = markdownToHtml("- [x] Done\n- [ ] Open");
+    expect(html).toContain('data-type="taskList"');
+    expect(html).toContain('data-type="taskItem"');
+    expect(html).toContain('data-checked="true"');
+    expect(html).toContain('data-checked="false"');
+  });
+
+  it("leaves a plain bullet list unchanged", () => {
+    const html = markdownToHtml("- one\n- two");
+    expect(html).not.toContain('data-type="taskList"');
+    expect(html).toContain("<li>one</li>");
+  });
 });
