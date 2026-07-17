@@ -136,3 +136,14 @@ it("confirms deletion of the task being edited", async () => {
     expect(tasksRepo.deleteTask).toHaveBeenCalledWith(10),
   );
 });
+
+it("shows the shared empty state when the project has no tasks", async () => {
+  await renderDetail();
+  expect(screen.getByText("No tasks yet")).toBeInTheDocument();
+  expect(screen.getByText("Add the first task to start shaping this project.")).toBeInTheDocument();
+});
+
+it("renders the project description in the header", async () => {
+  await renderDetail({ ...baseProps, project: { ...project, description: "Ship the MVP" } });
+  expect(screen.getByText("Ship the MVP")).toBeInTheDocument();
+});

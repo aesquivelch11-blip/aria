@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Columns3, List, Pencil, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, Columns3, List, ListTodo, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -8,7 +8,7 @@ import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { TaskList } from "../tasks/TaskList";
 import { KanbanBoard } from "./KanbanBoard";
 import { TaskForm, type TaskFormData } from "../tasks/TaskForm";
-import { PageContainer } from "../layout/PageContainer";
+import { PageContainer, PageHeader } from "../layout/PageContainer";
 import { cn } from "../../lib/utils";
 import type { Note, Project, Task } from "../../db/types";
 import * as notesRepo from "../../db/repositories/notes";
@@ -121,30 +121,31 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
         <ArrowLeft size={16} strokeWidth={1.5} /> Back
       </button>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-balance text-2xl font-semibold tracking-tight text-text">{project.name}</h2>
-          {project.description && <p className="mt-1 text-sm text-text-secondary">{project.description}</p>}
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={onEdit}>
-            <Pencil size={16} strokeWidth={1.5} /> Edit project
-          </Button>
-          <Button variant="ghost" onClick={onDelete} className="text-danger">
-            <Trash2 size={16} strokeWidth={1.5} /> Delete project
-          </Button>
-          <div className="flex gap-1 rounded-button bg-surface p-1">
-            <button type="button" aria-label="List view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}
-              className={cn("rounded-button p-1.5 transition-colors", viewMode === "list" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
-              <List size={16} strokeWidth={1.5} />
-            </button>
-            <button type="button" aria-label="Kanban view" aria-pressed={viewMode === "kanban"} onClick={() => setViewMode("kanban")}
-              className={cn("rounded-button p-1.5 transition-colors", viewMode === "kanban" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
-              <Columns3 size={16} strokeWidth={1.5} />
-            </button>
+      <PageHeader
+        title={project.name}
+        description={project.description || undefined}
+        action={
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={onEdit}>
+              <Pencil size={16} strokeWidth={1.5} /> Edit project
+            </Button>
+            <div className="flex gap-1 rounded-button bg-surface p-1">
+              <button type="button" aria-label="List view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}
+                className={cn("rounded-button p-1.5 transition-colors", viewMode === "list" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
+                <List size={16} strokeWidth={1.5} />
+              </button>
+              <button type="button" aria-label="Kanban view" aria-pressed={viewMode === "kanban"} onClick={() => setViewMode("kanban")}
+                className={cn("rounded-button p-1.5 transition-colors", viewMode === "kanban" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
+                <Columns3 size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+            <span aria-hidden="true" className="h-5 w-px bg-border" />
+            <Button variant="ghost" onClick={onDelete} className="text-danger">
+              <Trash2 size={16} strokeWidth={1.5} /> Delete project
+            </Button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>Add Task to Project</Button>
 
@@ -165,7 +166,11 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
       {loadError ? (
         <LoadErrorNotice message={loadError} onRetry={() => void loadTasks()} />
       ) : tasks.length === 0 && !showForm ? (
-        <p className="py-12 text-center text-text-tertiary">No tasks in this project yet.</p>
+        <EmptyState
+          icon={ListTodo}
+          title="No tasks yet"
+          description="Add the first task to start shaping this project."
+        />
       ) : viewMode === "list" ? (
         <Card>
           <TaskList
