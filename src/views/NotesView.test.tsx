@@ -431,4 +431,31 @@ describe("NotesView split layout", () => {
   });
 });
 
+describe("NotesView save status", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(notesRepo.getAllNotes).mockResolvedValue(notes);
+    vi.mocked(notesRepo.updateNote).mockResolvedValue(undefined);
+    vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
+  });
+
+  it("keeps a single persistent polite live region while a note is open", async () => {
+    const { container } = render(<NotesView />);
+    fireEvent.click(await screen.findByText("First"));
+    await screen.findByDisplayValue("First");
+    expect(container.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
+  });
+
+  it("does not show a stale saving/saved indicator on a freshly opened note", async () => {
+    render(<NotesView />);
+    fireEvent.click(await screen.findByText("First"));
+    await screen.findByDisplayValue("First");
+    fireEvent.change(screen.getByLabelText("Note content"), { target: { value: "edited body" } });
+    fireEvent.click(screen.getByText("Second"));
+    await screen.findByDisplayValue("Second");
+    expect(screen.queryByText("Saving…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  });
+});
+
 

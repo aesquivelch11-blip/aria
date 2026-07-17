@@ -98,6 +98,7 @@ export function NotesView({
       setActiveNote(match);
       setTitle(match.title);
       setContent(match.content_markdown);
+      setSaveStatus("idle");
       setShowMobileEditor(true);
     }
     handledNoteIdRef.current = initialNoteId;
@@ -165,6 +166,7 @@ export function NotesView({
         setActiveNote(newNote);
         setTitle("");
         setContent("");
+        setSaveStatus("idle");
         setShowMobileEditor(true);
       }
     } finally {
@@ -188,6 +190,7 @@ export function NotesView({
     setActiveNote(note);
     setTitle(note.title);
     setContent(note.content_markdown);
+    setSaveStatus("idle");
     setShowMobileEditor(true);
   };
 
@@ -319,19 +322,26 @@ export function NotesView({
                   aria-label="Note title"
                   className="min-w-0 flex-1 rounded-input bg-transparent font-serif text-2xl text-text placeholder:text-text-tertiary focus:outline-none"
                 />
-                {saveStatus === "error" ? (
-                  <button
-                    type="button"
-                    onClick={() => void flushPendingSave()}
-                    className="rounded-button text-xs text-danger underline-offset-2 hover:underline pressable"
-                  >
-                    Save failed — retry
-                  </button>
-                ) : (
-                  <span aria-live="polite" className="text-xs text-text-tertiary">
-                    {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved" : ""}
-                  </span>
-                )}
+                <span
+                  aria-live="polite"
+                  className="min-w-[4rem] shrink-0 text-right text-xs text-text-tertiary"
+                >
+                  {saveStatus === "error" ? (
+                    <button
+                      type="button"
+                      onClick={() => void flushPendingSave()}
+                      className="text-danger underline-offset-2 hover:underline pressable"
+                    >
+                      Save failed — retry
+                    </button>
+                  ) : saveStatus === "saving" ? (
+                    "Saving…"
+                  ) : saveStatus === "saved" ? (
+                    "Saved"
+                  ) : (
+                    ""
+                  )}
+                </span>
                 <IconButton
                   label="Delete note"
                   variant="danger"
