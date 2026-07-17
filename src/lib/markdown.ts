@@ -43,6 +43,8 @@ function upgradeTaskLists(html: string): string {
       const body = li.innerHTML.trim();
       li.setAttribute("data-type", "taskItem");
       li.setAttribute("data-checked", checked ? "true" : "false");
+      // ponytail: body is trusted — it was in marked's output already. Raw HTML in
+      // markdown is a pre-existing design decision, not a new vector here.
       li.innerHTML =
         `<label><input type="checkbox"${checked ? " checked" : ""}><span></span></label><div>${body}</div>`;
     });

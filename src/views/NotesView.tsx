@@ -95,11 +95,7 @@ export function NotesView({
     if (loading || loadError || initialNoteId == null || handledNoteIdRef.current === initialNoteId) return;
     const match = notes.find((n) => n.id === initialNoteId);
     if (match) {
-      setActiveNote(match);
-      setTitle(match.title);
-      setContent(match.content_markdown);
-      setSaveStatus("idle");
-      setShowMobileEditor(true);
+      openNote(match);
     }
     handledNoteIdRef.current = initialNoteId;
     onInitialNoteHandled?.();
@@ -185,13 +181,17 @@ export function NotesView({
     setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
   };
 
-  const handleSelectNote = async (note: Note) => {
-    await flushPendingSave();
+  const openNote = (note: Note) => {
     setActiveNote(note);
     setTitle(note.title);
     setContent(note.content_markdown);
     setSaveStatus("idle");
     setShowMobileEditor(true);
+  };
+
+  const handleSelectNote = async (note: Note) => {
+    await flushPendingSave();
+    openNote(note);
   };
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
@@ -358,7 +358,7 @@ export function NotesView({
                   icon={<X size={18} />}
                 />
               </div>
-              <div className="mx-auto mt-3 max-w-[720px]">
+              <div className="mx-auto mt-3 max-w-[var(--editor-measure)]">
                 <label className="flex items-center gap-2 text-xs text-text-secondary">
                   <span>Project</span>
                   <select

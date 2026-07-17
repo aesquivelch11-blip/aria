@@ -54,6 +54,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
     if (editor && content !== undefined) {
       const currentMd = htmlToMarkdown(editor.getHTML());
       if (content !== currentMd) {
+        // ponytail: {emitUpdate:false} skips the onUpdate→onChange loop during external content sync
         editor.commands.setContent(markdownToHtml(content), { emitUpdate: false });
       }
     }
