@@ -47,7 +47,6 @@ function ToolbarButton({
 }
 
 export function NoteToolbar({ editor, onEditLink }: NoteToolbarProps) {
-  const command = (run: () => void) => run;
   const canUndo = editor.can().chain().focus().undo().run();
   const canRedo = editor.can().chain().focus().redo().run();
 
