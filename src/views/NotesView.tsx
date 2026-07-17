@@ -233,12 +233,12 @@ export function NotesView({
           {actionError}
         </p>
       )}
-      <div className="mx-auto grid h-full max-w-7xl grid-cols-1 overflow-hidden rounded-card border border-border bg-surface-elevated lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="mx-auto grid h-full max-w-7xl grid-cols-1 overflow-hidden rounded-card border border-border bg-surface-elevated desk:grid-cols-[280px_minmax(0,1fr)]">
       <aside
         aria-label="Notes list"
         className={cn(
-          "min-h-0 border-border bg-surface lg:border-r",
-          showMobileEditor && "hidden lg:flex",
+          "min-h-0 border-border bg-surface desk:border-r",
+          showMobileEditor && "hidden desk:flex desk:flex-col",
           !showMobileEditor && "flex flex-col",
         )}
       >
@@ -293,7 +293,7 @@ export function NotesView({
 
       <section
         aria-label="Note editor"
-        className={"min-h-0 border-border bg-surface" + (showMobileEditor ? " block" : " hidden lg:block")}
+        className={"min-h-0 border-border bg-surface" + (showMobileEditor ? " block" : " hidden desk:block")}
       >
         {activeNote ? (
           <div
@@ -307,7 +307,7 @@ export function NotesView({
                   type="button"
                   onClick={() => setShowMobileEditor(false)}
                   aria-label="Back to notes"
-                  className="rounded-button text-text-tertiary hover:text-text lg:hidden pressable"
+                  className="rounded-button text-text-tertiary hover:text-text desk:hidden pressable"
                 >
                   <ArrowLeft size={18} />
                 </button>

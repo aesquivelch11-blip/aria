@@ -415,4 +415,20 @@ describe("NotesView new-note busy guard", () => {
   });
 });
 
+describe("NotesView split layout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(notesRepo.getAllNotes).mockResolvedValue(notes);
+    vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
+  });
+
+  it("keeps the notes list as a flex column when a note is open", async () => {
+    render(<NotesView />);
+    fireEvent.click(await screen.findByText("First"));
+    await screen.findByDisplayValue("First");
+    const list = screen.getByRole("complementary", { name: "Notes list" });
+    expect(list.className).toContain("desk:flex-col");
+  });
+});
+
 
