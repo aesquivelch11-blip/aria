@@ -96,7 +96,7 @@ export function TaskItem({ task, onToggleComplete, onClick, compact = false }: T
               <span
                 className={cn(
                   "inline-flex items-center gap-1 text-xs",
-                  dueInfo.isOverdue ? "text-warning" : "text-text-tertiary",
+                  dueInfo.isOverdue && !isCompleted ? "text-warning" : "text-text-tertiary",
                 )}
               >
                 <Calendar aria-hidden="true" size={12} strokeWidth={1.5} />

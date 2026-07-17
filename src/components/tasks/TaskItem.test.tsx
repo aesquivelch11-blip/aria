@@ -144,5 +144,24 @@ describe("TaskItem", () => {
 
       expect(screen.getByText("Today")).toBeTruthy();
     });
+
+    it("renders a completed overdue date as neutral instead of warning", () => {
+      render(
+        <TaskItem
+          task={{
+            ...task,
+            completed: 1,
+            completed_at: "2026-07-15T20:00:00Z",
+            due_date: "2026-07-14",
+          }}
+          onToggleComplete={vi.fn()}
+          onClick={vi.fn()}
+        />,
+      );
+
+      const dueLabel = screen.getByText("Jul 14");
+      expect(dueLabel).toHaveClass("text-text-tertiary");
+      expect(dueLabel).not.toHaveClass("text-warning");
+    });
   });
 });
