@@ -7,7 +7,6 @@ import { TaskList } from "../components/tasks/TaskList";
 import { TaskForm, type TaskFormData } from "../components/tasks/TaskForm";
 import { TaskFilter, type FilterStatus } from "../components/tasks/TaskFilter";
 import { Plus, X, CheckSquare } from "lucide-react";
-import { cn } from "../lib/utils";
 import { formatLocalDateKey } from "../lib/dateTime";
 import { EmptyState } from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/ui/Skeleton";
@@ -259,9 +258,12 @@ export function TasksView({
 
       {groups.map((group) => (
         <div key={group.label}>
-          <h3 className={cn("mb-2 text-xs font-medium uppercase tracking-wide text-text-tertiary")}>
-            {group.label}
-          </h3>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h3 className="text-sm font-semibold text-text">{group.label}</h3>
+            <span className="text-xs text-text-tertiary">
+              {group.tasks.length} {group.tasks.length === 1 ? "task" : "tasks"}
+            </span>
+          </div>
           <Card>
             <TaskList
               tasks={group.tasks}

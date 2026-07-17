@@ -40,11 +40,16 @@ function renderTaskForm(onSave = vi.fn(), onCancel = vi.fn()) {
   return { onSave, onCancel };
 }
 
+function openTaskDetails() {
+  fireEvent.click(screen.getByRole("button", { name: "More details" }));
+}
+
 describe("TaskForm", () => {
   it("associates every visible form control with a label", () => {
     renderTaskForm();
 
     expect(screen.getByRole("form", { name: "Create task" })).toBeInTheDocument();
+    openTaskDetails();
     for (const label of [
       "Task title",
       "Notes",
@@ -76,6 +81,7 @@ describe("TaskForm", () => {
     fireEvent.change(screen.getByLabelText("Notes"), {
       target: { value: "Keyboard and screen reader pass" },
     });
+    openTaskDetails();
     fireEvent.change(screen.getByLabelText("Project"), {
       target: { value: "2" },
     });
@@ -110,6 +116,7 @@ describe("TaskForm", () => {
     fireEvent.change(screen.getByLabelText("Task title"), {
       target: { value: "Remind me" },
     });
+    openTaskDetails();
     fireEvent.change(screen.getByLabelText("Reminder date"), {
       target: { value: "2026-07-15" },
     });
@@ -255,6 +262,12 @@ describe("TaskForm", () => {
     expect(screen.getByLabelText("Notes")).toHaveValue("Second notes");
     expect(screen.getByLabelText("Due date")).toHaveValue("");
     expect(screen.getByLabelText("Due time")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "More details" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByLabelText("Project")).not.toBeInTheDocument();
+    openTaskDetails();
     expect(screen.getByLabelText("Project")).toHaveValue("");
     expect(screen.getByLabelText("Goal")).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Remove tag focus" })).not.toBeInTheDocument();
@@ -267,10 +280,16 @@ describe("TaskForm", () => {
     expect(screen.getByRole("form", { name: "Create task" })).toBeInTheDocument();
     expect(screen.getByLabelText("Task title")).toHaveValue("");
     expect(screen.getByLabelText("Notes")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "More details" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByLabelText("Project")).not.toBeInTheDocument();
   });
 
   it("protects reminder-only edits from accidental discard", () => {
     renderTaskForm();
+    openTaskDetails();
     fireEvent.change(screen.getByLabelText("Reminder date"), {
       target: { value: "2026-07-20" },
     });
@@ -280,10 +299,53 @@ describe("TaskForm", () => {
 
   it("protects recurrence-only edits from accidental discard", () => {
     renderTaskForm();
+    openTaskDetails();
     fireEvent.change(screen.getByLabelText("Repeat"), {
       target: { value: "weekly" },
     });
     fireEvent.keyDown(screen.getByLabelText("Repeat"), { key: "Escape" });
     expect(screen.getByText("Discard changes?")).toBeInTheDocument();
+  });
+
+  it("collapses secondary fields for a new task and preserves values across toggles", () => {
+    const onSave = vi.fn();
+    renderTaskForm(onSave, vi.fn());
+
+    expect(screen.queryByLabelText("Project")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Tags")).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "More details" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+    expect(screen.getByLabelText("Project")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tags")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Project"), {
+      target: { value: "2" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide details" }));
+    expect(screen.queryByLabelText("Project")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More details" }));
+    expect(screen.getByLabelText("Project")).toHaveValue("2");
+  });
+
+  it("opens secondary fields when an edited task already uses them", () => {
+    render(
+      <TaskForm
+        initialTask={makeTask({ project_id: 2, tags: '["focus"]' })}
+        projects={[{ id: 2, name: "Accessibility" }]}
+        goals={[]}
+        tagSuggestions={["focus"]}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Hide details" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByLabelText("Project")).toHaveValue("2");
+    expect(screen.getByRole("button", { name: "Remove tag focus" })).toBeInTheDocument();
   });
 });

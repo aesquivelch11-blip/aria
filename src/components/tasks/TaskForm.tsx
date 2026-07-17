@@ -5,7 +5,7 @@ import { cn } from "../../lib/utils";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import { localDateTimeToUtcIso, utcIsoToLocalFields } from "../../lib/dateTime";
 import type { Task } from "../../db/types";
-import { Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 
 export interface TaskFormData {
   title: string;
@@ -43,6 +43,16 @@ interface TaskFormDefaults {
   tags: string[];
   recurrenceType: RecurrenceType;
   recurrenceInterval: string;
+}
+
+function taskHasSecondaryDetails(task: Task | null | undefined): boolean {
+  return Boolean(
+    task?.project_id ||
+      task?.goal_id ||
+      task?.reminder_at ||
+      task?.recurrence_rule ||
+      parseTaskTags(task).length > 0,
+  );
 }
 
 function parseTaskTags(task: Task | null | undefined): string[] {
@@ -117,6 +127,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
     reminderTime: `${formId}-reminder-time`,
     recurrenceType: `${formId}-recurrence-type`,
     recurrenceInterval: `${formId}-recurrence-interval`,
+    details: `${formId}-details`,
   };
   const defaults = taskFormDefaults(initialTask);
   const [title, setTitle] = useState(defaults.title);
@@ -133,6 +144,10 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
   );
   const [recurrenceInterval, setRecurrenceInterval] = useState(
     defaults.recurrenceInterval,
+  );
+
+  const [showDetails, setShowDetails] = useState(() =>
+    taskHasSecondaryDetails(initialTask),
   );
 
   const initialSnapshot = taskFormDefaults(initialTask);
@@ -168,6 +183,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
     setTags(next.tags);
     setRecurrenceType(next.recurrenceType);
     setRecurrenceInterval(next.recurrenceInterval);
+    setShowDetails(taskHasSecondaryDetails(initialTask));
   }, [initialTask]);
 
   const handleSave = () => {
@@ -277,119 +293,140 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={fieldIds.project} className={labelClass}>
-            Project
-          </label>
-          <select
-            id={fieldIds.project}
-            value={projectId}
-            onChange={(event) => setProjectId(event.target.value)}
-            className={inputClass}
-          >
-            <option value="">None</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={fieldIds.goal} className={labelClass}>
-            Goal
-          </label>
-          <select
-            id={fieldIds.goal}
-            value={goalId}
-            onChange={(event) => setGoalId(event.target.value)}
-            className={inputClass}
-          >
-            <option value="">None</option>
-            {goals.map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor={fieldIds.tags} className={labelClass}>
-          Tags
-        </label>
-        <TagInput
-          id={fieldIds.tags}
-          value={tags}
-          onChange={setTags}
-          suggestions={tagSuggestions}
+      <button
+        type="button"
+        aria-expanded={showDetails}
+        aria-controls={fieldIds.details}
+        onClick={() => setShowDetails((open) => !open)}
+        className="flex items-center gap-2 rounded-button px-2 py-1.5 text-sm text-text-secondary transition-colors duration-200 hover:bg-surface hover:text-text pressable"
+      >
+        <ChevronRight
+          aria-hidden="true"
+          size={16}
+          strokeWidth={1.5}
+          data-open={showDetails}
+          className="motion-disclosure-icon"
         />
-      </div>
+        {showDetails ? "Hide details" : "More details"}
+      </button>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={fieldIds.reminderDate} className={labelClass}>
-            Reminder date
-          </label>
-          <input
-            id={fieldIds.reminderDate}
-            type="date"
-            value={reminderDate}
-            onChange={(event) => setReminderDate(event.target.value)}
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor={fieldIds.reminderTime} className={labelClass}>
-            Reminder time
-          </label>
-          <input
-            id={fieldIds.reminderTime}
-            type="time"
-            value={reminderTime}
-            onChange={(event) => setReminderTime(event.target.value)}
-            className={inputClass}
-          />
-        </div>
-      </div>
+      {showDetails && (
+        <div id={fieldIds.details} className="space-y-4 motion-disclosure-enter">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={fieldIds.project} className={labelClass}>
+                Project
+              </label>
+              <select
+                id={fieldIds.project}
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+                className={inputClass}
+              >
+                <option value="">None</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={fieldIds.goal} className={labelClass}>
+                Goal
+              </label>
+              <select
+                id={fieldIds.goal}
+                value={goalId}
+                onChange={(event) => setGoalId(event.target.value)}
+                className={inputClass}
+              >
+                <option value="">None</option>
+                {goals.map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={fieldIds.recurrenceType} className={labelClass}>
-            Repeat
-          </label>
-          <select
-            id={fieldIds.recurrenceType}
-            value={recurrenceType}
-            onChange={(event) =>
-              setRecurrenceType(event.target.value as RecurrenceType)
-            }
-            className={inputClass}
-          >
-            <option value="none">No repeat</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
-        </div>
-        {recurrenceType !== "none" && (
           <div>
-            <label htmlFor={fieldIds.recurrenceInterval} className={labelClass}>
-              Repeat interval
+            <label htmlFor={fieldIds.tags} className={labelClass}>
+              Tags
             </label>
-            <input
-              id={fieldIds.recurrenceInterval}
-              type="number"
-              min="1"
-              value={recurrenceInterval}
-              onChange={(event) => setRecurrenceInterval(event.target.value)}
-              className={inputClass}
+            <TagInput
+              id={fieldIds.tags}
+              value={tags}
+              onChange={setTags}
+              suggestions={tagSuggestions}
             />
           </div>
-        )}
-      </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={fieldIds.reminderDate} className={labelClass}>
+                Reminder date
+              </label>
+              <input
+                id={fieldIds.reminderDate}
+                type="date"
+                value={reminderDate}
+                onChange={(event) => setReminderDate(event.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor={fieldIds.reminderTime} className={labelClass}>
+                Reminder time
+              </label>
+              <input
+                id={fieldIds.reminderTime}
+                type="time"
+                value={reminderTime}
+                onChange={(event) => setReminderTime(event.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={fieldIds.recurrenceType} className={labelClass}>
+                Repeat
+              </label>
+              <select
+                id={fieldIds.recurrenceType}
+                value={recurrenceType}
+                onChange={(event) =>
+                  setRecurrenceType(event.target.value as RecurrenceType)
+                }
+                className={inputClass}
+              >
+                <option value="none">No repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+            {recurrenceType !== "none" && (
+              <div>
+                <label htmlFor={fieldIds.recurrenceInterval} className={labelClass}>
+                  Repeat interval
+                </label>
+                <input
+                  id={fieldIds.recurrenceInterval}
+                  type="number"
+                  min="1"
+                  value={recurrenceInterval}
+                  onChange={(event) => setRecurrenceInterval(event.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-3 pt-2">
         <div>

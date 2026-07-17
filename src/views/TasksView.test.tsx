@@ -355,4 +355,16 @@ describe("TasksView grouped reordering", () => {
     ).toHaveTextContent("Task order couldn't be saved. Reload and try again.");
     await waitFor(() => expect(tasksRepo.getAllTasks).toHaveBeenCalledTimes(2));
   });
+
+  it("renders task groups as sentence-case headings with a useful count", async () => {
+    vi.mocked(tasksRepo.getAllTasks).mockResolvedValue([
+      orderedTask(1, "Someday task", null, 0),
+    ]);
+    render(<TasksView />);
+
+    const heading = await screen.findByRole("heading", { name: "Someday" });
+    expect(heading).toHaveClass("text-sm", "font-semibold", "text-text");
+    expect(heading).not.toHaveClass("uppercase", "tracking-wide");
+    expect(screen.getByText("1 task")).toBeInTheDocument();
+  });
 });
