@@ -22,4 +22,14 @@ describe("PageHeader", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Tasks" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New" })).toBeInTheDocument();
   });
+
+  it("renders an optional description under the title", () => {
+    render(<PageHeader title="Test" description="Ship the MVP" />);
+    expect(screen.getByText("Ship the MVP")).toBeInTheDocument();
+  });
+
+  it("renders no description paragraph when the prop is absent", () => {
+    render(<PageHeader title="Test" />);
+    expect(screen.queryByText("Ship the MVP")).not.toBeInTheDocument();
+  });
 });
