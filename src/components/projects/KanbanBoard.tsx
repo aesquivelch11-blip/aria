@@ -1,4 +1,4 @@
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useDroppable, useSensor, useSensors, type Announcements, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "../../lib/utils";
@@ -90,6 +90,33 @@ export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  const taskTitle = (id: number | string) =>
+    tasks.find((t) => t.id === Number(id))?.title ?? "task";
+  const columnLabelFor = (overId: number | string) => {
+    const status = resolveKanbanStatus(overId, tasks);
+    return COLUMNS.find((c) => c.id === status)?.label ?? null;
+  };
+  const announcements: Announcements = {
+    onDragStart({ active }) {
+      return `Picked up ${taskTitle(active.id)}.`;
+    },
+    onDragOver({ active, over }) {
+      const label = over ? columnLabelFor(over.id) : null;
+      return label
+        ? `${taskTitle(active.id)} is over ${label}.`
+        : `${taskTitle(active.id)} is not over a column.`;
+    },
+    onDragEnd({ active, over }) {
+      const label = over ? columnLabelFor(over.id) : null;
+      return label
+        ? `${taskTitle(active.id)} was dropped in ${label}.`
+        : `${taskTitle(active.id)} was dropped.`;
+    },
+    onDragCancel({ active }) {
+      return `Dragging ${taskTitle(active.id)} was cancelled.`;
+    },
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) return;
@@ -108,7 +135,7 @@ export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps
       className="overflow-x-auto pb-2"
     >
       {/* Keep three usable drag targets at Aria's 800px Tauri minimum. This board intentionally scrolls instead of compressing below 720px. */}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} accessibility={{ announcements }} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <div className="grid min-w-[720px] grid-cols-3 gap-4">
           {COLUMNS.map((col) => {
             const colTasks = tasks.filter(t => t.kanban_status === col.id);

@@ -106,4 +106,16 @@ describe("KanbanBoard", () => {
     expect(capturedDndProps.sensors).toHaveLength(2);
     expect(capturedDndProps.sensors[0].options).toEqual({ activationConstraint: { distance: 6 } });
   });
+
+  it("announces drag state with task and column names", () => {
+    render(
+      <KanbanBoard tasks={sampleTasks} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
+    );
+    const a = capturedDndProps.accessibility.announcements;
+    expect(a.onDragStart({ active: { id: 1 } })).toBe("Picked up Task A.");
+    expect(a.onDragOver({ active: { id: 1 }, over: { id: "done" } })).toBe("Task A is over Done.");
+    expect(a.onDragEnd({ active: { id: 1 }, over: { id: "done" } })).toBe("Task A was dropped in Done.");
+    expect(a.onDragEnd({ active: { id: 1 }, over: null })).toBe("Task A was dropped.");
+    expect(a.onDragCancel({ active: { id: 1 } })).toBe("Dragging Task A was cancelled.");
+  });
 });
