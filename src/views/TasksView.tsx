@@ -93,6 +93,13 @@ export function TasksView({
     return () => { cancelled = true; };
   }, [loading, initialTaskId, onInitialTaskHandled]);
 
+  const handleFilterStatusChange = (nextStatus: FilterStatus) => {
+    setFilterStatus(nextStatus);
+    if (nextStatus === "completed") {
+      setShowTodayOnly(false);
+    }
+  };
+
   const handleToggleComplete = async (id: number) => {
     const task = tasks.find(t => t.id === id);
     if (task && task.completed === 0) {
@@ -171,9 +178,9 @@ export function TasksView({
     if (todays.length) groups.push({ label: "Today", tasks: todays });
     if (upcoming.length) groups.push({ label: "Upcoming", tasks: upcoming });
     if (someday.length) groups.push({ label: "Someday", tasks: someday });
-  } else if (filterStatus === "completed") {
+  } else if (filterStatus === "completed" && tasks.length > 0) {
     groups.push({ label: "Completed", tasks });
-  } else {
+  } else if (tasks.length > 0) {
     groups.push({ label: "All tasks", tasks });
   }
 
@@ -189,7 +196,7 @@ export function TasksView({
       />
 
       <TaskFilter
-        status={filterStatus} onStatusChange={setFilterStatus}
+        status={filterStatus} onStatusChange={handleFilterStatusChange}
         projectId={filterProject} onProjectChange={setFilterProject}
         projects={projects}
         showTodayOnly={showTodayOnly} onToggleTodayOnly={setShowTodayOnly}

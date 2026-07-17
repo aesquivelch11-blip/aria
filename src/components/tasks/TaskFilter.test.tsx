@@ -52,4 +52,20 @@ describe("TaskFilter", () => {
     expect(callbacks.onProjectChange).toHaveBeenCalledWith("3");
     expect(callbacks.onToggleTodayOnly).toHaveBeenCalledWith(true);
   });
+
+  it("disables Today only for the Completed status", () => {
+    render(
+      <TaskFilter
+        status="completed"
+        onStatusChange={vi.fn()}
+        projectId=""
+        onProjectChange={vi.fn()}
+        projects={[]}
+        showTodayOnly={false}
+        onToggleTodayOnly={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("checkbox", { name: "Today only" })).toBeDisabled();
+  });
 });

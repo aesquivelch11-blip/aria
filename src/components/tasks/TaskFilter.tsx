@@ -25,6 +25,7 @@ export function TaskFilter({
   const projectIdAttribute = useId();
   const todayOnlyId = useId();
   const statusOptions: FilterStatus[] = ["all", "active", "completed"];
+  const todayOnlyDisabled = status === "completed";
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -73,6 +74,7 @@ export function TaskFilter({
           id={todayOnlyId}
           type="checkbox"
           checked={showTodayOnly}
+          disabled={todayOnlyDisabled}
           onChange={(event) => onToggleTodayOnly(event.target.checked)}
           className="h-4 w-4 rounded border-border accent-accent"
         />

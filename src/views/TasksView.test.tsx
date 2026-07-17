@@ -59,7 +59,12 @@ vi.mock("../components/tasks/TaskForm", () => ({
   ),
 }));
 vi.mock("../components/tasks/TaskFilter", () => ({
-  TaskFilter: ({ status, onStatusChange }: any) => (
+  TaskFilter: ({
+    status,
+    onStatusChange,
+    showTodayOnly,
+    onToggleTodayOnly,
+  }: any) => (
     <div>
       <button onClick={() => onStatusChange("all")} aria-pressed={status === "all"}>
         All
@@ -67,9 +72,21 @@ vi.mock("../components/tasks/TaskFilter", () => ({
       <button onClick={() => onStatusChange("active")} aria-pressed={status === "active"}>
         Active
       </button>
-      <button onClick={() => onStatusChange("completed")} aria-pressed={status === "completed"}>
+      <button
+        onClick={() => onStatusChange("completed")}
+        aria-pressed={status === "completed"}
+      >
         Completed
       </button>
+      <label>
+        <input
+          type="checkbox"
+          checked={showTodayOnly}
+          disabled={status === "completed"}
+          onChange={(event) => onToggleTodayOnly(event.target.checked)}
+        />
+        Today only
+      </label>
     </div>
   ),
 }));
@@ -188,6 +205,35 @@ describe("TasksView filter and repeat navigation", () => {
 
     rerender(<TasksView initialTaskId={2} onInitialTaskHandled={onHandled} />);
     await waitFor(() => expect(tasksRepo.getTaskById).toHaveBeenCalledWith(2));
+  });
+
+  it("clears and disables Today only when Completed is selected", async () => {
+    vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getCompletedTasks).mockResolvedValue([]);
+    render(<TasksView />);
+
+    const todayOnly = await screen.findByRole("checkbox", { name: "Today only" });
+    fireEvent.click(todayOnly);
+    await waitFor(() => expect(tasksRepo.getTodaysTasks).toHaveBeenCalled());
+    expect(todayOnly).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Completed" }));
+    await waitFor(() => expect(tasksRepo.getCompletedTasks).toHaveBeenCalled());
+    expect(todayOnly).not.toBeChecked();
+    expect(todayOnly).toBeDisabled();
+  });
+
+  it("shows only the empty state when a filter has no tasks", async () => {
+    vi.mocked(tasksRepo.getCompletedTasks).mockResolvedValue([]);
+    render(<TasksView />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Completed" }));
+
+    expect(await screen.findByText("Nothing completed yet")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Completed" }),
+    ).not.toBeInTheDocument();
   });
 });
 
