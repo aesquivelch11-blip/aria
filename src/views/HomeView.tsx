@@ -1,195 +1,284 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckSquare } from "lucide-react";
+import type { Task } from "../db/types";
+import * as tasksRepo from "../db/repositories/tasks";
+import { formatLocalDateKey } from "../lib/dateTime";
+import { formatDate, getGreeting } from "../lib/utils";
 import { CalendarEventList } from "../components/calendar/CalendarEventList";
 import { DailyCheckInCard } from "../components/goals/DailyCheckInCard";
 import { GoalPulse } from "../components/home/GoalPulse";
 import { IntentionLine } from "../components/home/IntentionLine";
 import { QuickTaskInput } from "../components/home/QuickTaskInput";
+import { RecentNotesCard } from "../components/home/RecentNotesCard";
+import { PageContainer } from "../components/layout/PageContainer";
 import { ReminderIndicator } from "../components/reminders/ReminderIndicator";
 import { TaskItem } from "../components/tasks/TaskItem";
 import { Button } from "../components/ui/Button";
-import { Card, CardTitle } from "../components/ui/Card";
+import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
-import { formatLocalDateKey } from "../lib/dateTime";
+import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
-import * as metaRepo from "../db/repositories/meta";
-import * as notesRepo from "../db/repositories/notes";
-import * as tasksRepo from "../db/repositories/tasks";
-import type { Note, Task } from "../db/types";
-import { formatDate, getGreeting } from "../lib/utils";
-
 
 export interface HomeViewProps {
   onOpenNote: (noteId: number) => void;
-  onOpenTasks?: () => void;
+  onOpenTask: (taskId: number) => void;
+  onOpenTasks: () => void;
+  onOpenGoal: (goalId: number) => void;
 }
 
-export function HomeView({ onOpenNote, onOpenTasks }: HomeViewProps) {
+export function HomeView({
+  onOpenNote,
+  onOpenTask,
+  onOpenTasks,
+  onOpenGoal,
+}: HomeViewProps) {
   const [todaysTasks, setTodaysTasks] = useState<Task[]>([]);
   const [overdueTasks, setOverdueTasks] = useState<Task[]>([]);
-  const [recentNotes, setRecentNotes] = useState<Note[]>([]);
-  const [showRecentNotes, setShowRecentNotes] = useState(true);
-  const [showReminders, setShowReminders] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [tasksLoading, setTasksLoading] = useState(true);
+  const [tasksError, setTasksError] = useState<string | null>(null);
+  const [taskActionError, setTaskActionError] = useState<string | null>(null);
+  const [pendingTaskIds, setPendingTaskIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const completionTimersRef = useRef<Map<number, number>>(new Map());
   const now = new Date();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadTasks = useCallback(async (showInitialSkeleton = false) => {
+    if (showInitialSkeleton) setTasksLoading(true);
+    setTasksError(null);
     try {
-      const [today, overdue, showNotesValue, showRemindersValue] =
-        await Promise.all([
-          tasksRepo.getTodaysTasks(),
-          tasksRepo.getOverdueTasks(),
-          metaRepo.getMeta("home-show-recent-notes"),
-          metaRepo.getMeta("home-show-reminders"),
-        ]);
-      const notes =
-        showNotesValue !== "false" ? await notesRepo.getRecentNotes(3) : [];
-
+      const [today, overdue] = await Promise.all([
+        tasksRepo.getTodaysTasks(),
+        tasksRepo.getOverdueTasks(),
+      ]);
       setTodaysTasks(today);
       setOverdueTasks(overdue);
-      setShowRecentNotes(showNotesValue !== "false");
-      setShowReminders(showRemindersValue !== "false");
-      setRecentNotes(notes);
     } catch {
-      setError("Couldn't load Home. Try again.");
+      setTasksError("Couldn't load today's tasks.");
     } finally {
-      setLoading(false);
+      if (showInitialSkeleton) setTasksLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadTasks(true);
+  }, [loadTasks]);
+
+  useEffect(() => {
+    const timers = completionTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
+  const markTaskCompleted = (id: number, completed: 0 | 1) => {
+    const completedAt = completed === 1 ? new Date().toISOString() : null;
+    setTodaysTasks((current) =>
+      current.map((task) =>
+        task.id === id ? { ...task, completed, completed_at: completedAt } : task,
+      ),
+    );
+    setOverdueTasks((current) =>
+      current.map((task) =>
+        task.id === id ? { ...task, completed, completed_at: completedAt } : task,
+      ),
+    );
+  };
 
   const handleToggleComplete = async (id: number) => {
-    const task = [...todaysTasks, ...overdueTasks].find(
+    const task = [...overdueTasks, ...todaysTasks].find(
       (candidate) => candidate.id === id,
     );
-    if (!task) return;
+    if (!task || task.completed === 1 || pendingTaskIds.has(id)) return;
+
+    setTaskActionError(null);
+    setPendingTaskIds((current) => new Set(current).add(id));
+    markTaskCompleted(id, 1);
 
     try {
-      if (task.completed === 0) await tasksRepo.completeTask(id);
-      else await tasksRepo.uncompleteTask(id);
-      await load();
+      await tasksRepo.completeTask(id);
+      const timer = window.setTimeout(() => {
+        setTodaysTasks((current) => current.filter((item) => item.id !== id));
+        setOverdueTasks((current) => current.filter((item) => item.id !== id));
+        setPendingTaskIds((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+        completionTimersRef.current.delete(id);
+      }, 220);
+      completionTimersRef.current.set(id, timer);
     } catch {
-      setError("Couldn't update the task. Try again.");
+      markTaskCompleted(id, 0);
+      setPendingTaskIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+      setTaskActionError(`Couldn't update ${task.title}. Try again.`);
     }
   };
 
-  const allTodayTasks = [...overdueTasks, ...todaysTasks].slice(0, 6);
+  const visibleOverdue = overdueTasks.slice(0, 6);
+  const visibleToday = todaysTasks.slice(0, Math.max(0, 6 - visibleOverdue.length));
+  const leadTask = visibleOverdue[0] ?? visibleToday[0] ?? null;
+  const remainingOverdue = visibleOverdue.filter((task) => task.id !== leadTask?.id);
+  const remainingToday = visibleToday.filter((task) => task.id !== leadTask?.id);
+  const totalTaskCount = overdueTasks.length + todaysTasks.length;
+
+  const renderTask = (task: Task, showDueMetadata: boolean) => (
+    <TaskItem
+      key={task.id}
+      task={task}
+      compact
+      showDueMetadata={showDueMetadata}
+      pending={pendingTaskIds.has(task.id)}
+      onToggleComplete={(taskId) => void handleToggleComplete(taskId)}
+      onClick={(selectedTask) => onOpenTask(selectedTask.id)}
+    />
+  );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <PageContainer width="wide">
       <header className="pt-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">{formatDate(now)}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
+          {formatDate(now)}
+        </p>
         <h2 className="mt-1 font-serif text-4xl text-text">{getGreeting(now)}</h2>
       </header>
 
       <IntentionLine />
 
-      {loading ? (
-        <div
-          className="grid grid-cols-1 gap-6 desk:grid-cols-10"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="sr-only">Loading Home…</span>
-          <div className="space-y-6 desk:col-span-7">
-            <SkeletonCard />
-            <SkeletonCard />
-          </div>
-          <div className="space-y-6 desk:col-span-3">
-            <SkeletonCard />
-          </div>
-        </div>
-      ) : error ? (
-        <Card>
-          <div className="space-y-4 text-center" role="alert">
-            <p className="text-sm text-danger">{error}</p>
-            <Button type="button" variant="secondary" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <div
-          data-testid="home-grid"
-          className="grid grid-cols-1 gap-6 desk:grid-cols-10"
-        >
-          <div data-testid="home-primary" className="space-y-6 desk:col-span-7">
-            <Card>
-              <CardTitle>
-                <span className="flex items-center gap-2">
-                  <CheckSquare aria-hidden="true" size={18} strokeWidth={1.5} />
-                  Today's Tasks
-                </span>
-              </CardTitle>
-              <QuickTaskInput onCreated={load} />
-              
-                {allTodayTasks.length === 0 ? (
-                  <EmptyState
-                    icon={CheckSquare}
-                    title="A clear day"
-                    description="No tasks scheduled for today. Add one above or leave the space open."
-                  />
-                ) : (
-                  <div className="space-y-1">
-                    {allTodayTasks.map((task) => (
-                      <TaskItem
-                        key={task.id}
-                        task={task}
-                        onToggleComplete={handleToggleComplete}
-                        onClick={() => onOpenTasks?.()}
-                        compact
-                      />
-                    ))}
-                  </div>
-                )}
+      <div
+        data-testid="home-grid"
+        className="grid grid-cols-1 gap-8 desk:grid-cols-[minmax(0,1fr)_18rem]"
+      >
+        <div data-testid="home-primary" className="min-w-0 space-y-8">
+          {tasksLoading ? (
+            <section role="status" aria-label="Loading Home tasks">
+              <SkeletonCard />
+            </section>
+          ) : tasksError && totalTaskCount === 0 ? (
+            <Card variant="elevated">
+              <LoadErrorNotice
+                message={tasksError}
+                onRetry={() => void loadTasks(true)}
+              />
             </Card>
-
-            <CalendarEventList date={formatLocalDateKey(now)} />
-            <DailyCheckInCard />
-          </div>
-
-          <aside
-            data-testid="home-secondary"
-            className="space-y-6 desk:col-span-3"
-            aria-label="Home supporting information"
-          >
-            <GoalPulse />
-            {showReminders && <ReminderIndicator />}
-            {showRecentNotes && recentNotes.length > 0 && (
-              <Card>
-                <CardTitle>Recent Notes</CardTitle>
-                <div className="space-y-2">
-                  {recentNotes.map((note) => {
-                    const title = note.title.trim() || "Untitled";
-                    return (
-                      <button
-                        key={note.id}
-                        type="button"
-                        aria-label={`Open note ${title}`}
-                        onClick={() => onOpenNote(note.id)}
-                        className="w-full rounded-button border border-border p-3 text-left transition-colors hover:bg-surface-elevated"
-                      >
-                        <span className="block text-sm text-text">{title}</span>
-                        <span className="block truncate text-xs text-text-tertiary">
-                          {note.content_markdown
-                            .replace(/[#*`>\-]/g, "")
-                            .slice(0, 60)}
-                        </span>
-                      </button>
-                    );
-                  })}
+          ) : (
+            <Card variant="elevated" data-testid="home-task-surface">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm text-text-secondary">Next up</p>
+                  <h3 className="text-xl font-semibold tracking-tight text-text">
+                    Today's tasks
+                  </h3>
+                  <p className="mt-1 text-xs text-text-tertiary">
+                    {totalTaskCount} {totalTaskCount === 1 ? "task" : "tasks"} in view
+                  </p>
                 </div>
-              </Card>
-            )}
-          </aside>
+                {leadTask ? (
+                  <Button type="button" variant="ghost" onClick={onOpenTasks}>
+                    Open Tasks
+                  </Button>
+                ) : null}
+              </div>
+
+              {tasksError && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2" role="alert">
+                  <p className="text-sm text-danger">{tasksError}</p>
+                  <Button type="button" variant="secondary" onClick={() => void loadTasks()}>
+                    Retry
+                  </Button>
+                </div>
+              )}
+              {taskActionError && (
+                <p role="alert" className="mb-3 text-sm text-danger">
+                  {taskActionError}
+                </p>
+              )}
+
+              {leadTask ? (
+                <>
+                  <section data-testid="home-task-lead" className="border-y border-border py-2">
+                    <p
+                      className={
+                        leadTask.due_date && leadTask.due_date < formatLocalDateKey(now)
+                          ? "px-3 pt-1 text-sm font-medium text-warning"
+                          : "px-3 pt-1 text-sm font-medium text-text-secondary"
+                      }
+                    >
+                      {leadTask.due_date && leadTask.due_date < formatLocalDateKey(now)
+                        ? "Overdue — start here"
+                        : "Start here"}
+                    </p>
+                    {renderTask(leadTask, true)}
+                  </section>
+
+                  {remainingOverdue.length > 0 && (
+                    <section className="mt-4">
+                      <h4 className="mb-1 px-3 text-sm font-medium text-warning">Also overdue</h4>
+                      <div className="divide-y divide-border">
+                        {remainingOverdue.map((task) => renderTask(task, true))}
+                      </div>
+                    </section>
+                  )}
+
+                  {remainingToday.length > 0 && (
+                    <section className="mt-4">
+                      <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
+                        Later today
+                      </h4>
+                      <div className="divide-y divide-border">
+                        {remainingToday.map((task) => renderTask(task, false))}
+                      </div>
+                    </section>
+                  )}
+
+                  {totalTaskCount > 6 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="mt-3"
+                      onClick={onOpenTasks}
+                    >
+                      View all {totalTaskCount} tasks
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <EmptyState
+                  icon={CheckSquare}
+                  title="A clear day"
+                  description="No tasks scheduled for today. Add one below or leave the space open."
+                />
+              )}
+
+              <div className="mt-4 border-t border-border pt-4">
+                <QuickTaskInput onCreated={() => loadTasks()} />
+              </div>
+            </Card>
+          )}
+
+          <ReminderIndicator onOpenTask={onOpenTask} />
+          <CalendarEventList
+            date={formatLocalDateKey(now)}
+            heading="Schedule"
+            variant="plain"
+          />
+          <DailyCheckInCard />
         </div>
-      )}
-    </div>
+
+        <aside
+          data-testid="home-secondary"
+          className="min-w-0 space-y-8"
+          aria-label="Home supporting information"
+        >
+          <GoalPulse onOpenGoal={onOpenGoal} />
+          <RecentNotesCard onOpenNote={onOpenNote} />
+        </aside>
+      </div>
+    </PageContainer>
   );
 }

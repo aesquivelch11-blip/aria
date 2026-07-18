@@ -60,6 +60,16 @@ export default function App() {
     setActiveView("notes");
   }, []);
 
+  const onOpenTask = useCallback((taskId: number) => {
+    setPendingTaskId(taskId);
+    setActiveView("tasks");
+  }, []);
+
+  const onOpenGoal = useCallback((goalId: number) => {
+    setPendingGoalTarget({ type: "goal", id: goalId });
+    setActiveView("goals");
+  }, []);
+
   const onInitialNoteHandled = useCallback(() => {
     setPendingNoteId(null);
   }, []);
@@ -77,7 +87,14 @@ export default function App() {
   }
 
   const views: Record<ViewId, JSX.Element> = {
-    home: <HomeView onOpenNote={onOpenNote} onOpenTasks={() => setActiveView("tasks")} />,
+    home: (
+      <HomeView
+        onOpenNote={onOpenNote}
+        onOpenTask={onOpenTask}
+        onOpenTasks={() => setActiveView("tasks")}
+        onOpenGoal={onOpenGoal}
+      />
+    ),
     goals: <GoalsView initialTarget={pendingGoalTarget} onInitialTargetHandled={onInitialGoalTargetHandled} />,
     projects: <ProjectsView initialProjectId={pendingProjectId} onInitialProjectHandled={onInitialProjectHandled} onOpenNote={onOpenNote} />,
     tasks: <TasksView initialTaskId={pendingTaskId} onInitialTaskHandled={onInitialTaskHandled} />,

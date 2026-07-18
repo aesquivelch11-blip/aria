@@ -1,153 +1,259 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Note } from "../db/types";
-import * as metaRepo from "../db/repositories/meta";
-import * as notesRepo from "../db/repositories/notes";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Task } from "../db/types";
 import * as tasksRepo from "../db/repositories/tasks";
 import { HomeView } from "./HomeView";
 
-vi.mock("../db/repositories/meta", () => ({ getMeta: vi.fn() }));
-vi.mock("../db/repositories/notes", () => ({ getRecentNotes: vi.fn() }));
 vi.mock("../db/repositories/tasks", () => ({
   getTodaysTasks: vi.fn(),
   getOverdueTasks: vi.fn(),
   completeTask: vi.fn(),
-  uncompleteTask: vi.fn(),
 }));
 
 vi.mock("../components/home/IntentionLine", () => ({
   IntentionLine: () => <div>Focus field</div>,
 }));
 vi.mock("../components/home/GoalPulse", () => ({
-  GoalPulse: () => <div>Goal pulse</div>,
+  GoalPulse: ({ onOpenGoal }: { onOpenGoal?: (id: number) => void }) => (
+    <button type="button" onClick={() => onOpenGoal?.(4)}>Open mocked goal</button>
+  ),
+}));
+vi.mock("../components/home/RecentNotesCard", () => ({
+  RecentNotesCard: ({ onOpenNote }: { onOpenNote: (id: number) => void }) => (
+    <button type="button" onClick={() => onOpenNote(9)}>Open mocked note</button>
+  ),
 }));
 vi.mock("../components/goals/DailyCheckInCard", () => ({
   DailyCheckInCard: () => <div>Daily check-in</div>,
 }));
 vi.mock("../components/reminders/ReminderIndicator", () => ({
-  ReminderIndicator: () => <div>Reminders</div>,
+  ReminderIndicator: ({ onOpenTask }: { onOpenTask?: (id: number) => void }) => (
+    <button type="button" onClick={() => onOpenTask?.(12)}>Open mocked reminder</button>
+  ),
 }));
 vi.mock("../components/calendar/CalendarEventList", () => ({
-  CalendarEventList: () => <div>Calendar events</div>,
+  CalendarEventList: ({ heading, variant }: { heading?: string; variant?: string }) => (
+    <div>Calendar {heading} {variant}</div>
+  ),
 }));
 vi.mock("../components/tasks/TaskItem", () => ({
-  TaskItem: () => <div>Task item</div>,
+  TaskItem: ({
+    task,
+    pending,
+    showDueMetadata,
+    onToggleComplete,
+    onClick,
+  }: {
+    task: Task;
+    pending?: boolean;
+    showDueMetadata?: boolean;
+    onToggleComplete: (id: number) => void;
+    onClick: (task: Task) => void;
+  }) => (
+    <div data-testid={`mock-task-${task.id}`}>
+      <span>{task.title}</span>
+      <span>{task.completed === 1 ? "completed" : "active"}</span>
+      <span>{showDueMetadata ? "due-visible" : "due-hidden"}</span>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => onToggleComplete(task.id)}
+      >
+        Complete {task.title}
+      </button>
+      <button type="button" disabled={pending} onClick={() => onClick(task)}>
+        Open {task.title}
+      </button>
+    </div>
+  ),
 }));
 vi.mock("../components/home/QuickTaskInput", () => ({
   QuickTaskInput: ({ onCreated }: { onCreated: () => void | Promise<void> }) => (
-    <button type="button" onClick={() => void onCreated()}>
-      Simulate quick task
-    </button>
+    <button type="button" onClick={() => void onCreated()}>Simulate quick task</button>
   ),
 }));
 
-const recentNote: Note = {
-  id: 9,
-  title: "Project ideas",
-  content_markdown: "A useful note",
+const todayTask: Task = {
+  id: 7,
+  title: "Write implementation plan",
+  notes: "",
+  due_date: "2026-07-17",
+  due_time: null,
+  completed: 0,
+  completed_at: null,
+  created_at: "2026-07-17T09:00:00Z",
   project_id: null,
-  created_at: "2026-07-14T09:00:00Z",
-  updated_at: "2026-07-14T10:00:00Z",
+  goal_id: null,
+  reminder_at: null,
+  reminder_sent: 0,
+  recurrence_rule: null,
+  tags: "[]",
+  sort_order: 0,
+  kanban_status: "todo",
+  recurrence_source_task_id: null,
 };
+
+const overdueTask: Task = {
+  ...todayTask,
+  id: 6,
+  title: "Pay electricity bill",
+  due_date: "2026-07-15",
+};
+
+function renderHome(overrides: Partial<{
+  onOpenNote: (id: number) => void;
+  onOpenTask: (id: number) => void;
+  onOpenTasks: () => void;
+  onOpenGoal: (id: number) => void;
+}> = {}) {
+  return render(
+    <HomeView
+      onOpenNote={overrides.onOpenNote ?? vi.fn()}
+      onOpenTask={overrides.onOpenTask ?? vi.fn()}
+      onOpenTasks={overrides.onOpenTasks ?? vi.fn()}
+      onOpenGoal={overrides.onOpenGoal ?? vi.fn()}
+    />,
+  );
+}
 
 describe("HomeView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue([todayTask]);
     vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([]);
-    vi.mocked(metaRepo.getMeta).mockImplementation(async (key) =>
-      key === "home-show-recent-notes" ? "true" : "true",
-    );
-    vi.mocked(notesRepo.getRecentNotes).mockResolvedValue([]);
+    vi.mocked(tasksRepo.completeTask).mockResolvedValue(undefined);
   });
 
-  it("shows an explicit loading state", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps independent modules mounted during initial task loading", () => {
     vi.mocked(tasksRepo.getTodaysTasks).mockReturnValue(new Promise(() => {}));
+    renderHome();
 
-    render(<HomeView onOpenNote={vi.fn()} />);
-
-    expect(screen.getByRole("status")).toHaveTextContent("Loading Home\u2026");
+    expect(screen.getByRole("status", { name: "Loading Home tasks" })).toBeInTheDocument();
+    expect(screen.getByText("Daily check-in")).toBeInTheDocument();
+    expect(screen.getByText("Calendar Schedule plain")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open mocked goal" })).toBeInTheDocument();
   });
 
-  it("shows one repository error and retries the complete snapshot", async () => {
+  it("contains task failure and retries without hiding independent modules", async () => {
     vi.mocked(tasksRepo.getTodaysTasks)
       .mockRejectedValueOnce(new Error("read failed"))
-      .mockResolvedValue([]);
-
-    render(<HomeView onOpenNote={vi.fn()} />);
+      .mockResolvedValueOnce([todayTask]);
+    renderHome();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't load Home. Try again.",
+      "Couldn't load today's tasks.",
     );
+    expect(screen.getByText("Daily check-in")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-
-    expect(await screen.findByText("Today's Tasks")).toBeInTheDocument();
-    expect(tasksRepo.getTodaysTasks).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText("Write implementation plan")).toBeInTheDocument();
   });
 
-  it("uses the wide 70/30 grid and emits the exact recent note id", async () => {
-    vi.mocked(notesRepo.getRecentNotes).mockResolvedValue([recentNote]);
-    const onOpenNote = vi.fn();
+  it("makes overdue work the lead action and keeps its due context", async () => {
+    vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([overdueTask]);
+    renderHome();
 
-    render(<HomeView onOpenNote={onOpenNote} />);
+    const lead = await screen.findByTestId("home-task-lead");
+    expect(lead).toHaveTextContent("Pay electricity bill");
+    expect(lead).toHaveTextContent("due-visible");
+    expect(screen.getByText("Overdue — start here")).toHaveClass("text-warning");
+  });
 
-    const grid = await screen.findByTestId("home-grid");
-    expect(grid).toHaveClass("grid-cols-1", "desk:grid-cols-10");
-    expect(screen.getByTestId("home-primary")).toHaveClass("desk:col-span-7");
-    expect(screen.getByTestId("home-secondary")).toHaveClass("desk:col-span-3");
+  it("completes locally without replacing the dashboard with skeletons", async () => {
+    let resolveComplete: (() => void) | undefined;
+    vi.mocked(tasksRepo.completeTask).mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveComplete = resolve;
+      }),
+    );
+    renderHome();
+
+    const complete = await screen.findByRole("button", {
+      name: "Complete Write implementation plan",
+    });
+    vi.useFakeTimers();
+    fireEvent.click(complete);
+
+    expect(screen.queryByRole("status", { name: "Loading Home tasks" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("mock-task-7")).toHaveTextContent("completed");
+    expect(complete).toBeDisabled();
+
+    resolveComplete?.();
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(220);
+    });
+    expect(screen.queryByTestId("mock-task-7")).not.toBeInTheDocument();
+  });
+
+  it("restores a task and reports a failed completion", async () => {
+    vi.mocked(tasksRepo.completeTask).mockRejectedValue(new Error("write failed"));
+    renderHome();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Open note Project ideas" }),
+      await screen.findByRole("button", { name: "Complete Write implementation plan" }),
     );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't update Write implementation plan. Try again.",
+    );
+    expect(screen.getByTestId("mock-task-7")).toHaveTextContent("active");
+  });
+
+  it("refreshes after quick-add without showing the initial skeleton", async () => {
+    let resolveRefresh: ((value: Task[]) => void) | undefined;
+    vi.mocked(tasksRepo.getTodaysTasks)
+      .mockResolvedValueOnce([todayTask])
+      .mockReturnValueOnce(
+        new Promise<Task[]>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      );
+    renderHome();
+    await screen.findByText("Write implementation plan");
+
+    fireEvent.click(screen.getByRole("button", { name: "Simulate quick task" }));
+    expect(screen.queryByRole("status", { name: "Loading Home tasks" })).not.toBeInTheDocument();
+    expect(screen.getByText("Write implementation plan")).toBeInTheDocument();
+
+    resolveRefresh?.([{ ...todayTask, id: 8, title: "New quick task" }, todayTask]);
+    expect(await screen.findByText("New quick task")).toBeInTheDocument();
+  });
+
+  it("emits exact task, reminder, goal, and note ids", async () => {
+    const onOpenTask = vi.fn();
+    const onOpenGoal = vi.fn();
+    const onOpenNote = vi.fn();
+    renderHome({ onOpenTask, onOpenGoal, onOpenNote });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open Write implementation plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open mocked reminder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open mocked goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open mocked note" }));
+
+    expect(onOpenTask).toHaveBeenNthCalledWith(1, 7);
+    expect(onOpenTask).toHaveBeenNthCalledWith(2, 12);
+    expect(onOpenGoal).toHaveBeenCalledWith(4);
     expect(onOpenNote).toHaveBeenCalledWith(9);
   });
 
-  it("reloads the Home snapshot after quick task creation", async () => {
-    render(<HomeView onOpenNote={vi.fn()} />);
-
-    await screen.findByText("Today's Tasks");
-    fireEvent.click(screen.getByRole("button", { name: "Simulate quick task" }));
-
-    await waitFor(() => {
-      expect(tasksRepo.getTodaysTasks).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  it("has no reveal wrappers around intention, quick capture, or tasks", async () => {
-    render(<HomeView onOpenNote={vi.fn()} />);
-
-    await screen.findByText("Today's Tasks");
-
-    const intention = screen.getByText("Focus field").closest("[class]");
-    expect(intention).not.toHaveClass("reveal");
-
-    const quickTaskButton = screen.getByText("Simulate quick task").closest("[class]");
-    expect(quickTaskButton).not.toHaveClass("reveal");
-
-    const taskContainer = screen.getByText("Today's Tasks").closest("[class]");
-    expect(taskContainer).not.toHaveClass("reveal");
-  });
-
-  it("renders the Home grid without whole-view entrance motion", async () => {
-    render(<HomeView onOpenNote={vi.fn()} />);
-
+  it("uses the shared wide container and stable responsive composition", async () => {
+    renderHome();
     const grid = await screen.findByTestId("home-grid");
-    expect(grid).not.toHaveClass("animate-fade-in");
-    expect(grid.className).not.toMatch(/motion-.*-enter|translate|blur/);
-  });
-
-  it("renders in order: header, intention, grid", async () => {
-    render(<HomeView onOpenNote={vi.fn()} />);
-
-    await screen.findByTestId("home-grid");
-
-    const container = document.querySelector(".mx-auto");
-    const children = container ? Array.from(container.children) : [];
-    const tags = children.map((c) => c.tagName.toLowerCase());
-
-    // header at index 0, IntentionLine mock at index 1, grid at index 2
-    expect(tags[0]).toBe("header");
-    expect(children[1]?.textContent).toContain("Focus field");
-    expect(children[2]?.textContent).toContain("Today's Tasks");
+    expect(grid).toHaveClass(
+      "grid-cols-1",
+      "gap-8",
+      "desk:grid-cols-[minmax(0,1fr)_18rem]",
+    );
+    expect(screen.getByTestId("home-primary")).toHaveTextContent(
+      "Open mocked reminderCalendar Schedule plainDaily check-in",
+    );
+    expect(screen.getByTestId("home-secondary")).toHaveTextContent(
+      "Open mocked goalOpen mocked note",
+    );
+    expect(grid.closest(".max-w-7xl")).not.toBeNull();
+    expect(grid.className).not.toMatch(/motion-.*-enter|animate-fade-in/);
   });
 });

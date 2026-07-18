@@ -42,10 +42,20 @@ vi.mock("./components/search/SearchPalette", () => ({
   ),
 }));
 vi.mock("./views/HomeView", () => ({
-  HomeView: ({ onOpenNote }: { onOpenNote: (noteId: number) => void }) => (
-    <button type="button" onClick={() => onOpenNote(42)}>
-      Open recent note
-    </button>
+  HomeView: ({
+    onOpenNote,
+    onOpenTask,
+    onOpenGoal,
+  }: {
+    onOpenNote: (noteId: number) => void;
+    onOpenTask: (taskId: number) => void;
+    onOpenGoal: (goalId: number) => void;
+  }) => (
+    <div>
+      <button type="button" onClick={() => onOpenNote(42)}>Open recent note</button>
+      <button type="button" onClick={() => onOpenTask(7)}>Open Home task</button>
+      <button type="button" onClick={() => onOpenGoal(19)}>Open Home goal</button>
+    </div>
   ),
 }));
 vi.mock("./views/NotesView", () => ({
@@ -109,5 +119,16 @@ describe("App recent note navigation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Search: checkpoint result" }));
     expect(screen.getByText("Goals (target: checkpoint-33)")).toBeInTheDocument();
+  });
+
+  it("routes exact Home task and goal ids into their owning views", () => {
+    const taskRun = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Open Home task" }));
+    expect(screen.getByText("Tasks (initial: 7)")).toBeInTheDocument();
+    taskRun.unmount();
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Open Home goal" }));
+    expect(screen.getByText("Goals (target: goal-19)")).toBeInTheDocument();
   });
 });
