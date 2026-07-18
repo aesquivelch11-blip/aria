@@ -26,10 +26,11 @@ describe("Button", () => {
     expect(island).toHaveClass("group-hover:translate-x-0.5");
   });
 
-  it("applies danger classes for the danger variant", () => {
+  it("uses the danger-specific foreground for a destructive fill", () => {
     render(<Button variant="danger">Delete</Button>);
     const btn = screen.getByRole("button", { name: "Delete" });
-    expect(btn).toHaveClass("bg-danger", "text-accent-foreground");
+    expect(btn).toHaveClass("bg-danger", "text-danger-foreground");
+    expect(btn).not.toHaveClass("text-accent-foreground");
   });
 
   it("does not include focus-visible:ring-* classes (relies on global focus)", () => {

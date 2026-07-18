@@ -149,7 +149,7 @@ export function SearchPalette({
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20">
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-black/30 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-scrim backdrop-blur-sm motion-overlay-enter"
         onMouseDown={onClose}
       />
       <div

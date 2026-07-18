@@ -1,42 +1,11 @@
 import { readFile } from "node:fs/promises";
+import {
+  readThemeTokens,
+  SEMANTIC_COLOR_TOKENS,
+} from "./lib/theme-tokens.mjs";
 
 const css = await readFile(new URL("../src/index.css", import.meta.url), "utf8");
 const minimumTextRatio = 4.5;
-
-const expectedPalettes = {
-  light: {
-    bg: "#f3f4f2",
-    surface: "#fafbf9",
-    "surface-elevated": "#ffffff",
-    border: "#d8ded9",
-    text: "#262b27",
-    "text-secondary": "#545b55",
-    "text-tertiary": "#616861",
-    accent: "#47695a",
-    "accent-hover": "#3a584a",
-    "accent-foreground": "#ffffff",
-    success: "#4b7457",
-    warning: "#8a642b",
-    danger: "#8a3b41",
-  },
-  dark: {
-    bg: "#171917",
-    surface: "#1e211f",
-    "surface-elevated": "#262a27",
-    border: "#39403b",
-    text: "#e6e9e6",
-    "text-secondary": "#b2b8b3",
-    "text-tertiary": "#9ba19c",
-    accent: "#9fc0ad",
-    "accent-hover": "#b0cdbc",
-    "accent-foreground": "#17211b",
-    success: "#8fb39a",
-    warning: "#d0ad72",
-    danger: "#d09a9a",
-  },
-};
-
-const semanticTokens = Object.keys(expectedPalettes.light);
 const surfaceTokens = ["bg", "surface", "surface-elevated"];
 const textTokens = [
   "text",
@@ -47,22 +16,6 @@ const textTokens = [
   "warning",
   "danger",
 ];
-
-function readThemeTokens(theme) {
-  const block = css.match(
-    new RegExp(`:root\\[data-theme=["']${theme}["']\\]\\s*\\{([\\s\\S]*?)\\}`),
-  );
-
-  if (!block) {
-    return null;
-  }
-
-  return Object.fromEntries(
-    [...block[1].matchAll(/--([a-z0-9-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi)].map(
-      ([, name, value]) => [name, value.toLowerCase()],
-    ),
-  );
-}
 
 function linearize(channel) {
   const normalized = channel / 255;
@@ -90,19 +43,19 @@ function contrastRatio(foreground, background) {
 const failures = [];
 let checkedPairs = 0;
 
-for (const [theme, expectedTokens] of Object.entries(expectedPalettes)) {
-  const actualTokens = readThemeTokens(theme);
-
-  if (!actualTokens) {
-    failures.push(`${theme}: missing :root[data-theme="${theme}"] block`);
+for (const theme of ["light", "dark"]) {
+  let tokens;
+  try {
+    tokens = readThemeTokens(css, theme);
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : String(error));
     continue;
   }
 
-  for (const token of semanticTokens) {
-    const expected = expectedTokens[token];
-    const actual = actualTokens[token];
-    if (actual !== expected) {
-      failures.push(`${theme}: --${token} expected ${expected}, received ${actual ?? "missing"}`);
+  for (const token of SEMANTIC_COLOR_TOKENS) {
+    if (!tokens[token]) {
+      failures.push(`${theme}: missing --${token}`);
+      continue;
     }
 
     const mapping = new RegExp(
@@ -116,10 +69,7 @@ for (const [theme, expectedTokens] of Object.entries(expectedPalettes)) {
   for (const textToken of textTokens) {
     for (const surfaceToken of surfaceTokens) {
       checkedPairs += 1;
-      const ratio = contrastRatio(
-        expectedTokens[textToken],
-        expectedTokens[surfaceToken],
-      );
+      const ratio = contrastRatio(tokens[textToken], tokens[surfaceToken]);
       if (ratio < minimumTextRatio) {
         failures.push(
           `${theme}: --${textToken} on --${surfaceToken} is ${ratio.toFixed(2)}:1; expected at least ${minimumTextRatio}:1`,
@@ -130,15 +80,20 @@ for (const [theme, expectedTokens] of Object.entries(expectedPalettes)) {
 
   for (const accentToken of ["accent", "accent-hover"]) {
     checkedPairs += 1;
-    const ratio = contrastRatio(
-      expectedTokens["accent-foreground"],
-      expectedTokens[accentToken],
-    );
+    const ratio = contrastRatio(tokens["accent-foreground"], tokens[accentToken]);
     if (ratio < minimumTextRatio) {
       failures.push(
         `${theme}: --accent-foreground on --${accentToken} is ${ratio.toFixed(2)}:1; expected at least ${minimumTextRatio}:1`,
       );
     }
+  }
+
+  checkedPairs += 1;
+  const dangerRatio = contrastRatio(tokens["danger-foreground"], tokens.danger);
+  if (dangerRatio < minimumTextRatio) {
+    failures.push(
+      `${theme}: --danger-foreground on --danger is ${dangerRatio.toFixed(2)}:1; expected at least ${minimumTextRatio}:1`,
+    );
   }
 }
 

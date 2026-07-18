@@ -45,6 +45,8 @@
   --success: #8fb39a;
   --warning: #d0ad72;
   --danger: #d09a9a;
+  --danger-foreground: #17211b;
+  --scrim: rgba(0, 0, 0, 0.30);
   --glass: rgba(255,255,255,0.05);
   --glass-border: rgba(255,255,255,0.08);
   --shadow: rgba(8,12,10,0.35);
@@ -73,6 +75,8 @@
   --success: #4b7457;
   --warning: #8a642b;
   --danger: #8a3b41;
+  --danger-foreground: #ffffff;
+  --scrim: rgba(0, 0, 0, 0.30);
   --glass: rgba(255,255,255,0.6);
   --glass-border: rgba(0,0,0,0.06);
   --shadow: rgba(24,32,27,0.08);
@@ -101,6 +105,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-scrim: var(--scrim);
 
   /* Layered, theme-tinted elevation. Replaces generic black box-shadows. */
   --shadow-lift: 0 2px 6px -2px var(--shadow), 0 16px 40px -12px var(--shadow-ambient);
@@ -131,6 +137,28 @@ textarea:focus-visible,
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--glass-border);
+}
+
+/* Form field tokens — one field input, one field label. Replaces the
+   copy-pasted inputClass/labelClass strings in every form and the bare
+   inputs in NotesView/CalendarView. */
+@utility field-input {
+  width: 100%;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text);
+  transition: border-color 200ms var(--motion-ease-standard);
+}
+
+@utility field-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 ::-webkit-scrollbar { width: 8px; }
@@ -324,10 +352,12 @@ textarea:focus-visible,
 /* Notes editor: rich text in the UI, Markdown in storage. */
 .note-prose {
   min-height: 100%;
+  max-width: var(--editor-measure);
+  margin-inline: auto;
   padding: 2rem 2.25rem 5rem;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 1rem;
+  font-size: var(--note-font-size, 1rem);
   line-height: 1.72;
   overflow-wrap: anywhere;
 }

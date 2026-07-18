@@ -15,7 +15,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       primary: "bg-accent text-accent-foreground hover:bg-accent-hover shadow-[0_2px_12px_var(--shadow-ambient)]",
       secondary: "bg-surface-elevated text-text border border-border hover:bg-surface",
       ghost: "text-text-secondary hover:text-text hover:bg-surface-elevated",
-      danger: "bg-danger text-accent-foreground hover:opacity-90",
+      danger: "bg-danger text-danger-foreground hover:opacity-90",
     };
     return (
       <button ref={ref} className={cn(base, variants[variant], className)} {...props}>
