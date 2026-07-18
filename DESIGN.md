@@ -84,6 +84,13 @@ One global accent outline (`:focus-visible`, index.css) — never stack Tailwind
 - Goal and mission saves render a polite status message. Failed saves keep the form and user input mounted.
 - Checkpoint completion disables only the checkpoint being written and announces the resulting state. No decorative whole-list animation is added.
 - Goal deletion remains confirm-before-delete. Mission deletion stays blocked until goals are moved or deleted.
+- The selected mission is the workspace focal point: category and mission meaning precede one primary New Goal action. Edit is secondary; Delete exists inside mission editing.
+- Review rituals are collapsed behind Reviews unless a monthly check-in is due.
+- Below `desk:`, missions use a labeled native select. At `desk:` and wider, they use the vertical `aria-pressed` mission rail.
+- Goal summaries separate View Plan from Edit. Existing next-checkpoint text is promoted as "Next move"; no charts or new progress metrics are introduced.
+- Expanded goals own one bordered surface. Checkpoints and guardrails use divided rows inside that surface rather than nested cards.
+- Goal-writing guidance is collapsed by default and permanently dismissible.
+- Category color remains decorative and restrained. Goals hierarchy is carried by composition, typography, and spacing—not additional color roles.
 
 ## Guardrails (npm run check)
 
