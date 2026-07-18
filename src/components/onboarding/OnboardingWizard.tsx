@@ -26,7 +26,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           <div className="mb-8 flex justify-center gap-2">
             {STEPS.map((s, i) => (
               <div key={s} className={cn(
-                "h-2 w-2 rounded-full transition-colors duration-200",
+                "h-2 w-2 rounded-full transition-colors duration-[var(--motion-duration-base)]",
                 i <= step ? "bg-accent" : "bg-border"
               )} />
             ))}

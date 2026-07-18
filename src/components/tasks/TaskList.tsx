@@ -65,7 +65,7 @@ function SortableTask({
             {...attributes}
             {...listeners}
             aria-label={`Reorder task: ${task.title}`}
-            className="mt-0.5 flex h-7 w-7 flex-shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary transition-colors duration-200 hover:bg-surface hover:text-text pressable active:cursor-grabbing"
+            className="mt-0.5 flex h-7 w-7 flex-shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary transition-colors duration-[var(--motion-duration-base)] hover:bg-surface hover:text-text pressable active:cursor-grabbing"
           >
             <GripVertical aria-hidden="true" size={16} strokeWidth={1.5} />
           </button>

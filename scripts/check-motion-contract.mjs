@@ -4,7 +4,24 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cssPath = path.join(root, "src", "index.css");
-const viewsPath = path.join(root, "src", "views");
+const sourcePath = path.join(root, "src");
+const productionExtensions = new Set([".ts", ".tsx"]);
+
+async function collectProductionSource(directory) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...await collectProductionSource(absolute));
+    } else if (
+      productionExtensions.has(path.extname(entry.name)) &&
+      !entry.name.includes(".test.")
+    ) {
+      files.push(absolute);
+    }
+  }
+  return files.sort();
+}
 
 const css = await readFile(cssPath, "utf8");
 const failures = [];
@@ -35,6 +52,14 @@ for (const snippet of requiredCss) {
 
 if (/animation-delay\s*:/.test(css)) {
   failures.push("src/index.css must not use animation-delay");
+}
+
+for (const legacyToken of ["--ease-out", "--ease-in-out", "--ease-drawer"]) {
+  if (css.includes(legacyToken)) failures.push(`src/index.css still defines legacy ${legacyToken}`);
+}
+
+if (/animation:\s*aria-task-check-ripple\s+220ms/.test(css)) {
+  failures.push("task-check ripple must use --motion-duration-slow");
 }
 
 const reducedStart = css.indexOf("@media (prefers-reduced-motion: reduce)");
@@ -69,12 +94,15 @@ if (pressableBlock.includes("var(--ease-out)")) {
   failures.push(".pressable must not use legacy --ease-out");
 }
 
-for (const entry of await readdir(viewsPath, { withFileTypes: true })) {
-  if (!entry.isFile() || !entry.name.endsWith(".tsx") || entry.name.includes(".test.")) continue;
-  const file = path.join(viewsPath, entry.name);
+const forbiddenSourceTokens = ["duration-200", "ease-drawer", "animate-fade-in"];
+
+for (const file of await collectProductionSource(sourcePath)) {
   const source = await readFile(file, "utf8");
-  if (source.includes("animate-fade-in")) {
-    failures.push(`src/views/${entry.name} uses prohibited whole-view animate-fade-in`);
+  const relativeFile = path.relative(root, file).split(path.sep).join("/");
+  for (const token of forbiddenSourceTokens) {
+    if (source.includes(token)) {
+      failures.push(`${relativeFile} uses prohibited ${token}`);
+    }
   }
 }
 

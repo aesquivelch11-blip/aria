@@ -13,7 +13,7 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
       <p className="mb-6 text-center text-sm text-text-secondary">You can switch anytime.</p>
       <div className="mb-6 flex justify-center gap-4" role="radiogroup" aria-label="Theme">
         <button role="radio" aria-checked={theme === "dark"} onClick={() => setTheme("dark")}
-          className={cn("rounded-card border-2 p-6 transition-colors duration-200", theme === "dark" ? "border-accent" : "border-border")}>
+          className={cn("rounded-card border-2 p-6 transition-colors duration-[var(--motion-duration-base)]", theme === "dark" ? "border-accent" : "border-border")}>
           <div data-theme-preview="dark" className="mb-3 h-20 w-32 rounded-input bg-bg">
             <div className="flex h-full flex-col justify-end p-2">
               <div className="mb-1 h-2 w-16 rounded bg-border" />
@@ -23,7 +23,7 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
           <span className="text-sm text-text">Dark</span>
         </button>
         <button role="radio" aria-checked={theme === "light"} onClick={() => setTheme("light")}
-          className={cn("rounded-card border-2 p-6 transition-colors duration-200", theme === "light" ? "border-accent" : "border-border")}>
+          className={cn("rounded-card border-2 p-6 transition-colors duration-[var(--motion-duration-base)]", theme === "light" ? "border-accent" : "border-border")}>
           <div data-theme-preview="light" className="mb-3 h-20 w-32 rounded-input bg-bg">
             <div className="flex h-full flex-col justify-end p-2">
               <div className="mb-1 h-2 w-16 rounded bg-border" />

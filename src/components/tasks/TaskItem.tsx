@@ -63,7 +63,7 @@ export function TaskItem({
       data-testid={`task-item-${task.id}`}
       aria-busy={pending || undefined}
       className={cn(
-        "group flex items-start gap-3 rounded-button px-3 py-3 transition-colors duration-200 hover:bg-surface-elevated",
+        "group flex items-start gap-3 rounded-button px-3 py-3 transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated",
         compact && "py-2",
         pending && "opacity-70",
       )}
@@ -73,13 +73,13 @@ export function TaskItem({
         type="button"
         onClick={() => onToggleComplete(task.id)}
         disabled={pending}
-        className="mt-0.5 flex h-[28px] w-[28px] flex-shrink-0 items-center justify-center rounded-full transition-colors duration-200 pressable disabled:cursor-wait"
+        className="mt-0.5 flex h-[28px] w-[28px] flex-shrink-0 items-center justify-center rounded-full transition-colors duration-[var(--motion-duration-base)] pressable disabled:cursor-wait"
         aria-label={isCompleted ? "Mark as not done" : "Mark as done"}
         aria-pressed={isCompleted}
       >
         <span
           className={cn(
-            "flex h-5 w-5 items-center justify-center rounded-full border-2 transition-[background-color,border-color,color] duration-200",
+            "flex h-5 w-5 items-center justify-center rounded-full border-2 transition-[background-color,border-color,color] duration-[var(--motion-duration-base)]",
             isCompleted
               ? "border-accent bg-accent text-accent-foreground"
               : "border-border group-hover:border-accent",

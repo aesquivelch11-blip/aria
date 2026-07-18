@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "../ui/Button";
+import { InputField, TextInput, TextArea, SelectInput } from "../ui/InputField";
 import { TagInput } from "./TagInput";
-import { cn } from "../../lib/utils";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import { localDateTimeToUtcIso, utcIsoToLocalFields } from "../../lib/dateTime";
 import type { Task } from "../../db/types";
@@ -218,8 +218,6 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
     });
   };
 
-  const inputClass = "w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none transition-colors duration-200";
-  const labelClass = "mb-1 block text-xs font-medium text-text-secondary";
   const pairGridClass = "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]";
 
   return (
@@ -232,18 +230,15 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
       }}
     >
       {discardDialog}
-      <div>
-        <label htmlFor={fieldIds.title} className="sr-only">
-          Task title
-        </label>
-        <input
+      <InputField id={fieldIds.title} label="Task title">
+        <TextInput
           id={fieldIds.title}
           type="text"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="Task title"
           autoFocus
-          className={cn(inputClass, "text-base")}
+          className="text-base"
           onKeyDown={(event) => {
             if (event.key === "Enter" && event.ctrlKey) {
               event.preventDefault();
@@ -251,47 +246,35 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
             }
           }}
         />
-      </div>
+      </InputField>
 
-      <div>
-        <label htmlFor={fieldIds.notes} className="sr-only">
-          Notes
-        </label>
-        <textarea
+      <InputField id={fieldIds.notes} label="Notes">
+        <TextArea
           id={fieldIds.notes}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           placeholder="Notes (optional)"
           rows={2}
-          className={inputClass}
         />
-      </div>
+      </InputField>
 
       <div className={pairGridClass}>
-        <div>
-          <label htmlFor={fieldIds.dueDate} className={labelClass}>
-            Due date
-          </label>
-          <input
+        <InputField id={fieldIds.dueDate} label="Due date">
+          <TextInput
             id={fieldIds.dueDate}
             type="date"
             value={dueDate}
             onChange={(event) => setDueDate(event.target.value)}
-            className={inputClass}
           />
-        </div>
-        <div>
-          <label htmlFor={fieldIds.dueTime} className={labelClass}>
-            Due time
-          </label>
-          <input
+        </InputField>
+        <InputField id={fieldIds.dueTime} label="Due time">
+          <TextInput
             id={fieldIds.dueTime}
             type="time"
             value={dueTime}
             onChange={(event) => setDueTime(event.target.value)}
-            className={inputClass}
           />
-        </div>
+        </InputField>
       </div>
 
       <button
@@ -299,7 +282,7 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
         aria-expanded={showDetails}
         aria-controls={fieldIds.details}
         onClick={() => setShowDetails((open) => !open)}
-        className="flex items-center gap-2 rounded-button px-2 py-1.5 text-sm text-text-secondary transition-colors duration-200 hover:bg-surface hover:text-text pressable"
+        className="flex items-center gap-2 rounded-button px-2 py-1.5 text-sm text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:bg-surface hover:text-text pressable"
       >
         <ChevronRight
           aria-hidden="true"
@@ -314,15 +297,11 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
       {showDetails && (
         <div id={fieldIds.details} className="space-y-4 motion-disclosure-enter">
           <div className={pairGridClass}>
-            <div>
-              <label htmlFor={fieldIds.project} className={labelClass}>
-                Project
-              </label>
-              <select
+            <InputField id={fieldIds.project} label="Project">
+              <SelectInput
                 id={fieldIds.project}
                 value={projectId}
                 onChange={(event) => setProjectId(event.target.value)}
-                className={inputClass}
               >
                 <option value="">None</option>
                 {projects.map((project) => (
@@ -330,17 +309,13 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
                     {project.name}
                   </option>
                 ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor={fieldIds.goal} className={labelClass}>
-                Goal
-              </label>
-              <select
+              </SelectInput>
+            </InputField>
+            <InputField id={fieldIds.goal} label="Goal">
+              <SelectInput
                 id={fieldIds.goal}
                 value={goalId}
                 onChange={(event) => setGoalId(event.target.value)}
-                className={inputClass}
               >
                 <option value="">None</option>
                 {goals.map((goal) => (
@@ -348,82 +323,63 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
                     {goal.title}
                   </option>
                 ))}
-              </select>
-            </div>
+              </SelectInput>
+            </InputField>
           </div>
 
-          <div>
-            <label htmlFor={fieldIds.tags} className={labelClass}>
-              Tags
-            </label>
+          <InputField id={fieldIds.tags} label="Tags">
             <TagInput
               id={fieldIds.tags}
               value={tags}
               onChange={setTags}
               suggestions={tagSuggestions}
             />
-          </div>
+          </InputField>
 
           <div className={pairGridClass}>
-            <div>
-              <label htmlFor={fieldIds.reminderDate} className={labelClass}>
-                Reminder date
-              </label>
-              <input
+            <InputField id={fieldIds.reminderDate} label="Reminder date">
+              <TextInput
                 id={fieldIds.reminderDate}
                 type="date"
                 value={reminderDate}
                 onChange={(event) => setReminderDate(event.target.value)}
-                className={inputClass}
               />
-            </div>
-            <div>
-              <label htmlFor={fieldIds.reminderTime} className={labelClass}>
-                Reminder time
-              </label>
-              <input
+            </InputField>
+            <InputField id={fieldIds.reminderTime} label="Reminder time">
+              <TextInput
                 id={fieldIds.reminderTime}
                 type="time"
                 value={reminderTime}
                 onChange={(event) => setReminderTime(event.target.value)}
-                className={inputClass}
               />
-            </div>
+            </InputField>
           </div>
 
           <div className={pairGridClass}>
-            <div>
-              <label htmlFor={fieldIds.recurrenceType} className={labelClass}>
-                Repeat
-              </label>
-              <select
+            <InputField id={fieldIds.recurrenceType} label="Repeat">
+              <SelectInput
                 id={fieldIds.recurrenceType}
                 value={recurrenceType}
                 onChange={(event) =>
                   setRecurrenceType(event.target.value as RecurrenceType)
                 }
-                className={inputClass}
               >
                 <option value="none">No repeat</option>
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
                 <option value="monthly">Monthly</option>
-              </select>
-            </div>
+              </SelectInput>
+            </InputField>
             {recurrenceType !== "none" && (
-              <div>
-                <label htmlFor={fieldIds.recurrenceInterval} className={labelClass}>
-                  Repeat interval
-                </label>
-                <input
+              <InputField id={fieldIds.recurrenceInterval} label="Repeat interval">
+                <TextInput
                   id={fieldIds.recurrenceInterval}
                   type="number"
                   min="1"
                   value={recurrenceInterval}
                   onChange={(event) => setRecurrenceInterval(event.target.value)}
-                  className={inputClass}
                 />
-              </div>
+              </InputField>
             )}
           </div>
         </div>

@@ -41,7 +41,7 @@ export function TaskFilter({
             onClick={() => onStatusChange(statusOption)}
             aria-pressed={status === statusOption}
             className={cn(
-              "rounded-button px-3 py-1 text-xs capitalize transition-colors duration-200 pressable",
+              "rounded-button px-3 py-1 text-xs capitalize transition-colors duration-[var(--motion-duration-base)] pressable",
               status === statusOption
                 ? "bg-accent text-accent-foreground"
                 : "text-text-secondary hover:text-text",
@@ -59,7 +59,7 @@ export function TaskFilter({
         id={projectIdAttribute}
         value={projectId}
         onChange={(event) => onProjectChange(event.target.value)}
-        className="rounded-button border border-border bg-surface px-3 py-1.5 text-xs text-text transition-colors duration-200 hover:border-accent pressable"
+        className="rounded-button border border-border bg-surface px-3 py-1.5 text-xs text-text transition-colors duration-[var(--motion-duration-base)] hover:border-accent pressable"
       >
         <option value="">All projects</option>
         {projects.map((project) => (
@@ -72,7 +72,7 @@ export function TaskFilter({
       <label
         htmlFor={todayOnlyId}
         className={cn(
-          "flex cursor-pointer items-center gap-2 rounded-button px-2 py-1.5 text-xs text-text-secondary transition-colors duration-200 hover:bg-surface hover:text-text pressable",
+          "flex cursor-pointer items-center gap-2 rounded-button px-2 py-1.5 text-xs text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:bg-surface hover:text-text pressable",
           todayOnlyDisabled &&
             "cursor-not-allowed opacity-60 hover:bg-transparent hover:text-text-secondary",
         )}

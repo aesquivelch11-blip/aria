@@ -27,7 +27,7 @@ export function MissionCard({ mission, isActive, onClick }: MissionCardProps) {
       aria-pressed={isActive}
       onClick={onClick}
       className={cn(
-        "pressable rounded-card border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-200",
+        "pressable rounded-card border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-[var(--motion-duration-base)]",
         isActive
           ? "border-accent/50 bg-accent/5"
           : "border-border hover:border-accent/40 hover:bg-surface-elevated",

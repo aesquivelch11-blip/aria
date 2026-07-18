@@ -19,7 +19,7 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   const base =
-    "inline-flex items-center justify-center rounded-button transition-colors duration-200 pressable";
+    "inline-flex items-center justify-center rounded-button transition-colors duration-[var(--motion-duration-base)] pressable";
   const variants: Record<IconButtonVariant, string> = {
     ghost: "text-text-tertiary hover:text-text",
     danger: "text-text-tertiary hover:text-danger hover:bg-danger/10",

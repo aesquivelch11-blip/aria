@@ -50,7 +50,7 @@ export function TagInput({
   return (
     <div className="relative">
       <div
-        className="flex flex-wrap items-center gap-2 rounded-input border border-border bg-surface px-3 py-2 transition-colors duration-200 has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent"
+        className="flex flex-wrap items-center gap-2 rounded-input border border-border bg-surface px-3 py-2 transition-colors duration-[var(--motion-duration-base)] has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent"
         onClick={() => inputRef.current?.focus()}
       >
         {value.map((tag) => (
@@ -65,7 +65,7 @@ export function TagInput({
                 event.stopPropagation();
                 removeTag(tag);
               }}
-              className="rounded-full transition-colors duration-200 hover:text-accent-hover pressable"
+              className="rounded-full transition-colors duration-[var(--motion-duration-base)] hover:text-accent-hover pressable"
               aria-label={`Remove tag ${tag}`}
             >
               <X aria-hidden="true" size={12} strokeWidth={2} />
@@ -98,7 +98,7 @@ export function TagInput({
                 event.preventDefault();
                 addTag(suggestion);
               }}
-              className="block w-full px-3 py-2 text-left text-sm text-text transition-colors duration-200 hover:bg-surface pressable"
+              className="block w-full px-3 py-2 text-left text-sm text-text transition-colors duration-[var(--motion-duration-base)] hover:bg-surface pressable"
             >
               {suggestion}
             </button>

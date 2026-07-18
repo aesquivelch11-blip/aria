@@ -10,7 +10,7 @@ export function ThemeToggle() {
       className={cn(
         "flex h-10 w-10 items-center justify-center rounded-button",
         "text-text-secondary hover:text-text hover:bg-surface-elevated pressable",
-        "transition-colors duration-200"
+        "transition-colors duration-[var(--motion-duration-base)]"
       )}
       aria-label="Toggle theme"
     >

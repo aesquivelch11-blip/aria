@@ -80,7 +80,7 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
             disabled={!onOpenGoal}
             aria-label={`Open goal ${goal.title}`}
             onClick={() => onOpenGoal?.(goal.id)}
-            className="w-full py-3 text-left transition-colors duration-200 pressable hover:text-accent disabled:cursor-default disabled:opacity-100"
+            className="w-full py-3 text-left transition-colors duration-[var(--motion-duration-base)] pressable hover:text-accent disabled:cursor-default disabled:opacity-100"
           >
             <span className="block text-sm text-text">{goal.title}</span>
             {goal.nextCheckpoint ? (

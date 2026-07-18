@@ -85,7 +85,7 @@ export function RecentNotesCard({ onOpenNote }: RecentNotesCardProps) {
               type="button"
               aria-label={`Open note ${title}`}
               onClick={() => onOpenNote(note.id)}
-              className="w-full py-3 text-left transition-colors duration-200 pressable hover:text-accent"
+              className="w-full py-3 text-left transition-colors duration-[var(--motion-duration-base)] pressable hover:text-accent"
             >
               <span className="block text-sm text-text">{title}</span>
               <span className="mt-0.5 block truncate text-xs text-text-tertiary">

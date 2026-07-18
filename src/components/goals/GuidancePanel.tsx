@@ -27,7 +27,7 @@ export function GuidancePanel({
           aria-expanded={expanded}
           aria-controls="goal-writing-guidance"
           onClick={() => setExpanded((open) => !open)}
-          className="pressable inline-flex items-center gap-2 rounded-button px-1 py-0.5 text-left text-sm font-medium text-text transition-colors duration-200 hover:text-accent"
+          className="pressable inline-flex items-center gap-2 rounded-button px-1 py-0.5 text-left text-sm font-medium text-text transition-colors duration-[var(--motion-duration-base)] hover:text-accent"
         >
           <Lightbulb aria-hidden="true" size={14} strokeWidth={1.5} className="text-accent" />
           Need help shaping this goal?

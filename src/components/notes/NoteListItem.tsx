@@ -31,7 +31,7 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
   return (
     <button
       onClick={onClick}
-      className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-200 pressable ${
+      className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-[var(--motion-duration-base)] pressable ${
         isActive
           ? "border border-border bg-accent/15"
           : "border border-transparent hover:bg-surface-elevated"

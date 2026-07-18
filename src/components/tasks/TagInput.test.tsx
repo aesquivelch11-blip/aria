@@ -17,7 +17,7 @@ describe("TagInput", () => {
     const field = input.parentElement;
     expect(field).toHaveClass(
       "transition-colors",
-      "duration-200",
+      "duration-[var(--motion-duration-base)]",
       "has-[input:focus-visible]:border-accent",
       "has-[input:focus-visible]:outline-2",
       "has-[input:focus-visible]:outline-offset-[3px]",
@@ -31,7 +31,7 @@ describe("TagInput", () => {
     const suggestion = screen.getByRole("button", { name: "focus" });
     expect(suggestion).toHaveClass(
       "transition-colors",
-      "duration-200",
+      "duration-[var(--motion-duration-base)]",
       "pressable",
     );
     expect(suggestion.parentElement).toHaveClass(
@@ -57,7 +57,7 @@ describe("TagInput", () => {
     );
     expect(screen.getByRole("button", { name: "Remove tag focus" })).toHaveClass(
       "transition-colors",
-      "duration-200",
+      "duration-[var(--motion-duration-base)]",
       "pressable",
     );
   });

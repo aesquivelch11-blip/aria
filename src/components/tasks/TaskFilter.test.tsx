@@ -58,7 +58,7 @@ describe("TaskFilter", () => {
 
     expect(screen.getByLabelText("Project")).toHaveClass(
       "transition-colors",
-      "duration-200",
+      "duration-[var(--motion-duration-base)]",
       "hover:border-accent",
       "pressable",
     );
@@ -66,7 +66,7 @@ describe("TaskFilter", () => {
     const todayOnly = screen.getByRole("checkbox", { name: "Today only" });
     expect(todayOnly.closest("label")).toHaveClass(
       "transition-colors",
-      "duration-200",
+      "duration-[var(--motion-duration-base)]",
       "pressable",
     );
   });

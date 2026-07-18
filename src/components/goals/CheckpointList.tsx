@@ -99,7 +99,7 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
                     aria-expanded={expandedId === cp.id}
                     aria-controls={`checkpoint-systems-${cp.id}`}
                     onClick={() => setExpandedId(expandedId === cp.id ? null : cp.id)}
-                    className="pressable mt-1 inline-flex items-center gap-1 rounded-button px-1 py-0.5 text-xs text-accent transition-colors duration-200 hover:text-accent-hover"
+                    className="pressable mt-1 inline-flex items-center gap-1 rounded-button px-1 py-0.5 text-xs text-accent transition-colors duration-[var(--motion-duration-base)] hover:text-accent-hover"
                   >
                     <ChevronRight
                       aria-hidden="true"

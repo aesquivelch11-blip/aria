@@ -80,7 +80,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
         aria-label={expanded ? "Hide navigation labels" : "Show navigation labels"}
         onClick={toggleExpanded}
         className={cn(
-          "flex w-full items-center rounded-button py-2 text-sm text-text-secondary transition-colors duration-200 hover:bg-surface-elevated hover:text-text pressable",
+          "flex w-full items-center rounded-button py-2 text-sm text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated hover:text-text pressable",
           expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
         )}
       >
@@ -107,7 +107,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
               aria-current={isActive ? "page" : undefined}
               onClick={() => onNavigate(item.id)}
               className={cn(
-                "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-200 pressable",
+                "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-[var(--motion-duration-base)] pressable",
                 expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
                 isActive
                   ? "bg-accent/10 text-accent"
@@ -135,7 +135,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
           aria-current={activeView === "settings" ? "page" : undefined}
           onClick={() => onNavigate("settings")}
           className={cn(
-            "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-200 pressable",
+            "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-[var(--motion-duration-base)] pressable",
             expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
             activeView === "settings"
               ? "bg-accent/10 text-accent"
@@ -158,7 +158,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
           aria-pressed={mode === "rain"}
           onClick={() => setMode(mode === "rain" ? "off" : "rain")}
           className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-button pressable transition-colors duration-200",
+            "flex h-10 w-10 items-center justify-center rounded-button pressable transition-colors duration-[var(--motion-duration-base)]",
             mode === "rain"
               ? "text-accent hover:bg-surface-elevated"
               : "text-text-secondary hover:bg-surface-elevated hover:text-text",

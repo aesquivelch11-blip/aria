@@ -109,7 +109,7 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
             disabled={!onOpenTask}
             aria-label={`Open reminder ${task.title}`}
             onClick={() => onOpenTask?.(task.id)}
-            className="flex w-full flex-col gap-1 py-3 text-left transition-colors duration-200 pressable hover:text-accent disabled:cursor-default disabled:opacity-100 sm:flex-row sm:items-baseline sm:justify-between"
+            className="flex w-full flex-col gap-1 py-3 text-left transition-colors duration-[var(--motion-duration-base)] pressable hover:text-accent disabled:cursor-default disabled:opacity-100 sm:flex-row sm:items-baseline sm:justify-between"
           >
             <span className="min-w-0 text-sm text-text">{task.title}</span>
             <span className="shrink-0 text-xs text-text-tertiary">

@@ -176,7 +176,7 @@ export function DailyCheckInCard() {
                       aria-label={`${level} — ${description}`}
                       onClick={() => void handleLog(system, level)}
                       className={cn(
-                        "flex-1 rounded-button border px-2 py-1.5 text-center transition-[background-color,border-color,color] duration-200 pressable disabled:cursor-wait",
+                        "flex-1 rounded-button border px-2 py-1.5 text-center transition-[background-color,border-color,color] duration-[var(--motion-duration-base)] pressable disabled:cursor-wait",
                         selected
                           ? "motion-glow-pulse border-accent bg-accent text-accent-foreground"
                           : "border-border bg-surface text-text-secondary hover:border-accent/50",
