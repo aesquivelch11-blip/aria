@@ -13,7 +13,7 @@ describe("ProjectCard", () => {
   it("uses a single rounded-card surface with no bezel shell", () => {
     const { container } = render(<ProjectCard project={project} onClick={vi.fn()} />);
     const button = container.querySelector("button");
-    expect(button).toHaveClass("rounded-card", "border", "border-border", "bg-surface", "p-5");
+    expect(button).toHaveClass("rounded-lg", "border", "border-border", "bg-surface", "p-card-comfortable");
     expect(button).not.toHaveClass("bezel-outer");
     expect(button?.querySelector(".bezel-inner")).toBeNull();
   });
@@ -21,7 +21,7 @@ describe("ProjectCard", () => {
   it("has hover treatment limited to hover:border-accent/40 hover:bg-surface-elevated", () => {
     const { container } = render(<ProjectCard project={project} onClick={vi.fn()} />);
     const button = container.querySelector("button");
-    expect(button).toHaveClass("hover:border-accent/40", "hover:bg-surface-elevated");
+    expect(button).toHaveClass("hover:border-accent-border-hover", "hover:bg-surface-elevated");
   });
 
   it("shows completed-of-total progress text and an accessible progress bar", () => {

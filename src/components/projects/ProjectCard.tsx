@@ -1,4 +1,5 @@
 import { FolderKanban } from "lucide-react";
+import { InteractiveCard } from "../ui/InteractiveCard";
 import type { Project } from "../../db/types";
 
 interface ProjectCardProps {
@@ -11,11 +12,7 @@ export function ProjectCard({ project, goalTitle, onClick }: ProjectCardProps) {
   const total = project.task_count ?? 0;
   const done = project.completed_task_count ?? 0;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="pressable rounded-card border border-border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-[var(--motion-duration-base)] hover:border-accent/40 hover:bg-surface-elevated"
-    >
+    <InteractiveCard onClick={onClick}>
       <div className="mb-2 flex items-center gap-2">
         <FolderKanban size={18} strokeWidth={1.5} className="flex-shrink-0 text-accent" />
         <h3 className="min-w-0 flex-1 truncate text-lg font-semibold text-text">{project.name}</h3>
@@ -41,6 +38,6 @@ export function ProjectCard({ project, goalTitle, onClick }: ProjectCardProps) {
           <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((done / total) * 100)}%` }} />
         </div>
       )}
-    </button>
+    </InteractiveCard>
   );
 }

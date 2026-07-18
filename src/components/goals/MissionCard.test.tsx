@@ -24,7 +24,7 @@ describe("MissionCard", () => {
   it("uses a single rounded-card surface with no bezel shell", () => {
     const { container } = render(<MissionCard mission={activeMission} isActive onClick={vi.fn()} />);
     const button = container.querySelector("button");
-    expect(button).toHaveClass("rounded-card", "border", "bg-surface", "p-5");
+    expect(button).toHaveClass("rounded-lg", "border", "bg-surface", "p-card-comfortable");
     expect(button).not.toHaveClass("bezel-outer");
     expect(button?.querySelector(".bezel-inner")).toBeNull();
   });
@@ -32,7 +32,7 @@ describe("MissionCard", () => {
   it("shows accent border/surface when active", () => {
     const { container } = render(<MissionCard mission={activeMission} isActive onClick={vi.fn()} />);
     const button = container.querySelector("button");
-    expect(button).toHaveClass("border-accent/50", "bg-accent/5");
+    expect(button).toHaveClass("border-accent-border-hover", "bg-accent-surface-subtle");
   });
 
   it("shows border-border bg-surface when inactive", () => {

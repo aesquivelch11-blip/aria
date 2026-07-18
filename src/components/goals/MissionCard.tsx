@@ -1,5 +1,5 @@
-import { cn } from "../../lib/utils";
 import { Compass } from "lucide-react";
+import { InteractiveCard } from "../ui/InteractiveCard";
 import type { Mission } from "../../db/types";
 
 interface MissionCardProps {
@@ -22,16 +22,10 @@ export function MissionCard({ mission, isActive, onClick }: MissionCardProps) {
   const color = `var(${CATEGORY_VARS[mission.category] ?? "--cat-default"})`;
 
   return (
-    <button
-      type="button"
+    <InteractiveCard
+      selected={isActive}
       aria-pressed={isActive}
       onClick={onClick}
-      className={cn(
-        "pressable rounded-card border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-[var(--motion-duration-base)]",
-        isActive
-          ? "border-accent/50 bg-accent/5"
-          : "border-border hover:border-accent/40 hover:bg-surface-elevated",
-      )}
     >
       <div className="mb-1 flex items-center gap-2">
         <Compass aria-hidden="true" size={16} strokeWidth={1.5} style={{ color }} />
@@ -47,6 +41,6 @@ export function MissionCard({ mission, isActive, onClick }: MissionCardProps) {
           {mission.goal_count ?? 0} {(mission.goal_count ?? 0) === 1 ? "goal" : "goals"}
         </span>
       </div>
-    </button>
+    </InteractiveCard>
   );
 }
