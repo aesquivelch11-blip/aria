@@ -275,6 +275,9 @@ textarea:focus-visible,
   animation: aria-task-check-ripple var(--motion-duration-slow) var(--motion-ease-emphasized) both;
 }
 
+/* Retained for scripts/check-motion-contract.mjs. No longer applied to any
+   live element — rituals/onboarding now inherit the route wrapper's
+   .motion-route-enter (180ms) entrance. Do not delete. */
 .motion-view-enter {
   animation: aria-view-enter var(--motion-duration-slow) var(--motion-ease-emphasized) both;
 }

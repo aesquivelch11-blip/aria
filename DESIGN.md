@@ -62,7 +62,7 @@ Vocabulary in `src/index.css`, enforced by `scripts/check-motion-contract.mjs`:
 |---|---|
 | motion-overlay-enter / motion-dialog-enter | modals + scrims |
 | motion-inline-form-enter | inline create/edit forms |
-| motion-view-enter | rituals, onboarding steps (full swaps outside src/views) |
+| motion-view-enter | retained for CI contract only (see scripts/check-motion-contract.mjs); rituals/onboarding now use the route wrapper's motion-route-enter (180ms) |
 | motion-disclosure-enter / -icon | expand/collapse |
 | motion-task-check-enter / -ripple | task completion |
 | motion-glow-pulse | daily-system logged (accent glow, 500ms) |
