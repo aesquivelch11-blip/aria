@@ -52,4 +52,11 @@ describe("design token source contract", () => {
     expect(css).toContain("--color-text-disabled:");
     expect(css).toContain("--color-border-muted:");
   });
+
+  it("uses logical properties for prose blockquotes", () => {
+    expect(css).toContain("border-inline-start: 3px solid var(--color-accent);");
+    expect(css).toContain("padding-inline-start: 1rem;");
+    expect(css).not.toContain("border-left: 3px");
+    expect(css).not.toContain("padding: 0.2rem 0 0.2rem 1rem");
+  });
 });

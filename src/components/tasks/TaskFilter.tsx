@@ -83,7 +83,7 @@ export function TaskFilter({
           checked={showTodayOnly}
           disabled={todayOnlyDisabled}
           onChange={(event) => onToggleTodayOnly(event.target.checked)}
-          className="h-4 w-4 rounded border-border accent-accent disabled:cursor-not-allowed"
+          className="h-4 w-4 rounded-micro border-border accent-accent disabled:cursor-not-allowed"
         />
         <span>Today only</span>
       </label>

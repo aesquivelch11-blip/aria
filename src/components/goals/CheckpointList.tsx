@@ -121,7 +121,7 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
               {expandedId === cp.id && (
                 <div
                   id={`checkpoint-systems-${cp.id}`}
-                  className="motion-disclosure-enter ml-7 mt-3 border-t border-border pt-3"
+                  className="motion-disclosure-enter ms-7 mt-3 border-t border-border pt-3"
                 >
                   <DailySystemList checkpointId={cp.id} />
                 </div>

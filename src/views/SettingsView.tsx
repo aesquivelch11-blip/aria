@@ -176,7 +176,7 @@ export function SettingsView() {
                 type="checkbox"
                 checked={ambienceMode === "rain"}
                 onChange={(event) => setAmbienceMode(event.target.checked ? "rain" : "off")}
-                className="h-5 w-5 rounded border-border accent-accent"
+                className="h-5 w-5 rounded-micro border-border accent-accent"
               />
               <span className="text-sm text-text">Rain on the window</span>
             </label>
@@ -263,7 +263,7 @@ export function SettingsView() {
                 type="checkbox"
                 checked={launchOnStartup}
                 onChange={(event) => handleStartupToggle(event.target.checked)}
-                className="h-5 w-5 rounded border-border accent-accent"
+                className="h-5 w-5 rounded-micro border-border accent-accent"
               />
               <span className="text-sm text-text">Launch Aria on Windows startup</span>
             </label>

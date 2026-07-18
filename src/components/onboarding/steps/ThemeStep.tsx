@@ -16,8 +16,8 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
           className={cn("rounded-card border-2 p-6 transition-colors duration-[var(--motion-duration-base)]", theme === "dark" ? "border-accent" : "border-border")}>
           <div data-theme-preview="dark" className="mb-3 h-20 w-32 rounded-input bg-bg">
             <div className="flex h-full flex-col justify-end p-2">
-              <div className="mb-1 h-2 w-16 rounded bg-border" />
-              <div className="h-2 w-10 rounded bg-accent" />
+              <div className="mb-1 h-2 w-16 rounded-micro bg-border" />
+              <div className="h-2 w-10 rounded-micro bg-accent" />
             </div>
           </div>
           <span className="text-sm text-text">Dark</span>
@@ -26,8 +26,8 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
           className={cn("rounded-card border-2 p-6 transition-colors duration-[var(--motion-duration-base)]", theme === "light" ? "border-accent" : "border-border")}>
           <div data-theme-preview="light" className="mb-3 h-20 w-32 rounded-input bg-bg">
             <div className="flex h-full flex-col justify-end p-2">
-              <div className="mb-1 h-2 w-16 rounded bg-border" />
-              <div className="h-2 w-10 rounded bg-accent" />
+              <div className="mb-1 h-2 w-16 rounded-micro bg-border" />
+              <div className="h-2 w-10 rounded-micro bg-accent" />
             </div>
           </div>
           <span className="text-sm text-text">Light</span>
@@ -40,7 +40,7 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
           onChange={(event) =>
             localStorage.setItem("aria-ambience", event.target.checked ? "rain" : "off")
           }
-          className="h-5 w-5 rounded border-border accent-accent"
+          className="h-5 w-5 rounded-micro border-border accent-accent"
         />
         <span className="text-sm text-text">Rain on the window — a quiet ambient scene behind your work</span>
       </label>
