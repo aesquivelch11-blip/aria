@@ -137,23 +137,30 @@ describe("GoalsView responsive layout", () => {
     vi.mocked(missionsRepo.deleteMission).mockResolvedValue(undefined);
   });
 
-  it("scrolls missions horizontally below xl and splits at xl", async () => {
+  it("uses a native mission switcher below desk and a vertical rail at desk", async () => {
     render(<GoalsView />);
 
-    await screen.findByRole("button", { name: "Health" });
-    const selector = screen.getByRole("group", { name: "Mission selector" });
+    await screen.findByRole("heading", { name: "Health" });
+    const compactSwitcher = screen.getByLabelText("Mission");
+    const desktopRail = screen.getByRole("group", { name: "Mission selector" });
 
-    expect(selector).toHaveClass(
-      "overflow-x-auto",
-      "desk:w-64",
-      "desk:flex-col",
-      "desk:overflow-visible",
-    );
-    expect(selector.parentElement).toHaveClass("flex-col", "desk:flex-row");
-    expect(selector.firstElementChild).toHaveClass(
-      "min-w-56",
-      "desk:min-w-0",
-    );
+    expect(compactSwitcher.parentElement).toHaveClass("desk:hidden");
+    expect(desktopRail).toHaveClass("hidden", "desk:flex", "desk:w-64", "desk:flex-col");
+    expect(desktopRail).not.toHaveClass("overflow-x-auto");
+  });
+
+  it("switches mission context through the compact selector", async () => {
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      { id: 1, title: "Health", description: "", category: "Health", created_at: "2026-07-17T00:00:00Z", goal_count: 0 },
+      { id: 2, title: "Craft", description: "", category: "Professional", created_at: "2026-07-17T00:00:01Z", goal_count: 0 },
+    ]);
+    render(<GoalsView />);
+
+    await screen.findByRole("heading", { name: "Health" });
+    fireEvent.change(screen.getByLabelText("Mission"), { target: { value: "2" } });
+
+    expect(await screen.findByRole("heading", { name: "Craft" })).toBeInTheDocument();
+    expect(screen.getByText("Showing goals for Craft.")).toHaveAttribute("role", "status");
   });
 
   it("selects the mission for a mission deep link", async () => {

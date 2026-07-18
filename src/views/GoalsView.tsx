@@ -135,6 +135,13 @@ export function GoalsView({
     return () => window.clearTimeout(timeoutId);
   }, [statusMessage]);
 
+  const selectMission = (mission: MissionSummary) => {
+    setSelectedMission(mission);
+    setExpandedGoalId(null);
+    setActionError(null);
+    setStatusMessage(`Showing goals for ${mission.title}.`);
+  };
+
   const handledInitialTargetRef = useRef(false);
   useEffect(() => {
     if (loading || !initialTarget || handledInitialTargetRef.current) return;
@@ -247,24 +254,40 @@ export function GoalsView({
       )}
 
       <div className="flex flex-col gap-6 desk:flex-row">
+        <div className="desk:hidden">
+          <label
+            htmlFor="goals-mission-select"
+            className="mb-1 block text-xs font-medium text-text-secondary"
+          >
+            Mission
+          </label>
+          <select
+            id="goals-mission-select"
+            value={selectedMission?.id ?? ""}
+            onChange={(event) => {
+              const mission = missions.find((item) => item.id === Number(event.target.value));
+              if (mission) selectMission(mission);
+            }}
+            className="w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text focus:border-accent"
+          >
+            {missions.map((mission) => (
+              <option key={mission.id} value={mission.id}>{mission.title}</option>
+            ))}
+          </select>
+        </div>
+
         <div
           role="group"
           aria-label="Mission selector"
-          className="flex w-full gap-2 overflow-x-auto pb-2 desk:w-64 desk:flex-shrink-0 desk:flex-col desk:gap-0 desk:space-y-2 desk:overflow-visible desk:pb-0"
+          className="hidden desk:flex desk:w-64 desk:flex-shrink-0 desk:flex-col desk:space-y-2"
         >
           {missions.map((mission) => (
-            <div key={mission.id} className="min-w-56 flex-shrink-0 desk:min-w-0">
-              <MissionCard
-                mission={mission}
-                isActive={selectedMission?.id === mission.id}
-                onClick={() => {
-                  setSelectedMission(mission);
-                  setExpandedGoalId(null);
-                  setActionError(null);
-                  setStatusMessage(`Showing goals for ${mission.title}.`);
-                }}
-              />
-            </div>
+            <MissionCard
+              key={mission.id}
+              mission={mission}
+              isActive={selectedMission?.id === mission.id}
+              onClick={() => selectMission(mission)}
+            />
           ))}
         </div>
 
