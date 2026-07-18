@@ -107,7 +107,9 @@ export default function App() {
     <ThemeProvider>
       <AmbienceProvider>
         <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} />}>
-          {views[activeView]}
+          <div key={activeView} className="motion-route-enter">
+            {views[activeView]}
+          </div>
         </AppShell>
         <SearchPalette
           open={searchOpen}
