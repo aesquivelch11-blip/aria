@@ -24,6 +24,7 @@ export function MissionCard({ mission, isActive, onClick }: MissionCardProps) {
   return (
     <button
       type="button"
+      aria-pressed={isActive}
       onClick={onClick}
       className={cn(
         "pressable rounded-card border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-200",
