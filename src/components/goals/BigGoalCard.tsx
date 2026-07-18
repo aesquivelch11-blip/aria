@@ -1,42 +1,90 @@
-import { Target, Shield, Compass } from "lucide-react";
+import { ChevronRight, Compass, Pencil, Shield, Target } from "lucide-react";
 import type { BigGoal } from "../../db/types";
+import { cn } from "../../lib/utils";
+import { IconButton } from "../ui/IconButton";
 
 interface BigGoalCardProps {
-  goal: BigGoal & { checkpoint_count?: number; anti_goal_count?: number; next_checkpoint_title?: string | null };
-  onClick: () => void;
+  goal: BigGoal & {
+    checkpoint_count?: number;
+    anti_goal_count?: number;
+    next_checkpoint_title?: string | null;
+  };
+  expanded: boolean;
+  detailsId: string;
+  onTogglePlan: () => void;
+  onEdit: () => void;
 }
 
-export function BigGoalCard({ goal, onClick }: BigGoalCardProps) {
+export function BigGoalCard({
+  goal,
+  expanded,
+  detailsId,
+  onTogglePlan,
+  onEdit,
+}: BigGoalCardProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="pressable rounded-card border border-border bg-surface p-5 text-left transition-[background-color,border-color,color] duration-200 hover:border-accent/40 hover:bg-surface-elevated"
-    >
-      <div className="mb-2 flex items-center gap-2">
-        <Target size={18} strokeWidth={1.5} className="text-accent" />
-        <h3 className="text-lg font-semibold text-text">{goal.title}</h3>
+    <div className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Target aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
+            <h3 id={`goal-title-${goal.id}`} className="text-balance text-lg font-semibold text-text">
+              {goal.title}
+            </h3>
+          </div>
+          {goal.description && (
+            <p className={cn("mt-2 text-pretty text-sm text-text-secondary", !expanded && "line-clamp-2")}>
+              {goal.description}
+            </p>
+          )}
+        </div>
+        <IconButton
+          label={`Edit goal: ${goal.title}`}
+          onClick={onEdit}
+          icon={<Pencil aria-hidden="true" size={15} strokeWidth={1.5} />}
+        />
       </div>
 
-      {goal.description && <p className="mb-3 text-sm text-text-secondary line-clamp-2">{goal.description}</p>}
-
       {goal.who_does_this_serve && (
-        <p className="mb-2 flex items-center gap-1 text-xs text-text-tertiary">
-          <Compass size={12} strokeWidth={1.5} /> Serves: {goal.who_does_this_serve}
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-text-tertiary">
+          <Compass aria-hidden="true" size={12} strokeWidth={1.5} />
+          Serves: {goal.who_does_this_serve}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 text-xs text-text-tertiary">
-        <span>{goal.checkpoint_count ?? 0} checkpoints</span>
-        {(goal.anti_goal_count ?? 0) > 0 && (
-          <span className="flex items-center gap-1">
-            <Shield size={10} strokeWidth={1.5} /> {goal.anti_goal_count} guardrails
-          </span>
-        )}
-        {goal.next_checkpoint_title && (
-          <span className="text-accent">Next: {goal.next_checkpoint_title}</span>
-        )}
+      {goal.next_checkpoint_title && (
+        <div className="mt-4 rounded-button bg-accent/5 px-3 py-2">
+          <p className="text-xs font-medium text-accent">Next move</p>
+          <p className="mt-0.5 text-sm text-text">{goal.next_checkpoint_title}</p>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-text-tertiary">
+          <span>{goal.checkpoint_count ?? 0} checkpoints</span>
+          {(goal.anti_goal_count ?? 0) > 0 && (
+            <span className="flex items-center gap-1">
+              <Shield aria-hidden="true" size={11} strokeWidth={1.5} />
+              {goal.anti_goal_count} guardrails
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={onTogglePlan}
+          className="pressable inline-flex items-center gap-1 rounded-button px-2 py-1 text-sm font-medium text-accent transition-colors duration-200 hover:bg-accent/5 hover:text-accent-hover"
+        >
+          <ChevronRight
+            aria-hidden="true"
+            size={15}
+            data-open={expanded ? "true" : "false"}
+            className="motion-disclosure-icon"
+          />
+          {expanded ? "Hide plan" : "View plan"}
+        </button>
       </div>
-    </button>
+    </div>
   );
 }

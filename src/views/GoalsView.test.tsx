@@ -46,8 +46,35 @@ vi.mock("../components/goals/MissionCard", () => ({
   ),
 }));
 vi.mock("../components/goals/BigGoalCard", () => ({
-  BigGoalCard: ({ goal, onClick }: { goal: { title: string }; onClick: () => void }) => (
-    <button type="button" onClick={onClick}>{goal.title}</button>
+  BigGoalCard: ({
+    goal,
+    expanded,
+    detailsId,
+    onTogglePlan,
+    onEdit,
+  }: {
+    goal: { title: string };
+    expanded: boolean;
+    detailsId: string;
+    onTogglePlan: () => void;
+    onEdit: () => void;
+  }) => (
+    <div>
+      <span>{goal.title}</span>
+      <button type="button" onClick={onEdit}>Edit goal: {goal.title}</button>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        onClick={onTogglePlan}
+      >
+        <span
+          data-open={expanded ? "true" : "false"}
+          className="motion-disclosure-icon"
+        />
+        {expanded ? "Hide plan" : "View plan"}
+      </button>
+    </div>
   ),
 }));
 vi.mock("../components/goals/MissionForm", () => ({
@@ -370,7 +397,7 @@ it("explains and confirms big-goal cascade behavior", async () => {
   vi.mocked(bigGoalsRepo.deleteBigGoal).mockResolvedValue(undefined);
   render(<GoalsView />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Run a marathon" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit goal: Run a marathon" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete goal" }));
 
   expect(screen.getByText(
@@ -414,15 +441,19 @@ describe("GoalsView disclosure motion", () => {
 
     render(<GoalsView />);
 
-    const toggle = await screen.findByRole("button", { name: "Show checkpoints" });
+    const toggle = await screen.findByRole("button", { name: "View plan" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveAttribute("aria-controls", "goal-details-9");
 
     fireEvent.click(toggle);
 
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const closeToggle = screen.getByRole("button", { name: "Hide plan" });
+    expect(closeToggle).toHaveAttribute("aria-expanded", "true");
     expect(document.getElementById("goal-details-9")).toHaveClass("motion-disclosure-enter");
-    expect(toggle.querySelector(".motion-disclosure-icon")).toHaveAttribute("data-open", "true");
+    expect(closeToggle.querySelector(".motion-disclosure-icon")).toHaveAttribute(
+      "data-open",
+      "true",
+    );
   });
 });
 
@@ -545,7 +576,7 @@ describe("GoalsView mission context integrity", () => {
     vi.mocked(bigGoalsRepo.updateBigGoal).mockResolvedValue(undefined);
 
     render(<GoalsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run a marathon" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit goal: Run a marathon" }));
     fireEvent.click(screen.getByRole("button", { name: "Save goal form" }));
 
     await waitFor(() => expect(bigGoalsRepo.updateBigGoal).toHaveBeenCalledWith(11, {

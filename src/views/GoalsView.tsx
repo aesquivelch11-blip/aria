@@ -6,7 +6,7 @@ import { MissionForm, type MissionFormData } from "../components/goals/MissionFo
 import { MissionCard } from "../components/goals/MissionCard";
 import { BigGoalForm, type BigGoalFormData } from "../components/goals/BigGoalForm";
 import { BigGoalCard } from "../components/goals/BigGoalCard";
-import { ChevronRight, Plus, X, Target, Pencil, Trash2, Compass } from "lucide-react";
+import { Plus, X, Target, Pencil, Trash2, Compass } from "lucide-react";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
@@ -424,45 +424,50 @@ export function GoalsView({
           {!goalLoadError && !goalLoading && bigGoals.length === 0 && !showGoalForm && selectedMission && (
             <p className="py-8 text-center text-text-tertiary">No goals yet for this mission. Add one to get started.</p>
           )}
-          {!goalLoadError && !goalLoading && bigGoals.map((g) => (
-            <div key={g.id}>
-              <BigGoalCard goal={g} onClick={() => { setEditingGoal(g); setShowGoalForm(true); }} />
-              <button
-                type="button"
-                aria-expanded={expandedGoalId === g.id}
-                aria-controls={`goal-details-${g.id}`}
-                onClick={() => setExpandedGoalId(expandedGoalId === g.id ? null : g.id)}
-                className="ml-2 mt-1 inline-flex items-center gap-1 text-xs text-accent transition-colors duration-200 hover:text-accent-hover"
+          {!goalLoadError && !goalLoading && bigGoals.map((goal) => {
+            const detailsId = `goal-details-${goal.id}`;
+            const expanded = expandedGoalId === goal.id;
+            return (
+              <section
+                key={goal.id}
+                aria-labelledby={`goal-title-${goal.id}`}
+                className="overflow-hidden rounded-card border border-border bg-surface"
               >
-                <ChevronRight
-                  aria-hidden="true"
-                  size={14}
-                  data-open={expandedGoalId === g.id ? "true" : "false"}
-                  className="motion-disclosure-icon"
+                <BigGoalCard
+                  goal={goal}
+                  expanded={expanded}
+                  detailsId={detailsId}
+                  onTogglePlan={() => setExpandedGoalId(expanded ? null : goal.id)}
+                  onEdit={() => { setEditingGoal(goal); setShowGoalForm(true); }}
                 />
-                {expandedGoalId === g.id ? "Hide checkpoints" : "Show checkpoints"}
-              </button>
-              {expandedGoalId === g.id && (
-                <div
-                  id={`goal-details-${g.id}`}
-                  className="motion-disclosure-enter mt-2 space-y-4"
-                >
-                  <div>
-                    <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                      Checkpoints
-                    </h4>
-                    <CheckpointList bigGoalId={g.id} />
+                {expanded && (
+                  <div
+                    id={detailsId}
+                    className="motion-disclosure-enter space-y-6 border-t border-border px-5 py-4"
+                  >
+                    <section aria-labelledby={`goal-checkpoints-${goal.id}`} className="space-y-3">
+                      <div>
+                        <h4 id={`goal-checkpoints-${goal.id}`} className="text-sm font-semibold text-text">
+                          Checkpoints
+                        </h4>
+                        <p className="mt-0.5 text-xs text-text-secondary">Milestones that show the path forward.</p>
+                      </div>
+                      <CheckpointList bigGoalId={goal.id} />
+                    </section>
+                    <section aria-labelledby={`goal-guardrails-${goal.id}`} className="space-y-3">
+                      <div>
+                        <h4 id={`goal-guardrails-${goal.id}`} className="text-sm font-semibold text-text">
+                          Guardrails
+                        </h4>
+                        <p className="mt-0.5 text-xs text-text-secondary">Boundaries that protect what matters while you pursue this goal.</p>
+                      </div>
+                      <AntiGoalList bigGoalId={goal.id} />
+                    </section>
                   </div>
-                  <div>
-                    <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                      Guardrails
-                    </h4>
-                    <AntiGoalList bigGoalId={g.id} />
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
+                )}
+              </section>
+            );
+          })}
         </div>
       </div>
       <ConfirmDialog
