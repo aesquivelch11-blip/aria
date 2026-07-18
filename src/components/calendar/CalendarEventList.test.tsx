@@ -108,4 +108,38 @@ describe("CalendarEventList", () => {
     expect(await screen.findByText("No cached events for this date.")).toBeInTheDocument();
     expect(screen.queryByText("No events today.")).not.toBeInTheDocument();
   });
+
+  it("supports a lighter Home heading and divided event rows", async () => {
+    mocks.getEventsForDate.mockResolvedValue({
+      events: [
+        {
+          id: "standup",
+          title: "Team stand-up",
+          startTime: "2026-07-16T09:00:00Z",
+          endTime: "2026-07-16T09:30:00Z",
+          allDay: false,
+        },
+      ],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+
+    render(
+      <CalendarEventList
+        date="2026-07-16"
+        heading="Schedule"
+        variant="plain"
+        className="home-schedule"
+      />,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Schedule" })).toBeInTheDocument();
+    const card = screen.getByRole("heading", { name: "Schedule" }).closest(".rounded-card");
+    expect(card).toHaveClass("bg-transparent", "home-schedule");
+    expect(screen.getByTestId("calendar-event-standup")).not.toHaveClass(
+      "border",
+      "rounded-button",
+    );
+  });
 });

@@ -1,12 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, RefreshCw } from "lucide-react";
 import { Button } from "../ui/Button";
-import { Card, CardTitle } from "../ui/Card";
+import { Card, CardTitle, type CardVariant } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { googleCalendarProvider } from "../../lib/calendar/googleCalendar";
 import type { CalendarDayResult } from "../../lib/calendar/calendarProvider";
 
-export function CalendarEventList({ date }: { date: string }) {
+interface CalendarEventListProps {
+  date: string;
+  heading?: string;
+  variant?: CardVariant;
+  className?: string;
+}
+
+export function CalendarEventList({
+  date,
+  heading,
+  variant = "panel",
+  className,
+}: CalendarEventListProps) {
   const [result, setResult] = useState<CalendarDayResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [reconnecting, setReconnecting] = useState(false);
@@ -47,12 +59,12 @@ export function CalendarEventList({ date }: { date: string }) {
   const initialLoading = loading && result === null;
 
   return (
-    <Card>
+    <Card variant={variant} className={className}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <CardTitle>
           <span className="flex items-center gap-2">
             <Calendar size={18} strokeWidth={1.5} aria-hidden="true" />
-            {new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+            {heading ?? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
               weekday: "long",
               month: "long",
               day: "numeric",
@@ -107,9 +119,13 @@ export function CalendarEventList({ date }: { date: string }) {
           {result.source === "network" ? "No events today." : "No cached events for this date."}
         </p>
       ) : result ? (
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {events.map((event) => (
-            <div key={event.id} className="flex items-center gap-3 rounded-button border border-border p-2">
+            <div
+              key={event.id}
+              data-testid={`calendar-event-${event.id}`}
+              className="flex items-center gap-3 py-2"
+            >
               <span className="w-20 flex-shrink-0 text-xs text-text-tertiary">
                 {event.allDay
                   ? "All day"
