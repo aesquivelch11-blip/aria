@@ -10,6 +10,7 @@ import { KanbanBoard } from "./KanbanBoard";
 import { TaskForm, type TaskFormData } from "../tasks/TaskForm";
 import { PageContainer, PageHeader } from "../layout/PageContainer";
 import { cn } from "../../lib/utils";
+import { Notice } from "../ui/Notice";
 import type { Note, Project, Task } from "../../db/types";
 import * as notesRepo from "../../db/repositories/notes";
 import * as tasksRepo from "../../db/repositories/tasks";
@@ -208,9 +209,7 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
       )}
 
       {actionError && (
-        <div role="alert" className="rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {actionError}
-        </div>
+        <Notice role="alert">{actionError}</Notice>
       )}
 
       <ConfirmDialog

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../ui/Button";
+import { Notice } from "../ui/Notice";
 import { googleCalendarProvider } from "../../lib/calendar/googleCalendar";
 
 export function CalendarConnect({ onConnected }: { onConnected: () => void }) {
@@ -40,7 +41,7 @@ export function CalendarConnect({ onConnected }: { onConnected: () => void }) {
       <p className="mb-6 text-sm text-text-secondary">
         See your schedule alongside your tasks. Aria reads your primary calendar and never writes events.
       </p>
-      {error && <p role="alert" className="mb-4 text-sm text-warning">{error}</p>}
+      {error && <Notice tone="warning" role="alert" className="mb-4">{error}</Notice>}
       <Button onClick={() => void handleConnect()} disabled={connecting}>
         {connecting ? "Connecting…" : "Connect Calendar"}
       </Button>

@@ -1,4 +1,5 @@
 import { Button } from "./Button";
+import { Notice } from "./Notice";
 
 interface LoadErrorNoticeProps {
   message: string;
@@ -7,11 +8,11 @@ interface LoadErrorNoticeProps {
 
 export function LoadErrorNotice({ message, onRetry }: LoadErrorNoticeProps) {
   return (
-    <div className="space-y-3 py-4 text-center" role="alert">
-      <p className="text-sm text-danger">{message}</p>
+    <Notice role="alert" className="space-y-3 text-center">
+      <p className="text-sm">{message}</p>
       <Button type="button" variant="secondary" onClick={onRetry}>
         Retry
       </Button>
-    </div>
+    </Notice>
   );
 }

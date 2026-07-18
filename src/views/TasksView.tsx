@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
-import { IconButton } from "../components/ui/IconButton";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { TaskList } from "../components/tasks/TaskList";
 import { TaskForm, type TaskFormData } from "../components/tasks/TaskForm";
@@ -10,7 +9,9 @@ import { Plus, X, CheckSquare } from "lucide-react";
 import { formatLocalDateKey } from "../lib/dateTime";
 import { EmptyState } from "../components/ui/EmptyState";
 import { SkeletonCard } from "../components/ui/Skeleton";
+import { InlineForm } from "../components/ui/InlineForm";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
+import { Notice } from "../components/ui/Notice";
 import type { Task } from "../db/types";
 import * as tasksRepo from "../db/repositories/tasks";
 import * as projectsRepo from "../db/repositories/projects";
@@ -209,11 +210,11 @@ export function TasksView({
       />
 
       {showForm && (
-        <Card variant="elevated" className="motion-inline-form-enter">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-text">{editingTask ? "Edit Task" : "New Task"}</h3>
-            <IconButton label="Close task form" onClick={() => { setShowForm(false); setEditingTask(null); }} icon={<X size={18} />} />
-          </div>
+        <InlineForm
+          title={editingTask ? "Edit Task" : "New Task"}
+          closeLabel="Close task form"
+          onClose={() => { setShowForm(false); setEditingTask(null); }}
+        >
           <TaskForm
             initialTask={editingTask}
             projects={projects}
@@ -223,13 +224,11 @@ export function TasksView({
             onCancel={() => { setShowForm(false); setEditingTask(null); }}
             onDelete={editingTask ? () => setTaskPendingDelete(editingTask.id) : () => {}}
           />
-        </Card>
+        </InlineForm>
       )}
 
       {actionError && (
-        <div role="alert" className="rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {actionError}
-        </div>
+        <Notice role="alert">{actionError}</Notice>
       )}
 
       <ConfirmDialog
@@ -271,7 +270,8 @@ export function TasksView({
               onClick={handleTaskClick}
               onReorder={handleReorder}
             />
-          </Card>
+          </Card
+>
         </div>
       ))}
     </PageContainer>
