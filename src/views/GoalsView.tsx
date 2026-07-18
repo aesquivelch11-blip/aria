@@ -6,10 +6,11 @@ import { MissionForm, type MissionFormData } from "../components/goals/MissionFo
 import { MissionCard } from "../components/goals/MissionCard";
 import { BigGoalForm, type BigGoalFormData } from "../components/goals/BigGoalForm";
 import { BigGoalCard } from "../components/goals/BigGoalCard";
-import { Plus, X, Target, Pencil, Trash2, Compass } from "lucide-react";
+import { Plus, Target, Pencil, Trash2, Compass } from "lucide-react";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
+import { InlineForm } from "../components/ui/InlineForm";
 import type { Mission, BigGoal } from "../db/types";
 import * as missionsRepo from "../db/repositories/missions";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
@@ -20,6 +21,7 @@ import { AntiGoalList } from "../components/goals/AntiGoalList";
 import { RitualLauncher } from "../components/goals/rituals/RitualLauncher";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
+import { SelectInput } from "../components/ui/InputField";
 
 export interface GoalSearchTarget {
   type: "mission" | "goal" | "checkpoint";
@@ -261,19 +263,19 @@ export function GoalsView({
           >
             Mission
           </label>
-          <select
+          <SelectInput
             id="goals-mission-select"
             value={selectedMission?.id ?? ""}
             onChange={(event) => {
               const mission = missions.find((item) => item.id === Number(event.target.value));
               if (mission) selectMission(mission);
             }}
-            className="w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text focus:border-accent"
+            className="focus:border-accent"
           >
             {missions.map((mission) => (
               <option key={mission.id} value={mission.id}>{mission.title}</option>
             ))}
-          </select>
+          </SelectInput>
         </div>
 
         <div
@@ -341,50 +343,46 @@ export function GoalsView({
           )}
 
           {showMissionForm && (
-            <Card variant="elevated" className="motion-inline-form-enter">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold text-text">
-                  {editingMission ? "Edit Mission" : "New Mission"}
-                </h3>
-                <div className="flex items-center gap-1">
-                  {editingMission && (
-                    <Button
-                      variant="ghost"
-                      className="text-danger"
-                      onClick={() => {
-                        const summary = missions.find((mission) => mission.id === editingMission.id);
-                        if ((summary?.goal_count ?? 0) > 0) {
-                          setActionError("Move or delete this mission's goals before deleting it. Edit a goal to change its mission.");
-                          return;
-                        }
-                        setActionError(null);
-                        setMissionPendingDelete(editingMission);
-                      }}
-                    >
-                      <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} /> Delete mission
-                    </Button>
-                  )}
-                  <IconButton
-                    label="Close mission form"
-                    onClick={() => { setShowMissionForm(false); setEditingMission(null); }}
-                    icon={<X aria-hidden="true" size={18} />}
-                  />
-                </div>
-              </div>
+            <InlineForm
+              title={editingMission ? "Edit Mission" : "New Mission"}
+              closeLabel="Close mission form"
+              onClose={() => { setShowMissionForm(false); setEditingMission(null); }}
+              headerAction={
+                editingMission && (
+                  <Button
+                    variant="ghost"
+                    className="text-danger"
+                    onClick={() => {
+                      const summary = missions.find((mission) => mission.id === editingMission.id);
+                      if ((summary?.goal_count ?? 0) > 0) {
+                        setActionError("Move or delete this mission's goals before deleting it. Edit a goal to change its mission.");
+                        return;
+                      }
+                      setActionError(null);
+                      setMissionPendingDelete(editingMission);
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} /> Delete mission
+                  </Button>
+                )
+              }
+            >
               <MissionForm
                 key={editingMission?.id ?? "new"}
                 initial={editingMission}
                 onSave={handleSaveMission}
                 onCancel={() => { setShowMissionForm(false); setEditingMission(null); }}
               />
-            </Card>
+            </InlineForm>
           )}
 
           {showGoalForm && (
-            <Card variant="elevated" className="motion-inline-form-enter">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-text">{editingGoal ? "Edit Goal" : "New Goal"}</h3>
-                {editingGoal && (
+            <InlineForm
+              title={editingGoal ? "Edit Goal" : "New Goal"}
+              closeLabel="Close goal form"
+              onClose={() => { setShowGoalForm(false); setEditingGoal(null); }}
+              headerAction={
+                editingGoal && (
                   <Button
                     variant="ghost"
                     className="text-danger"
@@ -395,9 +393,9 @@ export function GoalsView({
                   >
                     <Trash2 size={14} strokeWidth={1.5} /> Delete goal
                   </Button>
-                )}
-                <IconButton label="Close goal form" onClick={() => { setShowGoalForm(false); setEditingGoal(null); }} icon={<X size={18} />} />
-              </div>
+                )
+              }
+            >
               <BigGoalForm
                 initial={editingGoal}
                 missions={missions}
@@ -405,7 +403,7 @@ export function GoalsView({
                 onSave={handleSaveGoal}
                 onCancel={() => { setShowGoalForm(false); setEditingGoal(null); }}
               />
-            </Card>
+            </InlineForm>
           )}
 
           {goalLoadError && (

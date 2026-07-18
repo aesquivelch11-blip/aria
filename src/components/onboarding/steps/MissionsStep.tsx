@@ -4,6 +4,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { MISSION_CATEGORIES } from "../../../lib/goalGuidance";
 import * as missionsRepo from "../../../db/repositories/missions";
 import { Plus, X } from "lucide-react";
+import { SelectInput, TextInput } from "../../ui/InputField";
 
 interface MissionsStepProps { onNext: () => void; }
 
@@ -33,14 +34,14 @@ export function MissionsStep({ onNext }: MissionsStepProps) {
       <div className="space-y-3">
         {missions.map((m, i) => (
           <div key={i} className="flex items-center gap-2">
-            <select value={m.category} onChange={(e) => { const n = [...missions]; n[i].category = e.target.value; setMissions(n); }}
-              className="rounded-button border border-border bg-surface px-2 py-2 text-xs text-text focus:outline-none w-32">
+            <SelectInput value={m.category} onChange={(e) => { const n = [...missions]; n[i].category = e.target.value; setMissions(n); }}
+              density="compact" className="w-32 focus:outline-none">
               {MISSION_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <input type="text" value={m.title} placeholder="e.g., Build my fitness and vitality"
+            </SelectInput>
+            <TextInput type="text" value={m.title} placeholder="e.g., Build my fitness and vitality"
               onChange={(e) => { const n = [...missions]; n[i].title = e.target.value; setMissions(n); }}
               onKeyDown={(e) => { if (e.key === "Enter" && i === missions.length - 1) addMission(); }}
-              className="flex-1 rounded-input border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none" />
+              className="flex-1 placeholder:text-text-tertiary focus:border-accent focus:outline-none" />
             {missions.length > 1 && (
               <IconButton variant="danger" label="Remove mission" onClick={() => removeMission(i)} icon={<X size={14} />} />
             )}

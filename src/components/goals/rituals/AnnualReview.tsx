@@ -7,6 +7,7 @@ import { useDiscardConfirmation } from "../../../lib/useDiscardConfirmation";
 import { X, ChevronRight } from "lucide-react";
 import { PageContainer } from "../../layout/PageContainer";
 import * as checkInsRepo from "../../../db/repositories/check_ins";
+import { TextArea } from "../../ui/InputField";
 
 interface AnnualReviewProps {
   onComplete: () => void;
@@ -43,10 +44,11 @@ export function AnnualReview({ onComplete, onCancel }: AnnualReviewProps) {
       </div>
       <Card variant="elevated">
         <p className="mb-4 font-serif text-lg text-text">{ANNUAL_REVIEW_QUESTIONS[step]}</p>
-        <textarea
+        <TextArea
           value={answers[step]} onChange={(e) => { const n = [...answers]; n[step] = e.target.value; setAnswers(n); }}
           placeholder="Reflect on your year..." autoFocus rows={6}
-          className="w-full rounded-input border border-border bg-surface px-4 py-3 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none" />
+          density="roomy"
+          className="placeholder:text-text-tertiary focus:border-accent focus:outline-none" />
         <div className="mt-4 flex justify-end gap-2">
           {step > 0 && <Button variant="ghost" onClick={() => setStep(step - 1)}>Back</Button>}
           <Button onClick={() => step < ANNUAL_REVIEW_QUESTIONS.length - 1 ? setStep(step + 1) : handleSave()}>

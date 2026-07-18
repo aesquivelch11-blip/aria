@@ -10,8 +10,10 @@ import { EmptyState } from "../components/ui/EmptyState";
 import type { Note, Project } from "../db/types";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
+import * as metaRepo from "../db/repositories/meta";
 import { createNoteAutosaveController, type NoteSaveSnapshot } from "../lib/noteAutosave";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { TextInput, SelectInput } from "../components/ui/InputField";
 
 export function NotesView({
   initialNoteId,
@@ -35,6 +37,7 @@ export function NotesView({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [creatingNote, setCreatingNote] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [fontSize, setFontSize] = useState("16px");
   const handledNoteIdRef = useRef<number | null>(null);
   const creatingNoteRef = useRef(false);
   const autosaveRef = useRef<ReturnType<typeof createNoteAutosaveController> | null>(null);
@@ -62,6 +65,12 @@ export function NotesView({
   }, [loadNotes]);
 
   useEffect(() => { loadNotes(); }, [loadNotes]);
+
+  useEffect(() => {
+    void metaRepo.getMeta("note-font-size").then((v) => {
+      if (v) setFontSize(v);
+    });
+  }, []);
 
   useEffect(() => {
     autosaveRef.current = createNoteAutosaveController(async (snapshot: NoteSaveSnapshot) => {
@@ -181,6 +190,11 @@ export function NotesView({
     setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
   };
 
+  const handleFontSizeChange = (value: string) => {
+    setFontSize(value);
+    void metaRepo.setMeta("note-font-size", value);
+  };
+
   const openNote = (note: Note) => {
     setActiveNote(note);
     setTitle(note.title);
@@ -256,26 +270,28 @@ export function NotesView({
             </div>
           </div>
           <div className="space-y-2">
-            <input
+            <TextInput
               type="search"
               aria-label="Search notes"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search notes"
-              className="w-full rounded-input border border-border bg-surface-elevated px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none"
+              surface="elevated"
+              className="placeholder:text-text-tertiary focus:border-accent focus:outline-none"
             />
-            <select
+            <SelectInput
               aria-label="Filter notes by project"
               value={projectFilter}
               onChange={(event) => setProjectFilter(event.target.value)}
-              className="w-full rounded-input border border-border bg-surface-elevated px-3 py-2 text-sm text-text focus:border-accent focus:outline-none"
+              surface="elevated"
+              className="focus:border-accent focus:outline-none"
             >
               <option value="all">All projects</option>
               <option value="none">No project</option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>{project.name}</option>
               ))}
-            </select>
+            </SelectInput>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -358,25 +374,26 @@ export function NotesView({
                   icon={<X size={18} />}
                 />
               </div>
-              <div className="mx-auto mt-3 max-w-[var(--editor-measure)]">
+              <div className="mx-auto mt-3 flex max-w-[var(--editor-measure)] items-center gap-4">
                 <label className="flex items-center gap-2 text-xs text-text-secondary">
                   <span>Project</span>
-                  <select
+                  <SelectInput
                     aria-label="Project"
                     value={activeNote.project_id?.toString() ?? ""}
                     onChange={(event) => void handleProjectChange(event.target.value)}
-                    className="rounded-input border border-border bg-surface px-2 py-1 text-xs text-text focus:border-accent focus:outline-none"
+                    density="compact"
+                    className="focus:border-accent focus:outline-none"
                   >
                     <option value="">No project</option>
                     {projects.map((project) => (
                       <option key={project.id} value={project.id}>{project.name}</option>
                     ))}
-                  </select>
+                  </SelectInput>
                 </label>
               </div>
             </div>
             <div className="mx-auto flex min-h-0 w-full flex-1 flex-col px-2 py-2 sm:px-4">
-              <NoteEditor content={content} onChange={handleContentChange} />
+              <NoteEditor content={content} onChange={handleContentChange} fontSize={fontSize} onFontSizeChange={handleFontSizeChange} />
             </div>
           </div>
         ) : (

@@ -155,16 +155,12 @@ textarea:focus-visible,
   border: 1px solid var(--glass-border);
 }
 
-/* Form field tokens — one field input, one field label. Replaces the
-   copy-pasted inputClass/labelClass strings in every form and the bare
-   inputs in NotesView/CalendarView. */
+/* Form field tokens — structural only. Density/surface/background
+   are set by the InputField recipe layer. */
 @utility field-input {
   width: 100%;
   border-radius: var(--radius-input);
   border: 1px solid var(--border);
-  background-color: var(--surface);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
   color: var(--text);
   transition: border-color var(--motion-duration-base) var(--motion-ease-standard);
 }

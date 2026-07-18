@@ -5,6 +5,7 @@ import { CalendarEventList } from "../components/calendar/CalendarEventList";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { googleCalendarProvider } from "../lib/calendar/googleCalendar";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
+import { TextInput } from "../components/ui/InputField";
 
 export function CalendarView() {
   const [status, setStatus] = useState<
@@ -54,12 +55,13 @@ export function CalendarView() {
       <PageHeader
         title="Calendar"
         action={
-          <input
+          <TextInput
             type="date"
             aria-label="Choose date"
             value={today}
             onChange={(e) => setToday(e.target.value)}
-            className="rounded-button border border-border bg-surface px-3 py-1.5 text-sm text-text focus:outline-none"
+            density="compact"
+            className="w-auto focus:outline-none"
           />
         }
       />

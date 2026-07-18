@@ -7,6 +7,7 @@ import { PageContainer } from "../../layout/PageContainer";
 import { formatDateISO } from "../../../lib/rituals";
 import { useDiscardConfirmation } from "../../../lib/useDiscardConfirmation";
 import * as checkInsRepo from "../../../db/repositories/check_ins";
+import { SelectInput, TextInput, TextArea } from "../../ui/InputField";
 
 interface WantEntry {
   text: string;
@@ -66,17 +67,17 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
         <div className="space-y-3">
           {wants.map((want, i) => (
             <div key={i} className="flex items-center gap-2">
-              <select
+              <SelectInput
                 value={want.category}
                 onChange={(e) => { setWants(prev => prev.map((w, j) => j === i ? { ...w, category: e.target.value as WantEntry["category"] } : w)); }}
-                className="rounded-button border border-border bg-surface px-2 py-1.5 text-xs text-text"
+                density="compact"
               >
                 {IDOLS.map((id) => <option key={id} value={id}>{id}</option>)}
-              </select>
-              <input
+              </SelectInput>
+              <TextInput
                 type="text" value={want.text}
                 onChange={(e) => { setWants(prev => prev.map((w, j) => j === i ? { ...w, text: e.target.value } : w)); }}
-                placeholder="What do you want?" className="flex-1 rounded-input border border-border bg-surface px-3 py-1.5 text-sm text-text focus:outline-none"
+                placeholder="What do you want?" density="compact" className="flex-1 focus:outline-none"
               />
               <div className="flex gap-1" role="group" aria-label={`Decision for want ${i + 1}`}>
                 {(["keep", "release", "reframe"] as const).map((d) => (
@@ -93,9 +94,9 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
 
         <div className="mt-4">
           <label className="mb-1 block text-xs font-medium text-text-secondary">Reflection</label>
-          <textarea value={reflection} onChange={(e) => setReflection(e.target.value)}
+          <TextArea value={reflection} onChange={(e) => setReflection(e.target.value)}
             placeholder="What did you notice? What will you release?" rows={3}
-            className="w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text focus:outline-none" />
+            density="roomy" className="focus:outline-none" />
         </div>
 
         <div className="mt-4 flex justify-end">
