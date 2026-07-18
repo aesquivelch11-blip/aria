@@ -76,6 +76,15 @@ Rain-on-the-window scene = the signature. On by default (explicit off honored), 
 
 One global accent outline (`:focus-visible`, index.css) — never stack Tailwind rings (enforced). Every interactive element: visible hover + `pressable` press. Errors: `text-danger` on `bg-danger/10` with `border-danger/40`, inline, no alert() ever. Loading: skeletons matching layout shape. Empty: `EmptyState` with icon + action.
 
+## Goals workspace contract
+
+- Mission selection is explicit state: mission controls announce `aria-pressed`, and mission switches replace old goal content with a mission-named loading skeleton.
+- Only the newest mission goal request may update the visible workspace. Late responses are ignored.
+- Creating a mission selects it immediately. Editing a goal may reassign it to another mission; the destination is confirmed in the status region.
+- Goal and mission saves render a polite status message. Failed saves keep the form and user input mounted.
+- Checkpoint completion disables only the checkpoint being written and announces the resulting state. No decorative whole-list animation is added.
+- Goal deletion remains confirm-before-delete. Mission deletion stays blocked until goals are moved or deleted.
+
 ## Guardrails (npm run check)
 
 1. `check-contrast.mjs` — pins palette hexes + AA contrast.
