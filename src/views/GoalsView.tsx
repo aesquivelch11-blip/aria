@@ -6,7 +6,7 @@ import { MissionForm, type MissionFormData } from "../components/goals/MissionFo
 import { MissionCard } from "../components/goals/MissionCard";
 import { BigGoalForm, type BigGoalFormData } from "../components/goals/BigGoalForm";
 import { BigGoalCard } from "../components/goals/BigGoalCard";
-import { ChevronRight, Plus, X, Target, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, X, Target, Pencil, Trash2, Compass } from "lucide-react";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
@@ -222,8 +222,11 @@ export function GoalsView({
       <PageHeader
         title="Goals"
         action={
-          <Button onClick={() => { setEditingMission(null); setShowMissionForm(true); }}>
-            <Plus size={16} strokeWidth={1.5} /> New Mission
+          <Button
+            variant="secondary"
+            onClick={() => { setEditingMission(null); setShowMissionForm(true); }}
+          >
+            <Plus aria-hidden="true" size={16} strokeWidth={1.5} /> New Mission
           </Button>
         }
       />
@@ -278,44 +281,72 @@ export function GoalsView({
           )}
 
           {selectedMission && (
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold tracking-tight text-text">{selectedMission.title}</h3>
-                <p className="text-xs text-text-tertiary">{selectedMission.category}</p>
+            <section aria-labelledby="selected-mission-title" className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
+                    <Compass aria-hidden="true" size={14} strokeWidth={1.5} className="text-accent" />
+                    {selectedMission.category}
+                  </span>
+                  <h3
+                    id="selected-mission-title"
+                    className="mt-1 text-balance text-xl font-semibold tracking-tight text-text"
+                  >
+                    {selectedMission.title}
+                  </h3>
+                  {selectedMission.description && (
+                    <p className="mt-1 max-w-prose text-pretty text-sm text-text-secondary">
+                      {selectedMission.description}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <IconButton
+                    label={`Edit mission: ${selectedMission.title}`}
+                    onClick={() => {
+                      setEditingMission(selectedMission);
+                      setShowMissionForm(true);
+                    }}
+                    icon={<Pencil aria-hidden="true" size={16} strokeWidth={1.5} />}
+                  />
+                  <Button onClick={() => { setEditingGoal(null); setShowGoalForm(true); }}>
+                    <Plus aria-hidden="true" size={14} strokeWidth={1.5} /> New Goal
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => { setEditingMission(selectedMission); setShowMissionForm(true); }}
-                >
-                  <Pencil size={14} strokeWidth={1.5} /> Edit Mission
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="text-danger"
-                  onClick={() => {
-                    if (selectedMission.goal_count > 0) {
-                      setActionError("Move or delete this mission's goals before deleting the mission.");
-                      return;
-                    }
-                    setActionError(null);
-                    setMissionPendingDelete(selectedMission);
-                  }}
-                >
-                  <Trash2 size={14} strokeWidth={1.5} /> Delete mission
-                </Button>
-                <Button onClick={() => { setEditingGoal(null); setShowGoalForm(true); }}>
-                  <Plus size={14} strokeWidth={1.5} /> New Goal
-                </Button>
-              </div>
-            </div>
+            </section>
           )}
 
           {showMissionForm && (
             <Card variant="elevated" className="motion-inline-form-enter">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-text">{editingMission ? "Edit Mission" : "New Mission"}</h3>
-                <IconButton label="Close mission form" onClick={() => { setShowMissionForm(false); setEditingMission(null); }} icon={<X size={18} />} />
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="text-lg font-semibold text-text">
+                  {editingMission ? "Edit Mission" : "New Mission"}
+                </h3>
+                <div className="flex items-center gap-1">
+                  {editingMission && (
+                    <Button
+                      variant="ghost"
+                      className="text-danger"
+                      onClick={() => {
+                        const summary = missions.find((mission) => mission.id === editingMission.id);
+                        if ((summary?.goal_count ?? 0) > 0) {
+                          setActionError("Move or delete this mission's goals before deleting it. Edit a goal to change its mission.");
+                          return;
+                        }
+                        setActionError(null);
+                        setMissionPendingDelete(editingMission);
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} /> Delete mission
+                    </Button>
+                  )}
+                  <IconButton
+                    label="Close mission form"
+                    onClick={() => { setShowMissionForm(false); setEditingMission(null); }}
+                    icon={<X aria-hidden="true" size={18} />}
+                  />
+                </div>
               </div>
               <MissionForm
                 key={editingMission?.id ?? "new"}

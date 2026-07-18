@@ -213,7 +213,7 @@ describe("GoalsView responsive layout", () => {
     render(<GoalsView />);
     await screen.findByRole("heading", { name: "Health" });
 
-    fireEvent.click(screen.getByRole("button", { name: /Edit Mission/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit mission: Health" }));
     expect(screen.getByText("Mission form: editing Health")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save mission form" }));
@@ -302,10 +302,11 @@ describe("GoalsView mission deletion", () => {
     vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
     render(<GoalsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete mission" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete mission" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Move or delete this mission's goals before deleting the mission.",
+      "Move or delete this mission's goals before deleting it. Edit a goal to change its mission.",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(missionsRepo.deleteMission).not.toHaveBeenCalled();
@@ -325,7 +326,8 @@ describe("GoalsView mission deletion", () => {
     vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
     render(<GoalsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete mission" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete mission" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete mission permanently" }));
 
     await waitFor(() => expect(missionsRepo.deleteMission).toHaveBeenCalledWith(1));
@@ -546,5 +548,41 @@ describe("GoalsView mission context integrity", () => {
       mission_id: 2,
     }));
     expect(screen.getByText("Goal moved to Craft.")).toHaveAttribute("role", "status");
+  });
+});
+
+describe("GoalsView selected mission hierarchy", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([{
+      id: 1,
+      title: "Health",
+      description: "Protect energy and build durable strength.",
+      category: "Health",
+      created_at: "2026-07-17T00:00:00Z",
+      goal_count: 0,
+    }]);
+    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
+    vi.mocked(checkpointsRepo.getCheckpointsByBigGoal).mockResolvedValue([]);
+    vi.mocked(checkpointsRepo.getNextIncompleteCheckpoint).mockResolvedValue(null);
+    vi.mocked(antiGoalsRepo.getAntiGoalsByBigGoal).mockResolvedValue([]);
+  });
+
+  it("centers mission meaning and keeps maintenance secondary", async () => {
+    render(<GoalsView />);
+
+    expect(await screen.findByRole("heading", { name: "Health" })).toBeInTheDocument();
+    expect(screen.getByText("Protect energy and build durable strength.")).toBeInTheDocument();
+    expect(screen.getByText("Health", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New Goal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit mission: Health" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete mission" })).not.toBeInTheDocument();
+  });
+
+  it("places mission deletion inside the edit surface", async () => {
+    render(<GoalsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
+    expect(screen.getByText("Mission form: editing Health")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete mission" })).toBeInTheDocument();
   });
 });
