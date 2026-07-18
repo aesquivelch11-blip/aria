@@ -4,7 +4,6 @@ import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
-import { cn } from "../../lib/utils";
 import type { AntiGoal } from "../../db/types";
 import * as antiGoalsRepo from "../../db/repositories/anti_goals";
 
@@ -52,7 +51,7 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
       await load();
     } catch {
       setConfirmingId(null);
-      setError("Couldn't delete the anti-goal. Nothing was changed.");
+      setError("Couldn't delete the guardrail. Nothing was changed.");
     } finally {
       setDeleteBusy(false);
     }
@@ -64,27 +63,32 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
 
   return (
     <div className="space-y-2">
-      <div className="rounded-button border border-accent/20 bg-accent/5 p-2">
-        <p className="flex items-center gap-1 text-xs text-text-secondary">
-          <Shield size={12} strokeWidth={1.5} className="text-accent" />
-          Anti-Goals are guardrails — things you don't want to sacrifice while pursuing your goal.
-          Example: "Never travel more than 10 nights per month."
-        </p>
-      </div>
+      <p className="flex items-start gap-1.5 text-xs text-text-secondary">
+        <Shield aria-hidden="true" size={13} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-accent" />
+        Guardrails name what you will not sacrifice. Example: “Never travel more than 10 nights per month.”
+      </p>
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
 
-      {antiGoals.map((ag) => (
-        <div key={ag.id} className="flex items-center gap-2 rounded-card border border-border bg-surface px-4 py-3">
-          <Shield size={14} strokeWidth={1.5} className="text-accent" />
-          <span className="flex-1 text-sm text-text">{ag.title}</span>
-          <IconButton
-            variant="danger"
-            label="Delete anti-goal"
-            onClick={() => handleDeleteClick(ag.id)}
-            icon={<X size={14} />}
-          />
+      {antiGoals.length > 0 && (
+        <div
+          role="list"
+          aria-label="Guardrails"
+          className="divide-y divide-border overflow-hidden rounded-card border border-border"
+        >
+          {antiGoals.map((antiGoal) => (
+            <div key={antiGoal.id} role="listitem" className="flex items-center gap-2 px-4 py-3">
+              <Shield aria-hidden="true" size={14} strokeWidth={1.5} className="text-accent" />
+              <span className="min-w-0 flex-1 text-sm text-text">{antiGoal.title}</span>
+              <IconButton
+                variant="danger"
+                label={`Delete guardrail: ${antiGoal.title}`}
+                onClick={() => handleDeleteClick(antiGoal.id)}
+                icon={<X aria-hidden="true" size={14} />}
+              />
+            </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {showForm ? (
         <div className="motion-inline-form-enter flex gap-2">
@@ -108,10 +112,10 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
       <ConfirmDialog
         open={confirmingId !== null}
         busy={deleteBusy}
-        title="Delete this anti-goal?"
+        title="Delete this guardrail?"
         message="This cannot be undone."
-        confirmLabel="Delete anti-goal permanently"
-        cancelLabel="Keep anti-goal"
+        confirmLabel="Delete guardrail permanently"
+        cancelLabel="Keep guardrail"
         onConfirm={handleDeleteConfirm}
         onCancel={() => {
           if (!deleteBusy) handleDeleteCancel();

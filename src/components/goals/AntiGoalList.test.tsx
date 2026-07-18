@@ -19,7 +19,7 @@ describe("AntiGoalList", () => {
   it("renders a labeled delete IconButton for each anti-goal", async () => {
     render(<AntiGoalList bigGoalId={1} />);
     const deleteButtons = await screen.findAllByRole("button", {
-      name: "Delete anti-goal",
+      name: /Delete guardrail:/,
     });
     expect(deleteButtons).toHaveLength(2);
   });
@@ -28,7 +28,7 @@ describe("AntiGoalList", () => {
     const antiGoalsRepo = await import("../../db/repositories/anti_goals");
     render(<AntiGoalList bigGoalId={1} />);
     const deleteButtons = await screen.findAllByRole("button", {
-      name: "Delete anti-goal",
+      name: /Delete guardrail:/,
     });
     fireEvent.click(deleteButtons[0]);
     expect(antiGoalsRepo.deleteAntiGoal).not.toHaveBeenCalled();
@@ -37,7 +37,7 @@ describe("AntiGoalList", () => {
   it("shows a ConfirmDialog after clicking delete", async () => {
     render(<AntiGoalList bigGoalId={1} />);
     const deleteButtons = await screen.findAllByRole("button", {
-      name: "Delete anti-goal",
+      name: /Delete guardrail:/,
     });
     fireEvent.click(deleteButtons[0]);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -47,10 +47,10 @@ describe("AntiGoalList", () => {
     const antiGoalsRepo = await import("../../db/repositories/anti_goals");
     render(<AntiGoalList bigGoalId={1} />);
     const deleteButtons = await screen.findAllByRole("button", {
-      name: "Delete anti-goal",
+      name: /Delete guardrail:/,
     });
     fireEvent.click(deleteButtons[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Delete anti-goal permanently" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete guardrail permanently" }));
     await waitFor(() =>
       expect(antiGoalsRepo.deleteAntiGoal).toHaveBeenCalledWith(1)
     );
@@ -60,10 +60,10 @@ describe("AntiGoalList", () => {
     const antiGoalsRepo = await import("../../db/repositories/anti_goals");
     render(<AntiGoalList bigGoalId={1} />);
     const deleteButtons = await screen.findAllByRole("button", {
-      name: "Delete anti-goal",
+      name: /Delete guardrail:/,
     });
     fireEvent.click(deleteButtons[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Keep anti-goal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep guardrail" }));
     expect(antiGoalsRepo.deleteAntiGoal).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -73,12 +73,12 @@ describe("AntiGoalList", () => {
     vi.mocked(antiGoalsRepo.deleteAntiGoal).mockRejectedValueOnce(new Error("locked"));
     render(<AntiGoalList bigGoalId={1} />);
 
-    const deleteButtons = await screen.findAllByRole("button", { name: "Delete anti-goal" });
+    const deleteButtons = await screen.findAllByRole("button", { name: /Delete guardrail:/ });
     fireEvent.click(deleteButtons[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Delete anti-goal permanently" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete guardrail permanently" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't delete the anti-goal. Nothing was changed.",
+      "Couldn't delete the guardrail. Nothing was changed.",
     );
     expect(screen.getByText("Never work weekends")).toBeInTheDocument();
   });

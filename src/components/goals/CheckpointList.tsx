@@ -70,60 +70,68 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
       {statusMessage && (
         <p role="status" aria-live="polite" className="sr-only">{statusMessage}</p>
       )}
-      {checkpoints.map((cp) => (
-        <Card key={cp.id} padding="compact">
-          <div className="flex items-start gap-3">
-            <button
-              role="checkbox"
-              aria-checked={cp.completed === 1}
-              aria-busy={pendingToggleId === cp.id}
-              aria-label={cp.completed === 1 ? `Mark ${cp.title} incomplete` : `Mark ${cp.title} complete`}
-              disabled={pendingToggleId === cp.id}
-              onClick={() => { void handleToggle(cp); }}
-              className="mt-0.5 disabled:cursor-wait">
-              {cp.completed === 1 ? (
-                <Check size={18} strokeWidth={2} className="text-accent" />
-              ) : (
-                <Circle size={18} strokeWidth={1.5} className="text-text-tertiary" />
-              )}
-            </button>
-            <div className="flex-1">
-              <p className={cn("text-sm text-text", cp.completed === 1 && "text-text-tertiary line-through")}>{cp.title}</p>
-              {cp.description && <p className="text-xs text-text-secondary">{cp.description}</p>}
-              <button
-                type="button"
-                aria-expanded={expandedId === cp.id}
-                aria-controls={`checkpoint-systems-${cp.id}`}
-                onClick={() => setExpandedId(expandedId === cp.id ? null : cp.id)}
-                className="mt-1 inline-flex items-center gap-1 text-xs text-accent transition-colors duration-200 hover:text-accent-hover"
-              >
-                <ChevronRight
-                  aria-hidden="true"
-                  size={14}
-                  data-open={expandedId === cp.id ? "true" : "false"}
-                  className="motion-disclosure-icon"
+      {checkpoints.length > 0 && (
+        <div
+          role="list"
+          aria-label="Checkpoints"
+          className="divide-y divide-border overflow-hidden rounded-card border border-border"
+        >
+          {checkpoints.map((cp) => (
+            <div key={cp.id} role="listitem" className="px-4 py-3">
+              <div className="flex items-start gap-3">
+                <button
+                  role="checkbox"
+                  aria-checked={cp.completed === 1}
+                  aria-busy={pendingToggleId === cp.id}
+                  aria-label={cp.completed === 1 ? `Mark ${cp.title} incomplete` : `Mark ${cp.title} complete`}
+                  disabled={pendingToggleId === cp.id}
+                  onClick={() => { void handleToggle(cp); }}
+                  className="mt-0.5 disabled:cursor-wait">
+                  {cp.completed === 1 ? (
+                    <Check size={18} strokeWidth={2} className="text-accent" />
+                  ) : (
+                    <Circle size={18} strokeWidth={1.5} className="text-text-tertiary" />
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("text-sm text-text", cp.completed === 1 && "text-text-tertiary line-through")}>{cp.title}</p>
+                  {cp.description && <p className="text-pretty text-xs text-text-secondary">{cp.description}</p>}
+                  <button
+                    type="button"
+                    aria-expanded={expandedId === cp.id}
+                    aria-controls={`checkpoint-systems-${cp.id}`}
+                    onClick={() => setExpandedId(expandedId === cp.id ? null : cp.id)}
+                    className="pressable mt-1 inline-flex items-center gap-1 rounded-button px-1 py-0.5 text-xs text-accent transition-colors duration-200 hover:text-accent-hover"
+                  >
+                    <ChevronRight
+                      aria-hidden="true"
+                      size={14}
+                      data-open={expandedId === cp.id ? "true" : "false"}
+                      className="motion-disclosure-icon"
+                    />
+                    {expandedId === cp.id ? "Hide daily systems" : "Show daily systems"}
+                  </button>
+                </div>
+                <IconButton
+                  label="Delete checkpoint"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setCheckpointPendingDelete(cp)}
+                  icon={<Trash2 aria-hidden="true" size={14} />}
                 />
-                {expandedId === cp.id ? "Hide daily systems" : "Show daily systems"}
-              </button>
+              </div>
+              {expandedId === cp.id && (
+                <div
+                  id={`checkpoint-systems-${cp.id}`}
+                  className="motion-disclosure-enter ml-7 mt-3 border-t border-border pt-3"
+                >
+                  <DailySystemList checkpointId={cp.id} />
+                </div>
+              )}
             </div>
-            <IconButton
-              label="Delete checkpoint"
-              variant="danger"
-              size="sm"
-              onClick={() => setCheckpointPendingDelete(cp)}
-              icon={<Trash2 size={14} />}
-            />
-          </div>
-          {expandedId === cp.id && (
-            <div
-              id={`checkpoint-systems-${cp.id}`}
-              className="motion-disclosure-enter ml-7 mt-3"
-            >
-              <DailySystemList checkpointId={cp.id} />
-            </div>
-          )}
-        </Card>
-      ))}
+          ))}
+        </div>
+      )}
       {showForm ? (
         <Card padding="compact" className="motion-inline-form-enter">
           <CheckpointForm onSave={handleAdd} onCancel={() => setShowForm(false)} />
