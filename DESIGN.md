@@ -33,6 +33,8 @@ Rules: one accent, desaturated at rest, allowed to glow only at meaningful momen
 - Sans (Bricolage Grotesque) is the app's voice: all chrome, headings, controls.
 - Serif (Crimson Pro) is reserved for emotional beats ONLY: sidebar logo, Home greeting, daily focus input, ritual headings/prompts, onboarding welcome, notes content (`.note-prose`), `CardTitle reflective`.
 - Scale: greeting/welcome `text-4xl` (serif) → page titles `text-2xl font-semibold tracking-tight` (via `PageHeader`) → section/card titles `text-lg font-semibold` (via `CardTitle`) → body `text-sm` → captions `text-xs`.
+- Bricolage Grotesque ships real 400/500/600/700 faces; never synthesize a requested UI weight.
+- Notes prose body is sans; prose headings and blockquotes use serif. This is the intended emotional-accent split.
 - Body uses `font-variant-numeric: tabular-nums`. Headings and empty-state titles use `text-balance`.
 
 ## Layout
@@ -41,12 +43,16 @@ Rules: one accent, desaturated at rest, allowed to glow only at meaningful momen
 - `PageHeader` renders every page title + right-aligned action. Title first, actions beside — never actions above title.
 - App-shell splits use the `desk:` breakpoint (68rem / 1088px) — NOT `xl:` (1280px is wider than the default 1200px window; layouts gated on it never render). Tauri window: 1200×800 default, 800×600 min.
 - Card padding: `md` (p-6, default), `compact` (px-4 py-3), `none` — via the `padding` prop, never className overrides.
+- Radius primitives are micro 4px, small 10px, medium 12px, and large 16px. Input/button/card aliases map to small/medium/large during migration.
+- Repeated 20px interactive-card/section insets use `--spacing-card-comfortable`; Card defaults remain 24px and compact remains 16px × 12px.
+- Support rails use compact 16rem or standard 18rem. Do not introduce near-neighbor rail widths.
 
 ## Depth
 
 - Elevation ladder: bg → surface (+border) → surface-elevated (+border +`shadow-lift`).
 - `shadow-lift` is the only drop shadow (theme-tinted, defined in `@theme inline`). Generic black `shadow-lg`/`hover:shadow-lg` are banned.
 - Glass (`@utility glass`) is allowed in SearchPalette only (enforced).
+- `shadow-lift` is the only drop-shadow token. Primary buttons have no drop shadow.
 
 ## Motion
 
@@ -66,7 +72,8 @@ Vocabulary in `src/index.css`, enforced by `scripts/check-motion-contract.mjs`:
 | motion-sortable-item | drag pickup + sortable list reordering |
 | pressable | every clickable (scale 0.98 on press) |
 
-Rules: durations only 120/180/220ms tokens (+500ms glow, 1.1s skeleton loop); easing only the two `--motion-ease-*` tokens; NO `animation-delay` (no staggering — a standing decision); NO `transition-all`; NO whole-view fades inside `src/views/`; every `.motion-*` class must appear in the reduced-motion block; hover color changes always carry `transition-colors duration-200`.
+- Routine interaction motion uses 120/180/220ms and standard/emphasized easing only. Glow 500ms, skeleton 1.1s, and reduced-motion fallbacks remain named exceptions.
+- Rules: durations only 120/180/220ms tokens (+500ms glow, 1.1s skeleton loop); easing only the two `--motion-ease-*` tokens; NO `animation-delay` (no staggering — a standing decision); NO `transition-all`; NO whole-view fades inside `src/views/`; every `.motion-*` class must appear in the reduced-motion block; hover color changes always carry `transition-colors duration-200`.
 
 Sortable transforms use `motion-sortable-item`; the active item drops transform interpolation so it follows the pointer directly, while peer movement, pickup opacity, surface, and elevation use the named tokens.
 
