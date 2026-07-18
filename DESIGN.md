@@ -31,7 +31,7 @@ Rules: one accent, desaturated at rest, allowed to glow only at meaningful momen
 ## Typography
 
 - Sans (Bricolage Grotesque) is the app's voice: all chrome, headings, controls.
-- Serif (Crimson Pro) is reserved for emotional beats ONLY: sidebar logo, Home greeting, daily focus input, ritual headings/prompts, onboarding welcome, notes content (`.note-prose`), `CardTitle reflective`.
+- Serif (Crimson Pro) is reserved for emotional beats ONLY: sidebar logo, Home greeting, daily focus input, ritual headings/prompts, onboarding welcome, notes content (`.note-prose`).
 - Scale: greeting/welcome `text-4xl` (serif) → page titles `text-2xl font-semibold tracking-tight` (via `PageHeader`) → section/card titles `text-lg font-semibold` (via `CardTitle`) → body `text-sm` → captions `text-xs`.
 - Bricolage Grotesque ships real 400/500/600/700 faces; never synthesize a requested UI weight.
 - Notes prose body is sans; prose headings and blockquotes use serif. This is the intended emotional-accent split.
@@ -43,7 +43,7 @@ Rules: one accent, desaturated at rest, allowed to glow only at meaningful momen
 - `PageHeader` renders every page title + right-aligned action. Title first, actions beside — never actions above title.
 - App-shell splits use the `desk:` breakpoint (68rem / 1088px) — NOT `xl:` (1280px is wider than the default 1200px window; layouts gated on it never render). Tauri window: 1200×800 default, 800×600 min.
 - Card padding: `md` (p-6, default), `compact` (px-4 py-3), `none` — via the `padding` prop, never className overrides.
-- Radius primitives are micro 4px, small 10px, medium 12px, and large 16px. Input/button/card aliases map to small/medium/large during migration.
+- Radius primitives: `rounded-full` is reserved for shape semantics (pills, avatars, indicators); `rounded-micro` (4px) is pure detail geometry (bars, checkboxes, skeleton glints). Standard controls consume `rounded-sm`/`rounded-md`/`rounded-lg` through their component aliases (`--radius-input`, `--radius-button`, `--radius-card`) — never applied directly in TSX. Never write a bare `rounded` class.
 - Repeated 20px interactive-card/section insets use `--spacing-card-comfortable`; Card defaults remain 24px and compact remains 16px × 12px.
 - Support rails use compact 16rem or standard 18rem. Do not introduce near-neighbor rail widths.
 
@@ -131,4 +131,9 @@ One global accent outline (`:focus-visible`, index.css) — never stack Tailwind
 1. `check-contrast.mjs` — pins palette hexes + AA contrast.
 2. `check-ui-patterns.mjs` — bans transition-all, stray glass, universal fades, hover:shadow-lg, ring stacking, undefined color-token classes.
 3. `check-motion-contract.mjs` — motion vocabulary + reduced-motion completeness + no animation-delay.
-Run before every merge. Extend the scripts when adding vocabulary — the contract is the design system's test suite.
+4. `check:identity` — native mark and rain scrims match theme identity.
+5. `check:tokens` — production source contains no raw UI colors, noncanonical shadows, semantic `/N` color classes, bare radii, or arbitrary type sizes.
+
+Raw colors are permitted only in `src/index.css`, the documented `rainScene.ts` artwork, and the native SVG guarded by `check:identity`. Tests may mention forbidden classes only to assert their absence. New exceptions require updating this document and a dedicated mechanical check; never add a silent allowlist entry.
+
+Run `npm run check` before every merge. Extend the scripts when adding vocabulary — the contract is the design system's test suite.
