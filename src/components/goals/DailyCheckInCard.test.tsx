@@ -1,36 +1,98 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as dailySystemsRepo from "../../db/repositories/daily_systems";
 import { DailyCheckInCard } from "./DailyCheckInCard";
 
 vi.mock("../../db/repositories/daily_systems", () => ({
-  getActiveDailySystems: vi.fn().mockResolvedValue([
-    { id: 1, title: "Write", level_a: "2 hours", level_b: "1 hour", level_c: "15 min", sort_order: 0, goal_id: 9, created_at: "2026-01-01T00:00:00Z" },
-  ]),
-  getTodayLog: vi.fn().mockResolvedValue(null),
-  getEngagedCountForDate: vi.fn().mockResolvedValue(0),
+  getActiveDailySystems: vi.fn(),
+  getTodayLog: vi.fn(),
+  getEngagedCountForDate: vi.fn(),
   logDailyLevel: vi.fn(),
   clearDailyLevel: vi.fn(),
 }));
 
-describe("DailyCheckInCard ARIA", () => {
-  it("groups buttons under a group named <title> level", async () => {
-    render(<DailyCheckInCard />);
+const system = {
+  id: 1,
+  checkpoint_goal_id: 9,
+  title: "Write",
+  level_a: "2 hours",
+  level_b: "1 hour",
+  level_c: "15 min",
+  active: 1 as const,
+  created_at: "2026-01-01T00:00:00Z",
+};
 
-    const group = await screen.findByRole("group", { name: "Write level" });
-    expect(group).toBeInTheDocument();
-
-    const buttons = group.querySelectorAll("button");
-    expect(buttons).toHaveLength(3);
-    expect(buttons[0]).toHaveAttribute("aria-pressed", "false");
-    expect(buttons[1]).toHaveAttribute("aria-pressed", "false");
-    expect(buttons[2]).toHaveAttribute("aria-pressed", "false");
+describe("DailyCheckInCard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(dailySystemsRepo.getActiveDailySystems).mockResolvedValue([system]);
+    vi.mocked(dailySystemsRepo.getTodayLog).mockResolvedValue(null);
+    vi.mocked(dailySystemsRepo.getEngagedCountForDate).mockResolvedValue(0);
+    vi.mocked(dailySystemsRepo.logDailyLevel).mockResolvedValue(undefined);
+    vi.mocked(dailySystemsRepo.clearDailyLevel).mockResolvedValue(undefined);
   });
 
-  it("each button has an accessible name containing level and description", async () => {
+  it("orients the ritual and progressively discloses each system", async () => {
     render(<DailyCheckInCard />);
 
-    expect(await screen.findByRole("button", { name: /A.*2 hours/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /B.*1 hour/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /C.*15 min/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Daily check-in" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Choose the effort level you completed today."),
+    ).toBeInTheDocument();
+    const summary = screen.getByText("Write").closest("summary");
+    expect(summary).not.toBeNull();
+    expect(summary).toHaveTextContent("Not logged");
+    expect(screen.getByRole("group", { name: "Write level" })).toBeInTheDocument();
+  });
+
+  it("disables one system while saving and announces success", async () => {
+    let resolveWrite: (() => void) | undefined;
+    vi.mocked(dailySystemsRepo.logDailyLevel).mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveWrite = resolve;
+      }),
+    );
+    render(<DailyCheckInCard />);
+
+    const levelB = await screen.findByRole("button", { name: /B.*1 hour/ });
+    fireEvent.click(levelB);
+    expect(levelB).toBeDisabled();
+    expect(levelB).toHaveAttribute("aria-busy", "true");
+    expect(levelB).toHaveAttribute("aria-pressed", "true");
+
+    resolveWrite?.();
+    expect(await screen.findByText("Logged B for Write.")).toBeInTheDocument();
+    expect(levelB).toBeEnabled();
+  });
+
+  it("restores the prior choice and shows an actionable error on failure", async () => {
+    vi.mocked(dailySystemsRepo.logDailyLevel).mockRejectedValue(
+      new Error("write failed"),
+    );
+    render(<DailyCheckInCard />);
+
+    const levelA = await screen.findByRole("button", { name: /A.*2 hours/ });
+    fireEvent.click(levelA);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't save Write. Try again.",
+    );
+    expect(levelA).toHaveAttribute("aria-pressed", "false");
+    expect(levelA).toBeEnabled();
+  });
+
+  it("retries an initial load failure", async () => {
+    vi.mocked(dailySystemsRepo.getActiveDailySystems)
+      .mockRejectedValueOnce(new Error("read failed"))
+      .mockResolvedValueOnce([system]);
+    render(<DailyCheckInCard />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't load daily check-in.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Daily check-in" })).toBeInTheDocument();
+    });
   });
 });
