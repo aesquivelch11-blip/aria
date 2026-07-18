@@ -37,7 +37,7 @@ describe("NoteListItem active state", () => {
       <NoteListItem note={makeNote("hello")} isActive={true} onClick={() => {}} />,
     );
     const button = container.querySelector("button");
-    expect(button).toHaveClass("bg-accent/15", "pressable");
+    expect(button).toHaveClass("bg-accent-surface-selected", "pressable");
     expect(button).not.toHaveClass("border-l-accent");
     expect(button?.className).not.toContain("border-l-2");
   });
@@ -47,7 +47,7 @@ describe("NoteListItem active state", () => {
       <NoteListItem note={makeNote("hello")} isActive={false} onClick={() => {}} />,
     );
     const button = container.querySelector("button");
-    expect(button).not.toHaveClass("bg-accent/15");
+    expect(button).not.toHaveClass("bg-accent-surface-selected");
   });
 });
 

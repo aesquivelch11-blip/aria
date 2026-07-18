@@ -39,7 +39,7 @@ export function RitualLauncher() {
   return (
     <section aria-label="Goal reviews" className="space-y-3">
       {showMonthlyPrompt && (
-        <div className="rounded-card border border-accent/30 bg-accent/10 p-4">
+        <div className="rounded-card border border-accent-border-subtle bg-accent-surface-selected p-4">
           <div className="flex items-center gap-2">
             <Bell aria-hidden="true" size={16} strokeWidth={1.5} className="text-accent" />
             <span className="text-sm text-text">It's the last Friday of the month — time for a check-in.</span>

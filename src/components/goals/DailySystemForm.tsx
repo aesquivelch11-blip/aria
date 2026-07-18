@@ -28,7 +28,7 @@ export function DailySystemForm({ onSave, onCancel }: DailySystemFormProps) {
   return (
     <div className="space-y-3">
       {discardDialog}
-      <div className="rounded-button border border-accent/20 bg-accent/5 p-2">
+      <div className="rounded-button border border-accent-border-subtle bg-accent-surface-subtle p-2">
         <p className="text-xs text-text-secondary">
           Daily Systems are the simplest daily actions that compound. A=ambitious, B=base, C=minimum viable.
           On great days hit A, on bad days hit C. Anything above zero compounds.

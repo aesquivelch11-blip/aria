@@ -35,9 +35,9 @@ export function MissionForm({ initial, onSave, onCancel }: MissionFormProps) {
   return (
     <div className="space-y-4">
       {discardDialog}
-      <div className="rounded-button border border-accent/20 bg-accent/5 p-3">
+      <div className="rounded-button border border-accent-border-subtle bg-accent-surface-subtle p-3">
         <p className="text-xs text-text-secondary">
-          A Mission is an infinite life direction — you don't reach it, you live it.
+          A Mission is an infinite life direction ??? you don't reach it, you live it.
           Example: "To build and maintain my fitness and vitality."
         </p>
       </div>

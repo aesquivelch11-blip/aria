@@ -23,7 +23,7 @@ export function CheckpointForm({ onSave, onCancel }: CheckpointFormProps) {
   return (
     <div className="space-y-3">
       {discardDialog}
-      <div className="rounded-button border border-accent/20 bg-accent/5 p-2">
+      <div className="rounded-button border border-accent-border-subtle bg-accent-surface-subtle p-2">
         <p className="text-xs text-text-secondary">
           Checkpoints are the campsites on the climb. Work backwards from your Big Goal to find them.
         </p>

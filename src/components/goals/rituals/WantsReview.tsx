@@ -55,7 +55,7 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
         <IconButton label="Close" onClick={requestDiscard} icon={<X size={18} />} />
       </div>
 
-      <div className="rounded-card border border-accent/20 bg-accent/5 p-4">
+      <div className="rounded-card border border-accent-border-subtle bg-accent-surface-subtle p-4">
         <p className="text-sm text-text-secondary">
           List your current wants and attachments — the things you find yourself craving.
           For each, decide: <strong>keep</strong> (it serves you), <strong>release</strong> (let it go), or <strong>reframe</strong> (shift from extrinsic to intrinsic).

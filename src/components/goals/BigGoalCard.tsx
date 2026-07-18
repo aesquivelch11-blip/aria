@@ -53,7 +53,7 @@ export function BigGoalCard({
       )}
 
       {goal.next_checkpoint_title && (
-        <div className="mt-4 rounded-button bg-accent/5 px-3 py-2">
+        <div className="mt-4 rounded-button bg-accent-surface-subtle px-3 py-2">
           <p className="text-xs font-medium text-accent">Next move</p>
           <p className="mt-0.5 text-sm text-text">{goal.next_checkpoint_title}</p>
         </div>
@@ -74,7 +74,7 @@ export function BigGoalCard({
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={onTogglePlan}
-          className="pressable inline-flex items-center gap-1 rounded-button px-2 py-1 text-sm font-medium text-accent transition-colors duration-[var(--motion-duration-base)] hover:bg-accent/5 hover:text-accent-hover"
+          className="pressable inline-flex items-center gap-1 rounded-button px-2 py-1 text-sm font-medium text-accent transition-colors duration-[var(--motion-duration-base)] hover:bg-accent-surface-subtle hover:text-accent-hover"
         >
           <ChevronRight
             aria-hidden="true"

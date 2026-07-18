@@ -52,11 +52,11 @@ function KanbanColumn({ column, tasks, onTaskClick }: { column: (typeof COLUMNS)
       data-over={isOver || undefined}
       className={cn(
         "min-h-[200px] rounded-card border border-border bg-surface p-3 transition-colors duration-[var(--motion-duration-base)]",
-        isOver && "border-accent/60 bg-accent/5",
+        isOver && "border-accent-border-hover bg-accent-surface-subtle",
       )}
     >
       <h4 className="mb-3 text-xs font-medium uppercase tracking-wide text-text-tertiary">
-        {column.label} <span className="text-text-tertiary/50">({tasks.length})</span>
+        {column.label} <span className="text-text-disabled">({tasks.length})</span>
       </h4>
       <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
         <div className="space-y-2">

@@ -123,7 +123,7 @@ export function TaskItem({
             {tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent"
+                className="rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent"
               >
                 {tag}
               </span>

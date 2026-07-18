@@ -86,7 +86,7 @@ export function NoteToolbar({ editor, onEditLink }: NoteToolbarProps) {
       role="toolbar"
       aria-label="Note formatting"
       onKeyDown={handleKeyDown}
-      className="flex flex-wrap items-center gap-1 border-b border-border bg-surface/95 px-3 py-2"
+      className="flex flex-wrap items-center gap-1 border-b border-border bg-surface-overlay px-3 py-2"
     >
       <div className="flex items-center gap-1">
         <ToolbarButton label="Heading 1" text="H1" hint="Ctrl+Alt+1" tabIndex={0} active={editor.isActive("heading", { level: 1 })} onRun={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} />
@@ -102,7 +102,7 @@ export function NoteToolbar({ editor, onEditLink }: NoteToolbarProps) {
       </div>
       <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
       <div className="flex items-center gap-1">
-        <ToolbarButton label="Bullet list" text="• List" active={editor.isActive("bulletList")} onRun={() => editor.chain().focus().toggleBulletList().run()} />
+        <ToolbarButton label="Bullet list" text="??? List" active={editor.isActive("bulletList")} onRun={() => editor.chain().focus().toggleBulletList().run()} />
         <ToolbarButton label="Numbered list" text="1. List" active={editor.isActive("orderedList")} onRun={() => editor.chain().focus().toggleOrderedList().run()} />
         <ToolbarButton label="Task list" text="Tasks" active={editor.isActive("taskList")} onRun={() => editor.chain().focus().toggleTaskList().run()} />
       </div>

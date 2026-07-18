@@ -123,6 +123,9 @@
   --color-danger-border: color-mix(in srgb, var(--danger) 35%, transparent);
   --color-warning-surface: color-mix(in srgb, var(--warning) 12%, transparent);
   --color-warning-border: color-mix(in srgb, var(--warning) 35%, transparent);
+  --color-surface-overlay: color-mix(in srgb, var(--surface) 95%, transparent);
+  --color-text-disabled: color-mix(in srgb, var(--text-tertiary) 50%, transparent);
+  --color-border-muted: color-mix(in srgb, var(--border) 60%, transparent);
 
   /* Layered, theme-tinted elevation. Replaces generic black box-shadows. */
   --shadow-lift: 0 2px 6px -2px var(--shadow), 0 16px 40px -12px var(--shadow-ambient);

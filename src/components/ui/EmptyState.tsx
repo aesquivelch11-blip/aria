@@ -14,7 +14,7 @@ interface EmptyStateProps {
 export function EmptyState({ icon: Icon, title, description, actionLabel, onAction, className }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center justify-center py-12 text-center", className)}>
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent/10">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent-surface-selected">
         <Icon size={22} strokeWidth={1.5} className="text-accent" />
       </div>
       <h3 className="mb-1 text-base font-semibold text-text text-balance">{title}</h3>

@@ -232,7 +232,7 @@ export function SearchPalette({
                         className={cn(
                           "flex w-full items-center gap-3 rounded-button px-3 py-2 text-left transition-colors",
                           index === selectedIndex
-                            ? "bg-accent/10"
+                            ? "bg-accent-surface-selected"
                             : "hover:bg-surface-elevated",
                         )}
                       >

@@ -20,7 +20,7 @@ export function GuidancePanel({
   const examples = category ? getExampleGoals(category) : [];
 
   return (
-    <div className="rounded-button border border-accent/20 bg-accent/5 p-3">
+    <div className="rounded-button border border-accent-border-subtle bg-accent-surface-subtle p-3">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -50,7 +50,7 @@ export function GuidancePanel({
       </div>
 
       {expanded && (
-        <div id="goal-writing-guidance" className="motion-disclosure-enter mt-3 border-t border-accent/20 pt-3">
+        <div id="goal-writing-guidance" className="motion-disclosure-enter mt-3 border-t border-accent-border-subtle pt-3">
           <p className="text-xs text-text-secondary">
             Good proxy goals point toward a direction. Check yours against these three criteria:
           </p>
@@ -71,7 +71,7 @@ export function GuidancePanel({
             ))}
           </div>
           {examples.length > 0 && (
-            <div className="mt-3 border-t border-accent/20 pt-3">
+            <div className="mt-3 border-t border-accent-border-subtle pt-3">
               <p className="text-xs font-medium text-text">Examples for {category}</p>
               <ul className="mt-1 space-y-1">
                 {examples.map((goal) => (

@@ -85,7 +85,7 @@ export function CalendarEventList({
       {result && (
         <div aria-live="polite" className="mb-4 flex flex-wrap items-center gap-2 text-xs">
           {result.issue === "offline" && (
-            <span className="rounded-full bg-warning/10 px-2 py-1 text-warning">
+            <span className="rounded-full bg-warning-surface px-2 py-1 text-warning">
               Offline · showing cached events
             </span>
           )}
@@ -98,7 +98,7 @@ export function CalendarEventList({
       )}
 
       {result?.issue === "auth-expired" && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-button border border-warning/40 bg-warning/5 p-3">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-button border border-warning-border bg-warning-surface p-3">
           <p className="text-sm text-warning">Google Calendar needs to be reconnected.</p>
           <Button
             variant="secondary"

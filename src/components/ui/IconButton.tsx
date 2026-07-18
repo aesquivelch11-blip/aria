@@ -22,7 +22,7 @@ export function IconButton({
     "inline-flex items-center justify-center rounded-button transition-colors duration-[var(--motion-duration-base)] pressable";
   const variants: Record<IconButtonVariant, string> = {
     ghost: "text-text-tertiary hover:text-text",
-    danger: "text-text-tertiary hover:text-danger hover:bg-danger/10",
+    danger: "text-text-tertiary hover:text-danger hover:bg-danger-surface",
   };
   const sizes: Record<IconButtonSize, string> = {
     sm: "h-8 w-8",

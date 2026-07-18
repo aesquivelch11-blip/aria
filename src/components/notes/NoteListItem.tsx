@@ -33,7 +33,7 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
       onClick={onClick}
       className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-[var(--motion-duration-base)] pressable ${
         isActive
-          ? "border border-border bg-accent/15"
+          ? "border border-border bg-accent-surface-selected"
           : "border border-transparent hover:bg-surface-elevated"
       }`}
     >
@@ -49,7 +49,7 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
           {preview}
         </p>
         {projectName && (
-          <span className="max-w-28 truncate rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">
+          <span className="max-w-28 truncate rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent">
             {projectName}
           </span>
         )}

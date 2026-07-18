@@ -110,7 +110,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
                 "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-[var(--motion-duration-base)] pressable",
                 expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
                 isActive
-                  ? "bg-accent/10 text-accent"
+                  ? "bg-accent-surface-selected text-accent"
                   : "text-text-secondary hover:bg-surface-elevated hover:text-text",
               )}
             >
@@ -138,7 +138,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
             "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-[var(--motion-duration-base)] pressable",
             expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
             activeView === "settings"
-              ? "bg-accent/10 text-accent"
+              ? "bg-accent-surface-selected text-accent"
               : "text-text-secondary hover:bg-surface-elevated hover:text-text",
           )}
         >
