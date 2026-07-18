@@ -148,6 +148,42 @@ describe("TaskItem", () => {
     }
   });
 
+  it("shows overdue metadata in compact mode when explicitly requested", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 6, 17, 9, 0));
+
+    render(
+      <TaskItem
+        task={{ ...task, due_date: "2026-07-15" }}
+        onToggleComplete={vi.fn()}
+        onClick={vi.fn()}
+        compact
+        showDueMetadata
+      />,
+    );
+
+    expect(screen.getByText("Jul 15")).toHaveClass("text-warning");
+    vi.useRealTimers();
+  });
+
+  it("disables both row actions while the task write is pending", () => {
+    render(
+      <TaskItem
+        task={task}
+        onToggleComplete={vi.fn()}
+        onClick={vi.fn()}
+        pending
+      />,
+    );
+
+    const row = screen.getByTestId("task-item-7");
+    expect(row).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Mark as done" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Open task: Write accessibility plan" }),
+    ).toBeDisabled();
+  });
+
   describe("local date handling", () => {
     beforeEach(() => {
       vi.useFakeTimers();

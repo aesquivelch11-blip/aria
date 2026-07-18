@@ -9,6 +9,8 @@ interface TaskItemProps {
   onToggleComplete: (id: number) => void;
   onClick: (task: Task) => void;
   compact?: boolean;
+  showDueMetadata?: boolean;
+  pending?: boolean;
   dragHandle?: ReactNode;
 }
 
@@ -38,7 +40,15 @@ function parseTags(tags: string): string[] {
   try { const parsed = JSON.parse(tags); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
 }
 
-export function TaskItem({ task, onToggleComplete, onClick, compact = false, dragHandle }: TaskItemProps) {
+export function TaskItem({
+  task,
+  onToggleComplete,
+  onClick,
+  compact = false,
+  showDueMetadata = false,
+  pending = false,
+  dragHandle,
+}: TaskItemProps) {
   const dueInfo = formatDueDate(task.due_date, task.due_time);
   const tags = parseTags(task.tags);
   const isCompleted = task.completed === 1;
@@ -50,16 +60,20 @@ export function TaskItem({ task, onToggleComplete, onClick, compact = false, dra
 
   return (
     <div
+      data-testid={`task-item-${task.id}`}
+      aria-busy={pending || undefined}
       className={cn(
         "group flex items-start gap-3 rounded-button px-3 py-3 transition-colors duration-200 hover:bg-surface-elevated",
         compact && "py-2",
+        pending && "opacity-70",
       )}
     >
       {dragHandle}
       <button
         type="button"
         onClick={() => onToggleComplete(task.id)}
-        className="mt-0.5 flex h-[28px] w-[28px] flex-shrink-0 items-center justify-center rounded-full transition-colors duration-200 pressable"
+        disabled={pending}
+        className="mt-0.5 flex h-[28px] w-[28px] flex-shrink-0 items-center justify-center rounded-full transition-colors duration-200 pressable disabled:cursor-wait"
         aria-label={isCompleted ? "Mark as not done" : "Mark as done"}
         aria-pressed={isCompleted}
       >
@@ -81,7 +95,8 @@ export function TaskItem({ task, onToggleComplete, onClick, compact = false, dra
       <button
         type="button"
         onClick={() => onClick(task)}
-        className="flex min-w-0 flex-1 flex-col items-start rounded-button text-left pressable"
+        disabled={pending}
+        className="flex min-w-0 flex-1 flex-col items-start rounded-button text-left pressable disabled:cursor-wait"
         aria-label={`Open task: ${task.title}`}
       >
         <span
@@ -92,7 +107,7 @@ export function TaskItem({ task, onToggleComplete, onClick, compact = false, dra
         >
           {task.title}
         </span>
-        {!compact && (
+        {(!compact || showDueMetadata) && (
           <span className="mt-1 flex flex-wrap items-center gap-2">
             {dueInfo.label && (
               <span
