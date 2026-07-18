@@ -166,7 +166,7 @@ textarea:focus-visible,
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   color: var(--text);
-  transition: border-color 200ms var(--motion-ease-standard);
+  transition: border-color var(--motion-duration-base) var(--motion-ease-standard);
 }
 
 @utility field-label {
