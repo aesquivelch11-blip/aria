@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, X, Check, Lightbulb } from "lucide-react";
-import { cn } from "../../lib/utils";
+import { Check, ChevronRight, Lightbulb, X } from "lucide-react";
 import { IconButton } from "../ui/IconButton";
 import { PROXY_GOAL_CRITERIA, getExampleGoals } from "../../lib/goalGuidance";
 
@@ -9,54 +8,77 @@ interface GuidancePanelProps {
   storageKey?: string;
 }
 
-export function GuidancePanel({ category, storageKey = "guidance-big-goal-dismissed" }: GuidancePanelProps) {
+export function GuidancePanel({
+  category,
+  storageKey = "guidance-big-goal-dismissed",
+}: GuidancePanelProps) {
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(storageKey) === "true");
-  const [showExamples, setShowExamples] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   if (dismissed) return null;
 
+  const examples = category ? getExampleGoals(category) : [];
+
   return (
-    <div className="rounded-card border border-accent/20 bg-accent/5 p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Lightbulb size={14} strokeWidth={1.5} className="text-accent" />
-          <span className="text-xs font-medium text-accent">Goal Writing Guide</span>
-        </div>
-        <IconButton label="Dismiss" onClick={() => { setDismissed(true); localStorage.setItem(storageKey, "true"); }} icon={<X size={14} />} />
+    <div className="rounded-button border border-accent/20 bg-accent/5 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="goal-writing-guidance"
+          onClick={() => setExpanded((open) => !open)}
+          className="pressable inline-flex items-center gap-2 rounded-button px-1 py-0.5 text-left text-sm font-medium text-text transition-colors duration-200 hover:text-accent"
+        >
+          <Lightbulb aria-hidden="true" size={14} strokeWidth={1.5} className="text-accent" />
+          Need help shaping this goal?
+          <ChevronRight
+            aria-hidden="true"
+            size={14}
+            data-open={expanded ? "true" : "false"}
+            className="motion-disclosure-icon"
+          />
+        </button>
+        <IconButton
+          label="Dismiss goal-writing help"
+          size="sm"
+          onClick={() => {
+            setDismissed(true);
+            localStorage.setItem(storageKey, "true");
+          }}
+          icon={<X aria-hidden="true" size={14} />}
+        />
       </div>
 
-      <p className="mb-3 text-xs text-text-secondary">
-        Good proxy goals point toward a direction. Check yours against these three criteria:
-      </p>
-
-      <div className="space-y-2">
-        {PROXY_GOAL_CRITERIA.map((c) => (
-          <div key={c.name} className="rounded-button bg-surface/50 p-2">
-            <p className="text-xs font-medium text-text">{c.name}</p>
-            <p className="text-xs text-text-secondary">{c.description}</p>
-            <div className="mt-1 flex gap-3 text-xs">
-              <span className="flex items-center gap-1 text-success"><Check size={10} />{c.good}</span>
-              <span className="flex items-center gap-1 text-text-tertiary"><X size={10} />{c.bad}</span>
-            </div>
+      {expanded && (
+        <div id="goal-writing-guidance" className="motion-disclosure-enter mt-3 border-t border-accent/20 pt-3">
+          <p className="text-xs text-text-secondary">
+            Good proxy goals point toward a direction. Check yours against these three criteria:
+          </p>
+          <div className="mt-3 divide-y divide-border">
+            {PROXY_GOAL_CRITERIA.map((criterion) => (
+              <div key={criterion.name} className="py-2 first:pt-0 last:pb-0">
+                <p className="text-xs font-medium text-text">{criterion.name}</p>
+                <p className="text-xs text-text-secondary">{criterion.description}</p>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <span className="flex items-center gap-1 text-success">
+                    <Check aria-hidden="true" size={10} />{criterion.good}
+                  </span>
+                  <span className="flex items-center gap-1 text-text-tertiary">
+                    <X aria-hidden="true" size={10} />{criterion.bad}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-
-      {category && getExampleGoals(category).length > 0 && (
-        <div className="mt-3">
-          <button
-            onClick={() => setShowExamples(!showExamples)}
-            className="flex items-center gap-1 text-xs text-accent transition-colors duration-200 hover:text-accent-hover"
-          >
-            {showExamples ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            Need help? See example goals for {category}
-          </button>
-          {showExamples && (
-            <ul className="mt-2 space-y-1">
-              {getExampleGoals(category).map((g) => (
-                <li key={g} className="text-xs text-text-secondary">— {g}</li>
-              ))}
-            </ul>
+          {examples.length > 0 && (
+            <div className="mt-3 border-t border-accent/20 pt-3">
+              <p className="text-xs font-medium text-text">Examples for {category}</p>
+              <ul className="mt-1 space-y-1">
+                {examples.map((goal) => (
+                  <li key={goal} className="text-xs text-text-secondary">— {goal}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}
