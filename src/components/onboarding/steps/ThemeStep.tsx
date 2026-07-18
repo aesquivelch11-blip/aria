@@ -14,20 +14,20 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
       <div className="mb-6 flex justify-center gap-4" role="radiogroup" aria-label="Theme">
         <button role="radio" aria-checked={theme === "dark"} onClick={() => setTheme("dark")}
           className={cn("rounded-card border-2 p-6 transition-colors duration-200", theme === "dark" ? "border-accent" : "border-border")}>
-          <div className="mb-3 h-20 w-32 rounded-input" style={{ background: "#171917" }}>
+          <div data-theme-preview="dark" className="mb-3 h-20 w-32 rounded-input bg-bg">
             <div className="flex h-full flex-col justify-end p-2">
-              <div className="mb-1 h-2 w-16 rounded bg-[#39403b]" />
-              <div className="h-2 w-10 rounded bg-[#9fc0ad]" />
+              <div className="mb-1 h-2 w-16 rounded bg-border" />
+              <div className="h-2 w-10 rounded bg-accent" />
             </div>
           </div>
           <span className="text-sm text-text">Dark</span>
         </button>
         <button role="radio" aria-checked={theme === "light"} onClick={() => setTheme("light")}
           className={cn("rounded-card border-2 p-6 transition-colors duration-200", theme === "light" ? "border-accent" : "border-border")}>
-          <div className="mb-3 h-20 w-32 rounded-input" style={{ background: "#f3f4f2" }}>
+          <div data-theme-preview="light" className="mb-3 h-20 w-32 rounded-input bg-bg">
             <div className="flex h-full flex-col justify-end p-2">
-              <div className="mb-1 h-2 w-16 rounded bg-[#d8ded9]" />
-              <div className="h-2 w-10 rounded bg-[#47695a]" />
+              <div className="mb-1 h-2 w-16 rounded bg-border" />
+              <div className="h-2 w-10 rounded bg-accent" />
             </div>
           </div>
           <span className="text-sm text-text">Light</span>

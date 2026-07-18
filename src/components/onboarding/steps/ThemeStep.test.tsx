@@ -1,7 +1,15 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider, useTheme } from "../../../stores/theme";
 import { ThemeStep } from "./ThemeStep";
+
+// ponytail: vitest strips import.meta.url, resolve from project root instead
+const themeStepSource = readFileSync(
+  resolve(process.cwd(), "src/components/onboarding/steps/ThemeStep.tsx"),
+  "utf8",
+);
 
 function renderWithTheme() {
   return render(
@@ -45,5 +53,22 @@ describe("ThemeStep ARIA", () => {
     renderWithTheme();
     const checkbox = screen.getByRole("checkbox");
     expect(checkbox).toBeChecked();
+  });
+
+  it("renders both previews from scoped semantic tokens", () => {
+    const { container } = renderWithTheme();
+    const darkPreview = container.querySelector('[data-theme-preview="dark"]');
+    const lightPreview = container.querySelector('[data-theme-preview="light"]');
+
+    expect(darkPreview).toHaveClass("bg-bg");
+    expect(lightPreview).toHaveClass("bg-bg");
+    expect(darkPreview?.querySelector(".bg-border")).not.toBeNull();
+    expect(darkPreview?.querySelector(".bg-accent")).not.toBeNull();
+    expect(lightPreview?.querySelector(".bg-border")).not.toBeNull();
+    expect(lightPreview?.querySelector(".bg-accent")).not.toBeNull();
+  });
+
+  it("contains no literal preview colors", () => {
+    expect(themeStepSource).not.toMatch(/#[0-9a-f]{6}/i);
   });
 });
