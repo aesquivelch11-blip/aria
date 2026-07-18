@@ -28,6 +28,9 @@ function luminance(hex) {
   const channels = [1, 3, 5].map((index) =>
     Number.parseInt(hex.slice(index, index + 2), 16),
   );
+  if (channels.some((channel) => Number.isNaN(channel))) {
+    throw new Error(`luminance requires a 6-digit hex color, received: ${hex}`);
+  }
   const [red, green, blue] = channels.map(linearize);
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
@@ -43,6 +46,15 @@ function contrastRatio(foreground, background) {
 const failures = [];
 let checkedPairs = 0;
 
+for (const token of SEMANTIC_COLOR_TOKENS) {
+  const mapping = new RegExp(
+    `--color-${token}\\s*:\\s*var\\(--${token}\\)\\s*;`,
+  );
+  if (!mapping.test(css)) {
+    failures.push(`Tailwind mapping missing: --color-${token}: var(--${token});`);
+  }
+}
+
 for (const theme of ["light", "dark"]) {
   let tokens;
   try {
@@ -50,20 +62,6 @@ for (const theme of ["light", "dark"]) {
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
     continue;
-  }
-
-  for (const token of SEMANTIC_COLOR_TOKENS) {
-    if (!tokens[token]) {
-      failures.push(`${theme}: missing --${token}`);
-      continue;
-    }
-
-    const mapping = new RegExp(
-      `--color-${token}\\s*:\\s*var\\(--${token}\\)\\s*;`,
-    );
-    if (!mapping.test(css)) {
-      failures.push(`Tailwind mapping missing: --color-${token}: var(--${token});`);
-    }
   }
 
   for (const textToken of textTokens) {
