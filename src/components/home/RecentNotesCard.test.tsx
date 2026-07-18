@@ -1,0 +1,64 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Note } from "../../db/types";
+import * as metaRepo from "../../db/repositories/meta";
+import * as notesRepo from "../../db/repositories/notes";
+import { RecentNotesCard } from "./RecentNotesCard";
+
+vi.mock("../../db/repositories/meta", () => ({ getMeta: vi.fn() }));
+vi.mock("../../db/repositories/notes", () => ({ getRecentNotes: vi.fn() }));
+
+const note: Note = {
+  id: 9,
+  title: "Project ideas",
+  content_markdown: "A useful note about the next release and its constraints.",
+  project_id: null,
+  created_at: "2026-07-14T09:00:00Z",
+  updated_at: "2026-07-16T10:00:00Z",
+};
+
+describe("RecentNotesCard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(metaRepo.getMeta).mockResolvedValue("true");
+    vi.mocked(notesRepo.getRecentNotes).mockResolvedValue([note]);
+  });
+
+  it("reserves a status region while notes load", () => {
+    vi.mocked(metaRepo.getMeta).mockReturnValue(new Promise(() => {}));
+    render(<RecentNotesCard onOpenNote={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveAccessibleName("Loading recent notes");
+  });
+
+  it("honors the hidden preference without loading notes", async () => {
+    vi.mocked(metaRepo.getMeta).mockResolvedValue("false");
+    const { container } = render(<RecentNotesCard onOpenNote={vi.fn()} />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(notesRepo.getRecentNotes).not.toHaveBeenCalled();
+  });
+
+  it("opens the exact note and shows updated-date context", async () => {
+    const onOpenNote = vi.fn();
+    render(<RecentNotesCard onOpenNote={onOpenNote} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open note Project ideas" }),
+    );
+    expect(onOpenNote).toHaveBeenCalledWith(9);
+    expect(screen.getByText("Updated Jul 16")).toBeInTheDocument();
+  });
+
+  it("shows a recoverable error and retries", async () => {
+    vi.mocked(notesRepo.getRecentNotes)
+      .mockRejectedValueOnce(new Error("read failed"))
+      .mockResolvedValueOnce([note]);
+
+    render(<RecentNotesCard onOpenNote={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't load recent notes.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Project ideas")).toBeInTheDocument();
+    expect(notesRepo.getRecentNotes).toHaveBeenCalledTimes(2);
+  });
+});
