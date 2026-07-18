@@ -33,7 +33,7 @@ export function AnnualReview({ onComplete, onCancel }: AnnualReviewProps) {
   const progress = `${step + 1} / ${ANNUAL_REVIEW_QUESTIONS.length}`;
 
   return (
-    <PageContainer className="motion-view-enter">
+    <PageContainer>
       {discardDialog}
       <div className="flex items-center justify-between">
         <div>

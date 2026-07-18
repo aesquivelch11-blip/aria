@@ -48,7 +48,7 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
   };
 
   return (
-    <PageContainer className="motion-view-enter">
+    <PageContainer>
       {discardDialog}
       <div className="flex items-center justify-between">
         <h2 className="font-serif text-2xl text-text">Wants Review</h2>
