@@ -325,6 +325,15 @@ textarea:focus-visible,
   transform: scale(0.98);
 }
 
+@keyframes aria-route-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.motion-route-enter {
+  animation: aria-route-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .motion-overlay-enter,
@@ -334,6 +343,7 @@ textarea:focus-visible,
   .motion-disclosure-enter,
   .motion-task-check-enter,
   .motion-view-enter,
+  .motion-route-enter,
   .motion-icon-swap {
     animation: aria-fade-in 80ms linear both !important;
     transform: none !important;
