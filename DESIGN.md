@@ -87,6 +87,15 @@ Rain-on-the-window scene = the signature. On by default (explicit off honored), 
 
 One global accent outline (`:focus-visible`, index.css) — never stack Tailwind rings (enforced). Every interactive element: visible hover + `pressable` press. Errors: `text-danger` on `bg-danger/10` with `border-danger/40`, inline, no alert() ever. Loading: skeletons matching layout shape. Empty: `EmptyState` with icon + action.
 
+## Component token recipes
+
+- Standard fields use `TextInput`, `TextArea`, or `SelectInput` with explicit `density` and `surface` props. Raw controls are reserved for transparent editor/search/tag inputs, checkboxes/radios, and controls whose structure cannot match the field primitive.
+- Inline status containers use `Notice`; callers own copy, role, and actions.
+- Daily A/B/C choices use `DailyLevelChoice` everywhere.
+- Project and Mission selectable surfaces use `InteractiveCard` with the 20px comfortable inset.
+- Modal/search backdrops and elevated surfaces use `DialogBackdrop` and `DialogSurface`; Search alone adds `glass`.
+- Home/Notes support rails use 18rem; Goals' mission rail uses 16rem.
+
 ## Goals workspace contract
 
 - Mission selection is explicit state: mission controls announce `aria-pressed`, and mission switches replace old goal content with a mission-named loading skeleton.
