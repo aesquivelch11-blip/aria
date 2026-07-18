@@ -1,5 +1,6 @@
 import { useId, useRef, useEffect } from "react";
 import { Button } from "./Button";
+import { DialogBackdrop, DialogSurface } from "./DialogSurface";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -89,19 +90,19 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div
-      className="motion-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-bg/60"
-      onMouseDown={() => {
-        if (!busy) onCancel();
-      }}
-    >
-      <div
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <DialogBackdrop
+        onMouseDown={() => {
+          if (!busy) onCancel();
+        }}
+      />
+      <DialogSurface
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="motion-dialog-enter rounded-card border border-border bg-surface p-6 shadow-lift"
+        className="bg-surface p-6"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2
@@ -121,7 +122,7 @@ export function ConfirmDialog({
             {busy ? "Deleting…" : confirmLabel}
           </Button>
         </div>
-      </div>
+      </DialogSurface>
     </div>
   );
 }

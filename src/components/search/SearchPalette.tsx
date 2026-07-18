@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
 import { search, type SearchResult } from "../../db/repositories/search";
 import { HighlightedSnippet } from "./HighlightedSnippet";
 
@@ -147,17 +148,13 @@ export function SearchPalette({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-scrim backdrop-blur-sm motion-overlay-enter"
-        onMouseDown={onClose}
-      />
-      <div
+      <DialogBackdrop onMouseDown={onClose} />
+      <DialogSurface
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="motion-dialog-enter glass relative w-full max-w-xl rounded-card border border-border shadow-lift"
+        className="glass relative w-full max-w-xl"
         onKeyDown={handleKeyDown}
       >
         <h2 id={titleId} className="sr-only">
@@ -267,7 +264,7 @@ export function SearchPalette({
             })}
           </div>
         </div>
-      </div>
+      </DialogSurface>
     </div>
   );
 }
