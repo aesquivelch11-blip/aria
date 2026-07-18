@@ -32,6 +32,8 @@ type GoalSummary = BigGoal & {
   next_checkpoint_title: string | null;
 };
 
+type MissionSummary = Mission & { goal_count: number };
+
 export function GoalsView({
   initialTarget,
   onInitialTargetHandled,
@@ -39,8 +41,8 @@ export function GoalsView({
   initialTarget?: GoalSearchTarget | null;
   onInitialTargetHandled?: () => void;
 } = {}) {
-  const [missions, setMissions] = useState<(Mission & { goal_count: number })[]>([]);
-  const [selectedMission, setSelectedMission] = useState<(Mission & { goal_count: number }) | null>(null);
+  const [missions, setMissions] = useState<MissionSummary[]>([]);
+  const [selectedMission, setSelectedMission] = useState<MissionSummary | null>(null);
   const [bigGoals, setBigGoals] = useState<GoalSummary[]>([]);
   const [showMissionForm, setShowMissionForm] = useState(false);
   const [editingMission, setEditingMission] = useState<Mission | null>(null);
@@ -55,45 +57,83 @@ export function GoalsView({
   const [missionDeleteBusy, setMissionDeleteBusy] = useState(false);
   const [goalPendingDelete, setGoalPendingDelete] = useState<GoalSummary | null>(null);
   const [goalDeleteBusy, setGoalDeleteBusy] = useState(false);
-  const initialLoadDone = useRef(false);
+  const [goalLoading, setGoalLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const goalRequestIdRef = useRef(0);
 
-  const loadMissions = useCallback(async () => {
+  const loadMissions = useCallback(async (
+    preferredMissionId?: number,
+  ): Promise<MissionSummary[] | null> => {
     setMissionLoadError(null);
     try {
-      const m = await missionsRepo.getMissionsWithGoalCount();
-      setMissions(m);
-      if (m.length > 0 && !initialLoadDone.current) {
-        setSelectedMission(m[0]);
-        initialLoadDone.current = true;
-      }
+      const nextMissions = await missionsRepo.getMissionsWithGoalCount();
+      setMissions(nextMissions);
+      setSelectedMission((current) => {
+        const preferred = preferredMissionId == null
+          ? null
+          : nextMissions.find((mission) => mission.id === preferredMissionId) ?? null;
+        if (preferred) return preferred;
+        if (current) {
+          const preserved = nextMissions.find((mission) => mission.id === current.id);
+          if (preserved) return preserved;
+        }
+        return nextMissions[0] ?? null;
+      });
+      return nextMissions;
     } catch {
       setMissionLoadError("Couldn't load goals.");
+      return null;
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const loadBigGoals = useCallback(async () => {
-    if (!selectedMission) return;
+  const loadBigGoals = useCallback(async (mission: MissionSummary | null) => {
+    const requestId = ++goalRequestIdRef.current;
     setGoalLoadError(null);
+    setBigGoals([]);
+
+    if (!mission) {
+      setGoalLoading(false);
+      return;
+    }
+
+    setGoalLoading(true);
     try {
-      const goals = await bigGoalsRepo.getBigGoalsByMission(selectedMission.id);
+      const goals = await bigGoalsRepo.getBigGoalsByMission(mission.id);
       const enriched = await Promise.all(
-        goals.map(async (g) => {
-          const checkpoints = await checkpointsRepo.getCheckpointsByBigGoal(g.id);
-          const antiGoals = await antiGoalsRepo.getAntiGoalsByBigGoal(g.id);
-          const next = await checkpointsRepo.getNextIncompleteCheckpoint(g.id);
-          return { ...g, checkpoint_count: checkpoints.length, anti_goal_count: antiGoals.length, next_checkpoint_title: next?.title ?? null };
-        })
+        goals.map(async (goal) => {
+          const [checkpoints, antiGoals, next] = await Promise.all([
+            checkpointsRepo.getCheckpointsByBigGoal(goal.id),
+            antiGoalsRepo.getAntiGoalsByBigGoal(goal.id),
+            checkpointsRepo.getNextIncompleteCheckpoint(goal.id),
+          ]);
+          return {
+            ...goal,
+            checkpoint_count: checkpoints.length,
+            anti_goal_count: antiGoals.length,
+            next_checkpoint_title: next?.title ?? null,
+          };
+        }),
       );
+      if (requestId !== goalRequestIdRef.current) return;
       setBigGoals(enriched);
     } catch {
-      setGoalLoadError("Couldn't load goals for this mission.");
+      if (requestId !== goalRequestIdRef.current) return;
+      setGoalLoadError(`Couldn't load goals for ${mission.title}.`);
+    } finally {
+      if (requestId === goalRequestIdRef.current) setGoalLoading(false);
     }
-  }, [selectedMission]);
+  }, []);
 
-  useEffect(() => { loadMissions(); }, [loadMissions]);
-  useEffect(() => { loadBigGoals(); }, [loadBigGoals]);
+  useEffect(() => { void loadMissions(); }, [loadMissions]);
+  useEffect(() => { void loadBigGoals(selectedMission); }, [loadBigGoals, selectedMission]);
+
+  useEffect(() => {
+    if (!statusMessage) return;
+    const timeoutId = window.setTimeout(() => setStatusMessage(null), 4000);
+    return () => window.clearTimeout(timeoutId);
+  }, [statusMessage]);
 
   const handledInitialTargetRef = useRef(false);
   useEffect(() => {
@@ -130,34 +170,46 @@ export function GoalsView({
     try {
       if (editingMission) {
         await missionsRepo.updateMission(editingMission.id, data);
-        if (selectedMission?.id === editingMission.id) {
-          setSelectedMission({ ...selectedMission, ...data });
-        }
+        await loadMissions(editingMission.id);
+        setStatusMessage(`Mission updated — now planning ${data.title}.`);
       } else {
-        await missionsRepo.createMission(data);
+        const createdMissionId = await missionsRepo.createMission(data);
+        const refreshed = await loadMissions(createdMissionId);
+        const created = refreshed?.find((mission) => mission.id === createdMissionId);
+        setStatusMessage(`Mission created — now planning ${created?.title ?? data.title}.`);
       }
       setShowMissionForm(false);
       setEditingMission(null);
-      loadMissions();
     } catch {
-      setActionError("Couldn't save the mission. Your changes are still here.");
+      setActionError(`Couldn't save ${data.title}. Your changes are still here.`);
     }
   };
 
   const handleSaveGoal = async (data: BigGoalFormData) => {
     setActionError(null);
     try {
+      const moved = Boolean(editingGoal && editingGoal.mission_id !== data.mission_id);
       if (editingGoal) {
         await bigGoalsRepo.updateBigGoal(editingGoal.id, data);
       } else {
-        await bigGoalsRepo.createBigGoal({ ...data, mission_id: selectedMission?.id ?? null });
+        await bigGoalsRepo.createBigGoal(data);
       }
+
       setShowGoalForm(false);
       setEditingGoal(null);
-      loadBigGoals();
-      loadMissions();
+      await Promise.all([
+        loadBigGoals(selectedMission),
+        loadMissions(selectedMission?.id),
+      ]);
+
+      if (moved) {
+        const destination = missions.find((mission) => mission.id === data.mission_id);
+        setStatusMessage(`Goal moved to ${destination?.title ?? "its new mission"}.`);
+      } else {
+        setStatusMessage(editingGoal ? "Goal updated." : "Goal created.");
+      }
     } catch {
-      setActionError("Couldn't save the goal. Your changes are still here.");
+      setActionError(`Couldn't save ${data.title}. Your changes are still here.`);
     }
   };
 
@@ -202,7 +254,12 @@ export function GoalsView({
               <MissionCard
                 mission={mission}
                 isActive={selectedMission?.id === mission.id}
-                onClick={() => setSelectedMission(mission)}
+                onClick={() => {
+                  setSelectedMission(mission);
+                  setExpandedGoalId(null);
+                  setActionError(null);
+                  setStatusMessage(`Showing goals for ${mission.title}.`);
+                }}
               />
             </div>
           ))}
@@ -212,6 +269,12 @@ export function GoalsView({
         <div className="flex-1 space-y-4">
           {actionError && (
             <p role="alert" className="text-sm text-danger">{actionError}</p>
+          )}
+
+          {statusMessage && (
+            <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-accent">
+              {statusMessage}
+            </p>
           )}
 
           {selectedMission && (
@@ -283,7 +346,8 @@ export function GoalsView({
               </div>
               <BigGoalForm
                 initial={editingGoal}
-                missionCategory={selectedMission?.category}
+                missions={missions}
+                defaultMissionId={selectedMission?.id ?? null}
                 onSave={handleSaveGoal}
                 onCancel={() => { setShowGoalForm(false); setEditingGoal(null); }}
               />
@@ -291,12 +355,22 @@ export function GoalsView({
           )}
 
           {goalLoadError && (
-            <LoadErrorNotice message={goalLoadError} onRetry={() => void loadBigGoals()} />
+            <LoadErrorNotice message={goalLoadError} onRetry={() => void loadBigGoals(selectedMission)} />
           )}
-          {!goalLoadError && bigGoals.length === 0 && !showGoalForm && selectedMission && (
+          {goalLoading && selectedMission && (
+            <div
+              role="status"
+              aria-label={`Loading goals for ${selectedMission.title}`}
+              className="space-y-3"
+            >
+              <span className="sr-only">Loading goals for {selectedMission.title}.</span>
+              <SkeletonCard />
+            </div>
+          )}
+          {!goalLoadError && !goalLoading && bigGoals.length === 0 && !showGoalForm && selectedMission && (
             <p className="py-8 text-center text-text-tertiary">No goals yet for this mission. Add one to get started.</p>
           )}
-          {!goalLoadError && bigGoals.map((g) => (
+          {!goalLoadError && !goalLoading && bigGoals.map((g) => (
             <div key={g.id}>
               <BigGoalCard goal={g} onClick={() => { setEditingGoal(g); setShowGoalForm(true); }} />
               <button
@@ -352,7 +426,6 @@ export function GoalsView({
             await missionsRepo.deleteMission(missionPendingDelete.id);
             setMissionPendingDelete(null);
             setSelectedMission(null);
-            initialLoadDone.current = false;
             await loadMissions();
           } catch {
             setMissionPendingDelete(null);
@@ -382,7 +455,7 @@ export function GoalsView({
             setEditingGoal(null);
             setShowGoalForm(false);
             setExpandedGoalId((current) => current === goalPendingDelete.id ? null : current);
-            await Promise.all([loadBigGoals(), loadMissions()]);
+            await Promise.all([loadBigGoals(selectedMission), loadMissions(selectedMission?.id)]);
           } catch {
             setGoalPendingDelete(null);
             setActionError("Couldn't delete the goal. Nothing was changed.");
