@@ -1,57 +1,99 @@
-import { useState, useEffect } from "react";
-import { Card, CardTitle } from "../ui/Card";
-import { Target, Compass } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Compass, Target } from "lucide-react";
+import type { BigGoal, CheckpointGoal } from "../../db/types";
 import * as bigGoalsRepo from "../../db/repositories/big_goals";
 import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
-import type { BigGoal, CheckpointGoal } from "../../db/types";
+import { Card, CardTitle } from "../ui/Card";
+import { LoadErrorNotice } from "../ui/LoadErrorNotice";
+import { Skeleton } from "../ui/Skeleton";
 
-interface GoalWithNext extends BigGoal { nextCheckpoint: CheckpointGoal | null }
+interface GoalWithNext extends BigGoal {
+  nextCheckpoint: CheckpointGoal | null;
+}
 
-export function GoalPulse() {
+interface GoalPulseProps {
+  onOpenGoal?: (goalId: number) => void;
+}
+
+export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
   const [goals, setGoals] = useState<GoalWithNext[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const allGoals = await bigGoalsRepo.getAllBigGoals();
+      const enriched = await Promise.all(
+        allGoals.slice(0, 3).map(async (goal) => ({
+          ...goal,
+          nextCheckpoint: await checkpointsRepo.getNextIncompleteCheckpoint(goal.id),
+        })),
+      );
+      setGoals(enriched);
+    } catch {
+      setError("Couldn't load goals.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const allGoals = await bigGoalsRepo.getAllBigGoals();
-        const enriched = await Promise.all(
-          allGoals.map(async (g) => ({
-            ...g,
-            nextCheckpoint: await checkpointsRepo.getNextIncompleteCheckpoint(g.id),
-          }))
-        );
-        setGoals(enriched.slice(0, 3));
-      } catch (loadError) {
-        // ponytail: aside widget stays hidden on failure; Home's own error card covers hard outages
-        console.error("GoalPulse failed to load", loadError);
-      }
-    };
-    load();
-  }, []);
+    void load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <section role="status" aria-label="Loading goals" className="space-y-3 py-2">
+        <Skeleton className="h-5 w-20" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card variant="plain">
+        <CardTitle>Goals</CardTitle>
+        <LoadErrorNotice message={error} onRetry={() => void load()} />
+      </Card>
+    );
+  }
 
   if (goals.length === 0) return null;
 
   return (
-    <Card>
+    <Card variant="plain">
       <CardTitle>
-        <div className="flex items-center gap-2">
-          <Target size={18} strokeWidth={1.5} className="text-accent" />
-          Your Directions
-        </div>
+        <span className="flex items-center gap-2">
+          <Target aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
+          Goals
+        </span>
       </CardTitle>
-      <div className="space-y-3">
-        {goals.map((g) => (
-          <div key={g.id} className="rounded-button border border-border p-3">
-            <p className="text-sm text-text">{g.title}</p>
-            {g.nextCheckpoint ? (
-              <p className="mt-1 flex items-center gap-1 text-xs text-accent">
-                <Compass size={10} strokeWidth={1.5} />
-                Next: {g.nextCheckpoint.title}
-              </p>
+      <div className="divide-y divide-border">
+        {goals.map((goal) => (
+          <button
+            key={goal.id}
+            type="button"
+            disabled={!onOpenGoal}
+            aria-label={`Open goal ${goal.title}`}
+            onClick={() => onOpenGoal?.(goal.id)}
+            className="w-full py-3 text-left transition-colors duration-200 pressable hover:text-accent disabled:cursor-default disabled:opacity-100"
+          >
+            <span className="block text-sm text-text">{goal.title}</span>
+            {goal.nextCheckpoint ? (
+              <span className="mt-1 flex items-center gap-1 text-xs text-accent">
+                <Compass aria-hidden="true" size={10} strokeWidth={1.5} />
+                Next: {goal.nextCheckpoint.title}
+              </span>
             ) : (
-              <p className="mt-1 text-xs text-text-tertiary">All checkpoints complete</p>
+              <span className="mt-1 block text-xs text-text-tertiary">
+                All checkpoints complete
+              </span>
             )}
-          </div>
+          </button>
         ))}
       </div>
     </Card>

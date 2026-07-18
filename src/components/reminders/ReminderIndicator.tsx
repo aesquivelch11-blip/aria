@@ -1,57 +1,121 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
-import { Card, CardTitle } from "../ui/Card";
-import { formatLocalDateKey } from "../../lib/dateTime";
 import type { Task } from "../../db/types";
+import * as metaRepo from "../../db/repositories/meta";
 import * as tasksRepo from "../../db/repositories/tasks";
+import { formatLocalDateKey } from "../../lib/dateTime";
+import { Card, CardTitle } from "../ui/Card";
+import { LoadErrorNotice } from "../ui/LoadErrorNotice";
+import { Skeleton } from "../ui/Skeleton";
 
-export function ReminderIndicator() {
+interface ReminderIndicatorProps {
+  onOpenTask?: (taskId: number) => void;
+}
+
+function formatTime(iso: string): string {
+  const date = new Date(iso);
+  if (formatLocalDateKey(date) === formatLocalDateKey()) {
+    return `Today ${date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    })}`;
+  }
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
   const [reminders, setReminders] = useState<Task[]>([]);
+  const [visible, setVisible] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (showSkeleton = false) => {
+    if (showSkeleton) setLoading(true);
+    setError(null);
+    try {
+      const preference = await metaRepo.getMeta("home-show-reminders");
+      const nextVisible = preference !== "false";
+      setVisible(nextVisible);
+      if (!nextVisible) {
+        setReminders([]);
+        return;
+      }
+      const now = new Date().toISOString();
+      const allTasks = await tasksRepo.getAllTasks();
+      setReminders(
+        allTasks
+          .filter(
+            (task) =>
+              task.completed === 0 &&
+              task.reminder_at !== null &&
+              task.reminder_at > now,
+          )
+          .sort((a, b) => a.reminder_at!.localeCompare(b.reminder_at!))
+          .slice(0, 3),
+      );
+    } catch {
+      setError("Couldn't load upcoming reminders.");
+    } finally {
+      if (showSkeleton) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const allTasks = await tasksRepo.getAllTasks();
-        const now = new Date();
-        const upcoming = allTasks
-          .filter(t => t.completed === 0 && t.reminder_at && t.reminder_at > now.toISOString())
-          .sort((a, b) => (a.reminder_at! < b.reminder_at! ? -1 : 1))
-          .slice(0, 3);
-        setReminders(upcoming);
-      } catch (loadError) {
-        // ponytail: aside widget stays hidden on failure; polls again in 60s anyway
-        console.error("ReminderIndicator failed to load", loadError);
-      }
-    };
-    load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
-  }, []);
+    void load(true);
+    const intervalId = window.setInterval(() => void load(), 60_000);
+    return () => window.clearInterval(intervalId);
+  }, [load]);
+
+  if (loading) {
+    return (
+      <section role="status" aria-label="Loading reminders" className="space-y-3 py-2">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-12 w-full" />
+      </section>
+    );
+  }
+
+  if (!visible) return null;
+
+  if (error) {
+    return (
+      <Card variant="plain">
+        <CardTitle>Upcoming reminders</CardTitle>
+        <LoadErrorNotice message={error} onRetry={() => void load(true)} />
+      </Card>
+    );
+  }
 
   if (reminders.length === 0) return null;
 
-  const formatTime = (iso: string) => {
-    const d = new Date(iso);
-    const today = formatLocalDateKey();
-    const dDate = formatLocalDateKey(d);
-    if (dDate === today) return `Today ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  };
-
   return (
-    <Card>
+    <Card variant="plain">
       <CardTitle>
-        <div className="flex items-center gap-2">
-          <Bell size={18} strokeWidth={1.5} className="text-accent" />
-          Upcoming Reminders
-        </div>
+        <span className="flex items-center gap-2">
+          <Bell aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
+          Upcoming reminders
+        </span>
       </CardTitle>
-      <div className="space-y-2">
-        {reminders.map((t) => (
-          <div key={t.id} className="flex items-center justify-between">
-            <span className="text-sm text-text">{t.title}</span>
-            <span className="text-xs text-text-tertiary">{formatTime(t.reminder_at!)}</span>
-          </div>
+      <div className="divide-y divide-border">
+        {reminders.map((task) => (
+          <button
+            key={task.id}
+            type="button"
+            disabled={!onOpenTask}
+            aria-label={`Open reminder ${task.title}`}
+            onClick={() => onOpenTask?.(task.id)}
+            className="flex w-full flex-col gap-1 py-3 text-left transition-colors duration-200 pressable hover:text-accent disabled:cursor-default disabled:opacity-100 sm:flex-row sm:items-baseline sm:justify-between"
+          >
+            <span className="min-w-0 text-sm text-text">{task.title}</span>
+            <span className="shrink-0 text-xs text-text-tertiary">
+              {formatTime(task.reminder_at!)}
+            </span>
+          </button>
         ))}
       </div>
     </Card>
