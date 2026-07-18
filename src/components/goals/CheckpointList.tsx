@@ -24,6 +24,8 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
   const [error, setError] = useState<string | null>(null);
   const [checkpointPendingDelete, setCheckpointPendingDelete] = useState<CheckpointGoal | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [pendingToggleId, setPendingToggleId] = useState<number | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const load = async () => {
     try {
@@ -42,23 +44,43 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
     load();
   };
 
-  const handleToggle = async (id: number, completed: number) => {
-    if (completed === 0) await checkpointsRepo.markCheckpointComplete(id);
-    else await checkpointsRepo.markCheckpointIncomplete(id);
-    load();
+  const handleToggle = async (checkpoint: CheckpointGoal) => {
+    if (pendingToggleId !== null) return;
+    setPendingToggleId(checkpoint.id);
+    setError(null);
+    try {
+      if (checkpoint.completed === 0) {
+        await checkpointsRepo.markCheckpointComplete(checkpoint.id);
+        setStatusMessage(`${checkpoint.title} marked complete.`);
+      } else {
+        await checkpointsRepo.markCheckpointIncomplete(checkpoint.id);
+        setStatusMessage(`${checkpoint.title} marked incomplete.`);
+      }
+      await load();
+    } catch {
+      setError(`Couldn't update ${checkpoint.title}. Nothing was changed.`);
+    } finally {
+      setPendingToggleId(null);
+    }
   };
 
   return (
     <div className="space-y-2">
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
+      {statusMessage && (
+        <p role="status" aria-live="polite" className="sr-only">{statusMessage}</p>
+      )}
       {checkpoints.map((cp) => (
         <Card key={cp.id} padding="compact">
           <div className="flex items-start gap-3">
             <button
               role="checkbox"
               aria-checked={cp.completed === 1}
+              aria-busy={pendingToggleId === cp.id}
               aria-label={cp.completed === 1 ? `Mark ${cp.title} incomplete` : `Mark ${cp.title} complete`}
-              onClick={() => handleToggle(cp.id, cp.completed)} className="mt-0.5">
+              disabled={pendingToggleId === cp.id}
+              onClick={() => { void handleToggle(cp); }}
+              className="mt-0.5 disabled:cursor-wait">
               {cp.completed === 1 ? (
                 <Check size={18} strokeWidth={2} className="text-accent" />
               ) : (

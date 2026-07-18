@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckpointList } from "./CheckpointList";
 
 vi.mock("../../db/repositories/checkpoint_goals", () => ({
@@ -18,6 +18,12 @@ vi.mock("../../db/repositories/daily_systems", () => ({
 vi.mock("../goals/DailySystemList", () => ({
   DailySystemList: () => <div>Systems</div>,
 }));
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
+  return { promise, resolve };
+}
 
 describe("CheckpointList ARIA", () => {
   it("renders completion buttons with role checkbox and aria-checked", async () => {
@@ -61,5 +67,30 @@ describe("CheckpointList disclosure motion", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(document.getElementById("checkpoint-systems-1")).toHaveClass("motion-disclosure-enter");
     expect(toggle.querySelector(".motion-disclosure-icon")).toHaveAttribute("data-open", "true");
+  });
+});
+
+describe("CheckpointList completion feedback", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("blocks duplicate writes and announces the completed checkpoint", async () => {
+    const checkpointsRepo = await import("../../db/repositories/checkpoint_goals");
+    const pending = deferred<void>();
+    vi.mocked(checkpointsRepo.markCheckpointComplete).mockReturnValueOnce(pending.promise);
+    render(<CheckpointList bigGoalId={9} />);
+
+    const toggle = await screen.findByRole("checkbox", { name: "Mark Run 10k complete" });
+    fireEvent.click(toggle);
+
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(toggle);
+    expect(checkpointsRepo.markCheckpointComplete).toHaveBeenCalledTimes(1);
+
+    pending.resolve();
+    expect(await screen.findByRole("status")).toHaveTextContent("Run 10k marked complete.");
+    await waitFor(() => expect(toggle).not.toBeDisabled());
   });
 });
