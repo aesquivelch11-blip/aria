@@ -8,7 +8,7 @@ Premium, soothing, calm — never dull. Quiet graphite-mist base; life comes fro
 
 ## Color
 
-All tokens live in `src/index.css` (`:root[data-theme="dark"]` / `:root[data-theme="light"]`, bridged to Tailwind in `@theme inline`). `scripts/check-contrast.mjs` pins every hex and enforces WCAG AA (4.5:1) on all 46 text/surface pairs — change a color there AND in the CSS, never in only one place.
+All editable UI palette values live in `src/index.css` (`:root[data-theme="dark"]` / `:root[data-theme="light"]`, with matching scoped selectors for onboarding previews). Tailwind aliases, previews, and validation consume those values; they must not maintain copied palettes. `scripts/check-contrast.mjs` parses the CSS and enforces WCAG AA. `scripts/check-identity-sync.mjs` verifies standalone native/rain assets that cannot consume runtime CSS variables.
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
@@ -23,6 +23,8 @@ All tokens live in `src/index.css` (`:root[data-theme="dark"]` / `:root[data-the
 | accent-hover | #b0cdbc | #3a584a | hover state |
 | accent-foreground | #17211b | #ffffff | text on accent fills |
 | success / warning / danger | #8fb39a / #d0ad72 / #d09a9a | #4b7457 / #8a642b / #8a3b41 | status only |
+| danger-foreground | #17211b | #ffffff | text/icons on filled danger controls |
+| scrim | rgba(0,0,0,0.30) | rgba(0,0,0,0.30) | modal/search backdrop only |
 
 Rules: one accent, desaturated at rest, allowed to glow only at meaningful moments (task complete, system logged). Category colors (`--cat-*`) are decorative-only inline-style variables. Never hardcode a hex in a component. Never use a Tailwind color class without a matching `--color-*` token (`check-ui-patterns.mjs` fails the build).
 
@@ -71,6 +73,8 @@ Sortable transforms use `motion-sortable-item`; the active item drops transform 
 ## Ambience
 
 Rain-on-the-window scene = the signature. On by default (explicit off honored), toggled in sidebar or Settings, offered at onboarding. Scene colors are hardcoded artwork in `rainScene.ts` (deliberately outside the token system) but must harmonize with the palette: `scrim` equals the theme `--bg`; rain/droplet tints derive from accent/text.
+
+`rainScene.ts` remains an artwork exception. Only its two `scrim` values are mechanically required to equal the matching `--bg` token.
 
 ## Focus & interaction states
 
