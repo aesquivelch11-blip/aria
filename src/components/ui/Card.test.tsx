@@ -30,13 +30,12 @@ describe("Card", () => {
     expect(card).not.toHaveClass("p-6");
   });
 
-  it("uses sans semibold titles and makes serif reflective titles opt-in", () => {
-    const { rerender } = render(<CardTitle>Today</CardTitle>);
-    expect(screen.getByRole("heading", { name: "Today" })).toHaveClass("font-sans", "font-semibold");
-    expect(screen.getByRole("heading", { name: "Today" })).not.toHaveClass("font-serif");
-
-    rerender(<CardTitle reflective>Reflection</CardTitle>);
-    expect(screen.getByRole("heading", { name: "Reflection" })).toHaveClass("font-serif", "font-semibold");
-    expect(screen.getByRole("heading", { name: "Reflection" })).not.toHaveClass("font-sans");
+  it("uses the product sans title recipe", () => {
+    render(<CardTitle>Today</CardTitle>);
+    expect(screen.getByRole("heading", { name: "Today" })).toHaveClass(
+      "font-sans",
+      "text-lg",
+      "font-semibold",
+    );
   });
 });

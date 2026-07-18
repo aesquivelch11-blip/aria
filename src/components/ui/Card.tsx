@@ -32,17 +32,12 @@ export function Card({ children, className, variant = "panel", padding = "md", .
 
 interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
   children: ReactNode;
-  reflective?: boolean;
 }
 
-export function CardTitle({ children, className, reflective = false, ...props }: CardTitleProps) {
+export function CardTitle({ children, className, ...props }: CardTitleProps) {
   return (
     <h3
-      className={cn(
-        "mb-4 text-lg font-semibold text-text",
-        reflective ? "font-serif" : "font-sans",
-        className,
-      )}
+      className={cn("mb-4 font-sans text-lg font-semibold text-text", className)}
       {...props}
     >
       {children}
