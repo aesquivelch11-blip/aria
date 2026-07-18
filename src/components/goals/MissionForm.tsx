@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../ui/Button";
 import { MISSION_CATEGORIES } from "../../lib/goalGuidance";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
@@ -27,6 +27,8 @@ export function MissionForm({ initial, onSave, onCancel }: MissionFormProps) {
 
   const { requestDiscard, discardDialog } = useDiscardConfirmation({ dirty, onDiscard: onCancel });
 
+  const fieldId = useId();
+
   const inputClass = "w-full rounded-input border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none";
   const labelClass = "mb-1 block text-xs font-medium text-text-secondary";
 
@@ -40,25 +42,53 @@ export function MissionForm({ initial, onSave, onCancel }: MissionFormProps) {
         </p>
       </div>
       <div>
-        <label className={labelClass}>Title</label>
-        <input type="text" value={title} onChange={(e) => setTitle(e.target.value)}
-          placeholder="Your life direction" autoFocus className={inputClass}
-          onKeyDown={(e) => { if (e.key === "Enter" && e.ctrlKey) onSave({ title: title.trim(), description, category }); }} />
+        <label htmlFor={`${fieldId}-title`} className={labelClass}>Title</label>
+        <input
+          id={`${fieldId}-title`}
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Your life direction"
+          autoFocus
+          className={inputClass}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.ctrlKey) {
+              onSave({ title: title.trim(), description, category });
+            }
+          }}
+        />
       </div>
       <div>
-        <label className={labelClass}>Description</label>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)}
-          placeholder="What does this direction mean to you?" rows={2} className={inputClass} />
+        <label htmlFor={`${fieldId}-description`} className={labelClass}>Description</label>
+        <textarea
+          id={`${fieldId}-description`}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="What does this direction mean to you?"
+          rows={2}
+          className={inputClass}
+        />
       </div>
       <div>
-        <label className={labelClass}>Category</label>
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
-          {MISSION_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        <label htmlFor={`${fieldId}-category`} className={labelClass}>Category</label>
+        <select
+          id={`${fieldId}-category`}
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className={inputClass}
+        >
+          {MISSION_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center gap-2">
+        <p className="mr-auto text-xs text-text-tertiary">Ctrl+Enter saves</p>
         <Button variant="ghost" onClick={requestDiscard}>Cancel</Button>
-        <Button onClick={() => onSave({ title: title.trim(), description, category })} disabled={!title.trim()}>Save</Button>
+        <Button
+          onClick={() => onSave({ title: title.trim(), description, category })}
+          disabled={!title.trim()}
+        >
+          Save
+        </Button>
       </div>
     </div>
   );
