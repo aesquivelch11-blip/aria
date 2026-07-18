@@ -31,8 +31,10 @@ describe("CaptureApp", () => {
   });
 
   it("has accessible input and status region", () => {
-    render(<CaptureApp />);
+    const { container } = render(<CaptureApp />);
     expect(screen.getByLabelText("Quick capture")).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass("shadow-lift");
+    expect(container.firstElementChild).not.toHaveClass("shadow-sm");
   });
 
   it("shows saved status and hides after 600ms on successful save", async () => {

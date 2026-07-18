@@ -90,7 +90,7 @@ export function CaptureApp() {
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-card border border-border bg-surface-elevated px-4 py-3 shadow-sm" style={{ height: "100%" }}>
+    <div className="flex items-center gap-3 rounded-card border border-border bg-surface-elevated px-4 py-3 shadow-lift" style={{ height: "100%" }}>
       {icons[type]}
       <input
         ref={inputRef}

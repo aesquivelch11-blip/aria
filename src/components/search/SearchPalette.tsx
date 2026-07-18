@@ -157,7 +157,7 @@ export function SearchPalette({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="motion-dialog-enter glass relative w-full max-w-xl rounded-card border border-border shadow-xl"
+        className="motion-dialog-enter glass relative w-full max-w-xl rounded-card border border-border shadow-lift"
         onKeyDown={handleKeyDown}
       >
         <h2 id={titleId} className="sr-only">

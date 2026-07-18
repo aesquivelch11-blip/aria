@@ -33,6 +33,11 @@ describe("Button", () => {
     expect(btn).not.toHaveClass("text-accent-foreground");
   });
 
+  it("does not invent a control-specific drop shadow", () => {
+    render(<Button>Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" }).className).not.toMatch(/shadow-/);
+  });
+
   it("does not include focus-visible:ring-* classes (relies on global focus)", () => {
     render(<Button>Focus test</Button>);
     const btn = screen.getByRole("button", { name: "Focus test" });

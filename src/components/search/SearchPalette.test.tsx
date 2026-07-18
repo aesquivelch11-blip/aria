@@ -43,6 +43,8 @@ describe("SearchPalette", () => {
     const dialog = screen.getByRole("dialog", { name: "Search Aria" });
     const input = screen.getByRole("combobox", { name: "Search everything" });
 
+    expect(dialog).toHaveClass("shadow-lift");
+    expect(dialog).not.toHaveClass("shadow-xl");
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(input).toHaveFocus();
     expect(screen.getByRole("button", { name: "Close search" })).toBeInTheDocument();
