@@ -7,10 +7,8 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { CheckpointForm, type CheckpointFormData } from "./CheckpointForm";
 import { cn } from "../../lib/utils";
-import type { CheckpointGoal, DailySystem } from "../../db/types";
+import type { CheckpointGoal } from "../../db/types";
 import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
-import * as dailySystemsRepo from "../../db/repositories/daily_systems";
-import { DailySystemForm } from "./DailySystemForm";
 import { DailySystemList } from "./DailySystemList";
 
 interface CheckpointListProps {

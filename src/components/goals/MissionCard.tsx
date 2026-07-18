@@ -1,5 +1,5 @@
 import { cn } from "../../lib/utils";
-import { ChevronRight, Compass } from "lucide-react";
+import { Compass } from "lucide-react";
 import type { Mission } from "../../db/types";
 
 interface MissionCardProps {
