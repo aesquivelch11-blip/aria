@@ -6,10 +6,10 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Card } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { DailySystemForm, type DailySystemFormData } from "./DailySystemForm";
-import { cn } from "../../lib/utils";
 import { formatLocalDateKey } from "../../lib/dateTime";
-import type { DailySystem, DailySystemLog } from "../../db/types";
+import type { DailySystem } from "../../db/types";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
+import { DailyLevelChoice, type DailyLevel } from "./DailyLevelChoice";
 
 interface DailySystemListProps {
   checkpointId: number;
@@ -18,7 +18,10 @@ interface DailySystemListProps {
 export function DailySystemList({ checkpointId }: DailySystemListProps) {
   const [systems, setSystems] = useState<DailySystem[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [logs, setLogs] = useState<Record<number, string | null>>({});
+  const [logs, setLogs] = useState<Record<number, DailyLevel | null>>({});
+  const [pendingSystemIds, setPendingSystemIds] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [error, setError] = useState<string | null>(null);
   const [systemPendingDelete, setSystemPendingDelete] = useState<DailySystem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -28,7 +31,7 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
       setError(null);
       const sys = await dailySystemsRepo.getDailySystemsByCheckpoint(checkpointId);
       setSystems(sys);
-      const logMap: Record<number, string | null> = {};
+      const logMap: Record<number, DailyLevel | null> = {};
       for (const s of sys) {
         const log = await dailySystemsRepo.getTodayLog(s.id);
         logMap[s.id] = log?.level_hit ?? null;
@@ -50,14 +53,34 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
     load();
   };
 
-  const handleLog = async (systemId: number, level: 'A' | 'B' | 'C') => {
+  const handleLog = async (systemId: number, level: DailyLevel) => {
+    if (pendingSystemIds.has(systemId)) return;
+
+    const previousLevel = logs[systemId] ?? null;
+    const nextLevel = previousLevel === level ? null : level;
+    const systemTitle = systems.find((system) => system.id === systemId)?.title ?? "daily system";
     const today = formatLocalDateKey();
-    if (logs[systemId] === level) {
-      await dailySystemsRepo.clearDailyLevel(systemId, today);
-    } else {
-      await dailySystemsRepo.logDailyLevel(systemId, today, level);
+
+    setError(null);
+    setLogs((current) => ({ ...current, [systemId]: nextLevel }));
+    setPendingSystemIds((current) => new Set(current).add(systemId));
+
+    try {
+      if (nextLevel === null) {
+        await dailySystemsRepo.clearDailyLevel(systemId, today);
+      } else {
+        await dailySystemsRepo.logDailyLevel(systemId, today, nextLevel);
+      }
+    } catch {
+      setLogs((current) => ({ ...current, [systemId]: previousLevel }));
+      setError(`Couldn't save ${systemTitle}. Try again.`);
+    } finally {
+      setPendingSystemIds((current) => {
+        const next = new Set(current);
+        next.delete(systemId);
+        return next;
+      });
     }
-    load();
   };
 
   if (systems.length === 0 && !showForm && !error) {
@@ -83,27 +106,12 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
               icon={<Trash2 size={14} />}
             />
           </div>
-          <div className="flex gap-2">
-            {(['A', 'B', 'C'] as const).map((level) => {
-              const desc = level === 'A' ? sys.level_a : level === 'B' ? sys.level_b : sys.level_c;
-              const isHit = logs[sys.id] === level;
-              return (
-                <button
-                  key={level}
-                  onClick={() => handleLog(sys.id, level)}
-                  className={cn(
-                    "flex-1 rounded-button border px-2 py-1.5 text-center transition-[background-color,border-color,color] duration-[var(--motion-duration-base)]",
-                      isHit
-                        ? "motion-glow-pulse border-accent bg-accent text-accent-foreground"
-                      : "border-border bg-surface text-text-secondary hover:border-accent/50"
-                  )}
-                >
-                  <span className="block text-xs font-bold">{level}</span>
-                  <span className="block text-xs">{desc}</span>
-                </button>
-              );
-            })}
-          </div>
+          <DailyLevelChoice
+            system={sys}
+            selectedLevel={logs[sys.id] ?? null}
+            pending={pendingSystemIds.has(sys.id)}
+            onSelect={(level) => void handleLog(sys.id, level)}
+          />
         </div>
       ))}
       {showForm && (

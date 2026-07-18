@@ -7,12 +7,11 @@ import { cn } from "../../lib/utils";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { SkeletonCard } from "../ui/Skeleton";
-
-type Level = "A" | "B" | "C";
+import { DailyLevelChoice, type DailyLevel } from "./DailyLevelChoice";
 
 export function DailyCheckInCard() {
   const [systems, setSystems] = useState<DailySystem[]>([]);
-  const [logs, setLogs] = useState<Record<number, Level | null>>({});
+  const [logs, setLogs] = useState<Record<number, DailyLevel | null>>({});
   const [engagedCount, setEngagedCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,7 +53,7 @@ export function DailyCheckInCard() {
     void load();
   }, [load]);
 
-  const handleLog = async (system: DailySystem, level: Level) => {
+  const handleLog = async (system: DailySystem, level: DailyLevel) => {
     if (pendingSystemIds.has(system.id)) return;
     const previousLevel = logs[system.id] ?? null;
     const nextLevel = previousLevel === level ? null : level;
@@ -153,40 +152,13 @@ export function DailyCheckInCard() {
                   {selectedLevel ? `Level ${selectedLevel}` : "Not logged"}
                 </span>
               </summary>
-              <div
-                className="mt-3 flex gap-2"
-                role="group"
-                aria-label={`${system.title} level`}
-              >
-                {(["A", "B", "C"] as const).map((level) => {
-                  const description =
-                    level === "A"
-                      ? system.level_a
-                      : level === "B"
-                        ? system.level_b
-                        : system.level_c;
-                  const selected = selectedLevel === level;
-                  return (
-                    <button
-                      key={level}
-                      type="button"
-                      disabled={pending}
-                      aria-busy={pending || undefined}
-                      aria-pressed={selected}
-                      aria-label={`${level} — ${description}`}
-                      onClick={() => void handleLog(system, level)}
-                      className={cn(
-                        "flex-1 rounded-button border px-2 py-1.5 text-center transition-[background-color,border-color,color] duration-[var(--motion-duration-base)] pressable disabled:cursor-wait",
-                        selected
-                          ? "motion-glow-pulse border-accent bg-accent text-accent-foreground"
-                          : "border-border bg-surface text-text-secondary hover:border-accent/50",
-                      )}
-                    >
-                      <span className="block text-xs font-bold">{level}</span>
-                      <span className="block text-xs">{description}</span>
-                    </button>
-                  );
-                })}
+              <div className="mt-3">
+                <DailyLevelChoice
+                  system={system}
+                  selectedLevel={selectedLevel}
+                  pending={pending}
+                  onSelect={(level) => void handleLog(system, level)}
+                />
               </div>
             </details>
           );
