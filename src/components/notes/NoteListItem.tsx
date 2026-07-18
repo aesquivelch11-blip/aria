@@ -49,7 +49,7 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
           {preview}
         </p>
         {projectName && (
-          <span className="max-w-28 truncate rounded-full bg-accent/10 px-2 py-0.5 text-[11px] text-accent">
+          <span className="max-w-28 truncate rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent">
             {projectName}
           </span>
         )}

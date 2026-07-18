@@ -75,3 +75,13 @@ describe("NoteListItem title semantics", () => {
     expect(container.querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
   });
 });
+
+describe("NoteListItem project tag", () => {
+  it("uses the canonical caption size for the project tag", () => {
+    const note = { ...makeNote("test"), project_name: "Aria" };
+    render(<NoteListItem note={note} isActive={false} onClick={() => {}} projectName="Aria" />);
+    const projectTag = screen.getByText("Aria");
+    expect(projectTag).toHaveClass("text-xs");
+    expect(projectTag.className).not.toContain("text-[11px]");
+  });
+});
