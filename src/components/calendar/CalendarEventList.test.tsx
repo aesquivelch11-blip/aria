@@ -3,20 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarEventList } from "./CalendarEventList";
 
 const mocks = vi.hoisted(() => ({
-  getEventsForDate: vi.fn(),
-  authenticate: vi.fn(),
+  getGoogleCalendarEventsForDate: vi.fn(),
+  authenticateGoogleCalendar: vi.fn(),
 }));
 
 vi.mock("../../lib/calendar/googleCalendar", () => ({
-  googleCalendarProvider: {
-    getEventsForDate: mocks.getEventsForDate,
-    authenticate: mocks.authenticate,
-  },
+  getGoogleCalendarEventsForDate: mocks.getGoogleCalendarEventsForDate,
+  authenticateGoogleCalendar: mocks.authenticateGoogleCalendar,
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.authenticate.mockResolvedValue(true);
+  mocks.authenticateGoogleCalendar.mockResolvedValue(true);
 });
 
 describe("CalendarEventList", () => {
@@ -42,12 +40,12 @@ describe("CalendarEventList", () => {
     };
 
     // First load (date=2026-07-16) is slow
-    mocks.getEventsForDate.mockImplementationOnce(() => firstPromise);
+    mocks.getGoogleCalendarEventsForDate.mockImplementationOnce(() => firstPromise);
 
     const { rerender } = render(<CalendarEventList date="2026-07-16" />);
 
     // Second load (date=2026-07-17) resolves fast
-    mocks.getEventsForDate.mockResolvedValueOnce(secondResult);
+    mocks.getGoogleCalendarEventsForDate.mockResolvedValueOnce(secondResult);
     rerender(<CalendarEventList date="2026-07-17" />);
 
     // Resolve the stale first load
@@ -74,7 +72,7 @@ describe("CalendarEventList", () => {
   });
 
   it("renders live events, all-day copy, last sync, and Refresh", async () => {
-    mocks.getEventsForDate.mockResolvedValue({
+    mocks.getGoogleCalendarEventsForDate.mockResolvedValue({
       events: [
         {
           id: "holiday",
@@ -97,11 +95,11 @@ describe("CalendarEventList", () => {
     expect(screen.queryByText(/Offline/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh calendar" }));
-    await waitFor(() => expect(mocks.getEventsForDate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.getGoogleCalendarEventsForDate).toHaveBeenCalledTimes(2));
   });
 
   it("labels cached fallback as offline without hiding cached events", async () => {
-    mocks.getEventsForDate.mockResolvedValue({
+    mocks.getGoogleCalendarEventsForDate.mockResolvedValue({
       events: [
         {
           id: "cached",
@@ -124,7 +122,7 @@ describe("CalendarEventList", () => {
   });
 
   it("offers reconnect when authentication expired and refreshes after OAuth", async () => {
-    mocks.getEventsForDate
+    mocks.getGoogleCalendarEventsForDate
       .mockResolvedValueOnce({
         events: [],
         source: "cache",
@@ -142,14 +140,14 @@ describe("CalendarEventList", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Reconnect Google Calendar" }));
 
-    await waitFor(() => expect(mocks.authenticate).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(mocks.getEventsForDate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.authenticateGoogleCalendar).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.getGoogleCalendarEventsForDate).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Google Calendar needs to be reconnected.")).not.toBeInTheDocument();
     expect(screen.getByText("No events today.")).toBeInTheDocument();
   });
 
   it("does not call an offline empty cache a live empty day", async () => {
-    mocks.getEventsForDate.mockResolvedValue({
+    mocks.getGoogleCalendarEventsForDate.mockResolvedValue({
       events: [],
       source: "cache",
       syncedAt: null,
@@ -163,7 +161,7 @@ describe("CalendarEventList", () => {
   });
 
   it("supports a lighter Home heading and divided event rows", async () => {
-    mocks.getEventsForDate.mockResolvedValue({
+    mocks.getGoogleCalendarEventsForDate.mockResolvedValue({
       events: [
         {
           id: "standup",

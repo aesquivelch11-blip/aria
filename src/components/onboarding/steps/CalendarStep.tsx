@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../ui/Button";
-import { googleCalendarProvider } from "../../../lib/calendar/googleCalendar";
+import { authenticateGoogleCalendar, isGoogleCalendarConfigured } from "../../../lib/calendar/googleCalendar";
 import { Calendar, Check } from "lucide-react";
 
 interface CalendarStepProps { onNext: () => void; }
@@ -9,13 +9,13 @@ export function CalendarStep({ onNext }: CalendarStepProps) {
   const [connecting, setConnecting] = useState(false);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const configured = googleCalendarProvider.isConfigured();
+  const configured = isGoogleCalendarConfigured();
 
   const handleConnect = async () => {
     setConnecting(true);
     setError(null);
     try {
-      const success = await googleCalendarProvider.authenticate();
+      const success = await authenticateGoogleCalendar();
       if (success) setConnected(true);
       else setError("Authorization did not complete. You can connect later in Settings.");
     } catch {

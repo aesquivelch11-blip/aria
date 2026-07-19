@@ -4,7 +4,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import * as metaRepo from "../db/repositories/meta";
-import { googleCalendarProvider } from "../lib/calendar/googleCalendar";
+import { authenticateGoogleCalendar, isGoogleCalendarAuthenticated, isGoogleCalendarConfigured, signOutGoogleCalendar } from "../lib/calendar/googleCalendar";
 import { exportAllData, importAllData } from "../lib/dataExport";
 import { getActiveCaptureHotkey, registerCaptureHotkey } from "../lib/hotkey";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
@@ -24,14 +24,14 @@ export function SettingsView() {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [settingsActionError, setSettingsActionError] = useState<string | null>(null);
-  const calendarConfigured = googleCalendarProvider.isConfigured();
+  const calendarConfigured = isGoogleCalendarConfigured();
 
   const loadSettings = useCallback(async () => {
     setLoadError(null);
     try {
       const savedHotkey = await metaRepo.getMeta("hotkey");
       if (savedHotkey) setHotkey(savedHotkey);
-      setCalendarConnected(calendarConfigured && await googleCalendarProvider.isAuthenticated());
+      setCalendarConnected(calendarConfigured && await isGoogleCalendarAuthenticated());
       try {
         setLaunchOnStartup(Boolean(await isEnabled()));
       } catch {
@@ -79,7 +79,7 @@ export function SettingsView() {
   };
 
   const handleCalendarDisconnect = async () => {
-    await googleCalendarProvider.signOut();
+    await signOutGoogleCalendar();
     setCalendarConnected(false);
   };
 
@@ -231,7 +231,7 @@ export function SettingsView() {
                 variant="secondary"
                 onClick={async () => {
                   try {
-                    const success = await googleCalendarProvider.authenticate();
+                    const success = await authenticateGoogleCalendar();
                     if (success) setCalendarConnected(true);
                     else setSettingsActionError("Couldn't connect Google Calendar.");
                   } catch {

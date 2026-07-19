@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { Button } from "../ui/Button";
 import { Notice } from "../ui/Notice";
-import { googleCalendarProvider } from "../../lib/calendar/googleCalendar";
+import { authenticateGoogleCalendar, isGoogleCalendarConfigured } from "../../lib/calendar/googleCalendar";
 
 export function CalendarConnect({ onConnected }: { onConnected: () => void }) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const configured = googleCalendarProvider.isConfigured();
+  const configured = isGoogleCalendarConfigured();
 
   const handleConnect = async () => {
     setConnecting(true);
     setError(null);
     try {
-      const success = await googleCalendarProvider.authenticate();
+      const success = await authenticateGoogleCalendar();
       if (success) onConnected();
       else setError("Authorization did not complete. Please try again.");
     } catch {
@@ -25,9 +25,9 @@ export function CalendarConnect({ onConnected }: { onConnected: () => void }) {
   if (!configured) {
     return (
       <div className="mx-auto max-w-md text-center">
-        <h2 className="mb-2 text-2xl font-semibold text-text">
+        <h3 className="mb-2 text-2xl font-semibold text-text">
           Google Calendar isn't configured in this build.
-        </h2>
+        </h3>
         <p className="text-sm text-text-secondary">
           Add the public desktop OAuth client ID as VITE_GOOGLE_CLIENT_ID, then rebuild Aria.
         </p>
@@ -37,7 +37,7 @@ export function CalendarConnect({ onConnected }: { onConnected: () => void }) {
 
   return (
     <div className="mx-auto max-w-md text-center">
-      <h2 className="mb-2 text-2xl font-semibold text-text">Connect Google Calendar</h2>
+      <h3 className="mb-2 text-2xl font-semibold text-text">Connect Google Calendar</h3>
       <p className="mb-6 text-sm text-text-secondary">
         See your schedule alongside your tasks. Aria reads your primary calendar and never writes events.
       </p>

@@ -3,25 +3,23 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { CalendarConnect } from "./CalendarConnect";
 
 const mocks = vi.hoisted(() => ({
-  isConfigured: vi.fn(),
-  authenticate: vi.fn(),
+  isGoogleCalendarConfigured: vi.fn(),
+  authenticateGoogleCalendar: vi.fn(),
 }));
 
 vi.mock("../../lib/calendar/googleCalendar", () => ({
-  googleCalendarProvider: {
-    isConfigured: mocks.isConfigured,
-    authenticate: mocks.authenticate,
-  },
+  isGoogleCalendarConfigured: mocks.isGoogleCalendarConfigured,
+  authenticateGoogleCalendar: mocks.authenticateGoogleCalendar,
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.isConfigured.mockReturnValue(true);
+  mocks.isGoogleCalendarConfigured.mockReturnValue(true);
 });
 
 describe("CalendarConnect", () => {
   it("renders a stable, user-facing error without Error: prefix or raw exception text", async () => {
-    mocks.authenticate.mockRejectedValue(new Error("raw exception detail"));
+    mocks.authenticateGoogleCalendar.mockRejectedValue(new Error("raw exception detail"));
     const onConnected = vi.fn();
     render(<CalendarConnect onConnected={onConnected} />);
 
@@ -35,12 +33,24 @@ describe("CalendarConnect", () => {
   });
 
   it("explains when Google Calendar is not configured and hides Connect", () => {
-    mocks.isConfigured.mockReturnValue(false);
+    mocks.isGoogleCalendarConfigured.mockReturnValue(false);
     render(<CalendarConnect onConnected={vi.fn()} />);
 
     expect(screen.getByText("Google Calendar isn't configured in this build.")).toBeInTheDocument();
     expect(screen.getByText(/VITE_GOOGLE_CLIENT_ID/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Connect Calendar" })).not.toBeInTheDocument();
-    expect(mocks.authenticate).not.toHaveBeenCalled();
+    expect(mocks.authenticateGoogleCalendar).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(
+      "Google Calendar isn't configured in this build.",
+    );
+  });
+
+  it("uses h3 heading level for the connect prompt", async () => {
+    mocks.isGoogleCalendarConfigured.mockReturnValue(true);
+    render(<CalendarConnect onConnected={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(
+      "Connect Google Calendar",
+    );
   });
 });

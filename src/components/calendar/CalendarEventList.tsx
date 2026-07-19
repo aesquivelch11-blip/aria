@@ -3,8 +3,8 @@ import { Calendar, RefreshCw } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Card, CardTitle, type CardVariant } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
-import { googleCalendarProvider } from "../../lib/calendar/googleCalendar";
-import type { CalendarDayResult } from "../../lib/calendar/calendarProvider";
+import { authenticateGoogleCalendar, getGoogleCalendarEventsForDate } from "../../lib/calendar/googleCalendar";
+import type { CalendarDayResult } from "../../lib/calendar/googleCalendar";
 
 interface CalendarEventListProps {
   date: string;
@@ -30,7 +30,7 @@ export function CalendarEventList({
     setLoading(true);
     setError(null);
     try {
-      const res = await googleCalendarProvider.getEventsForDate(date);
+      const res = await getGoogleCalendarEventsForDate(date);
       if (gen !== generationRef.current) return;
       setResult(res);
     } catch {
@@ -51,7 +51,7 @@ export function CalendarEventList({
     setReconnecting(true);
     setError(null);
     try {
-      const connected = await googleCalendarProvider.authenticate();
+      const connected = await authenticateGoogleCalendar();
       if (connected) await load();
       else setError("Google Calendar authorization did not complete.");
     } catch {

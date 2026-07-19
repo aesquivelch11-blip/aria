@@ -3,22 +3,20 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { CalendarView } from "./CalendarView";
 
 const mocks = vi.hoisted(() => ({
-  isConfigured: vi.fn(),
-  isAuthenticated: vi.fn(),
-  getEventsForDate: vi.fn(),
-  authenticate: vi.fn(),
-  signOut: vi.fn(),
+  isGoogleCalendarConfigured: vi.fn(),
+  isGoogleCalendarAuthenticated: vi.fn(),
+  getGoogleCalendarEventsForDate: vi.fn(),
+  authenticateGoogleCalendar: vi.fn(),
+  signOutGoogleCalendar: vi.fn(),
   formatLocalDateKey: vi.fn().mockReturnValue("2026-07-15"),
 }));
 
 vi.mock("../lib/calendar/googleCalendar", () => ({
-  googleCalendarProvider: {
-    isConfigured: mocks.isConfigured,
-    isAuthenticated: mocks.isAuthenticated,
-    getEventsForDate: mocks.getEventsForDate,
-    authenticate: mocks.authenticate,
-    signOut: mocks.signOut,
-  },
+  isGoogleCalendarConfigured: mocks.isGoogleCalendarConfigured,
+  isGoogleCalendarAuthenticated: mocks.isGoogleCalendarAuthenticated,
+  getGoogleCalendarEventsForDate: mocks.getGoogleCalendarEventsForDate,
+  authenticateGoogleCalendar: mocks.authenticateGoogleCalendar,
+  signOutGoogleCalendar: mocks.signOutGoogleCalendar,
 }));
 
 vi.mock("../lib/dateTime", () => ({
@@ -27,34 +25,40 @@ vi.mock("../lib/dateTime", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.isConfigured.mockReturnValue(true);
+  mocks.isGoogleCalendarConfigured.mockReturnValue(true);
 });
 
 describe("CalendarView", () => {
   it("renders loading status while authentication is checked", async () => {
-    mocks.isAuthenticated.mockReturnValue(new Promise(() => {})); // never resolves
+    mocks.isGoogleCalendarAuthenticated.mockReturnValue(new Promise(() => {})); // never resolves
     render(<CalendarView />);
     expect(screen.getByRole("status")).toHaveTextContent("Checking Calendar connection…");
   });
 
+  it("keeps PageContainer and PageHeader mounted even during connection check", async () => {
+    mocks.isGoogleCalendarAuthenticated.mockReturnValue(new Promise(() => {}));
+    render(<CalendarView />);
+    expect(screen.getByRole("heading", { name: "Calendar" })).toBeInTheDocument();
+  });
+
   it("renders Couldn't check Calendar connection error with Retry when authentication fails", async () => {
-    mocks.isAuthenticated.mockRejectedValue(new Error("network"));
+    mocks.isGoogleCalendarAuthenticated.mockRejectedValue(new Error("network"));
     render(<CalendarView />);
     expect(await screen.findByText("Couldn't check Calendar connection.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("renders CalendarConnect when disconnected", async () => {
-    mocks.isAuthenticated.mockResolvedValue(false);
+    mocks.isGoogleCalendarAuthenticated.mockResolvedValue(false);
     render(<CalendarView />);
     expect(await screen.findByText("Connect Google Calendar")).toBeInTheDocument();
   });
 
   it("shows setup state without checking keyring auth when the build is not configured", async () => {
-    mocks.isConfigured.mockReturnValue(false);
+    mocks.isGoogleCalendarConfigured.mockReturnValue(false);
     render(<CalendarView />);
 
     expect(await screen.findByText("Google Calendar isn't configured in this build.")).toBeInTheDocument();
-    expect(mocks.isAuthenticated).not.toHaveBeenCalled();
+    expect(mocks.isGoogleCalendarAuthenticated).not.toHaveBeenCalled();
   });
 });

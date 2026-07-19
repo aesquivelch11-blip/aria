@@ -3,25 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarStep } from "./CalendarStep";
 
 const mocks = vi.hoisted(() => ({
-  isConfigured: vi.fn(),
-  authenticate: vi.fn(),
+  isGoogleCalendarConfigured: vi.fn(),
+  authenticateGoogleCalendar: vi.fn(),
 }));
 
 vi.mock("../../../lib/calendar/googleCalendar", () => ({
-  googleCalendarProvider: {
-    isConfigured: mocks.isConfigured,
-    authenticate: mocks.authenticate,
-  },
+  isGoogleCalendarConfigured: mocks.isGoogleCalendarConfigured,
+  authenticateGoogleCalendar: mocks.authenticateGoogleCalendar,
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.isConfigured.mockReturnValue(true);
+  mocks.isGoogleCalendarConfigured.mockReturnValue(true);
 });
 
 describe("CalendarStep", () => {
   it("shows a skippable setup message when the build is not configured", () => {
-    mocks.isConfigured.mockReturnValue(false);
+    mocks.isGoogleCalendarConfigured.mockReturnValue(false);
     render(<CalendarStep onNext={vi.fn()} />);
 
     expect(screen.getByText(/Calendar sync isn't available in this build/)).toBeInTheDocument();
@@ -30,7 +28,7 @@ describe("CalendarStep", () => {
   });
 
   it("renders a stable error when OAuth throws", async () => {
-    mocks.authenticate.mockRejectedValue(new Error("raw OAuth detail"));
+    mocks.authenticateGoogleCalendar.mockRejectedValue(new Error("raw OAuth detail"));
     render(<CalendarStep onNext={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Connect Calendar" }));

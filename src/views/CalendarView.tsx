@@ -3,7 +3,7 @@ import { formatLocalDateKey } from "../lib/dateTime";
 import { CalendarConnect } from "../components/calendar/CalendarConnect";
 import { CalendarEventList } from "../components/calendar/CalendarEventList";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
-import { googleCalendarProvider } from "../lib/calendar/googleCalendar";
+import { isGoogleCalendarAuthenticated, isGoogleCalendarConfigured } from "../lib/calendar/googleCalendar";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { TextInput } from "../components/ui/InputField";
 
@@ -15,12 +15,12 @@ export function CalendarView() {
 
   const checkConnection = useCallback(async () => {
     setStatus("loading");
-    if (!googleCalendarProvider.isConfigured()) {
+    if (!isGoogleCalendarConfigured()) {
       setStatus("not-configured");
       return;
     }
     try {
-      setStatus(await googleCalendarProvider.isAuthenticated() ? "connected" : "disconnected");
+      setStatus(await isGoogleCalendarAuthenticated() ? "connected" : "disconnected");
     } catch {
       setStatus("error");
     }
@@ -29,26 +29,6 @@ export function CalendarView() {
   useEffect(() => {
     void checkConnection();
   }, [checkConnection]);
-
-  if (status === "loading") {
-    return (
-      <div role="status" className="mx-auto max-w-3xl text-center text-sm text-text-tertiary">
-        Checking Calendar connection…
-      </div>
-    );
-  }
-
-  if (status === "error") {
-    return (
-      <div className="mx-auto max-w-3xl text-center">
-        <LoadErrorNotice message="Couldn't check Calendar connection." onRetry={() => void checkConnection()} />
-      </div>
-    );
-  }
-
-  if (status === "disconnected" || status === "not-configured") {
-    return <CalendarConnect onConnected={() => setStatus("connected")} />;
-  }
 
   return (
     <PageContainer>
@@ -65,7 +45,20 @@ export function CalendarView() {
           />
         }
       />
-      <CalendarEventList date={today} />
+      {status === "loading" && (
+        <div role="status" className="mx-auto max-w-3xl text-center text-sm text-text-tertiary">
+          Checking Calendar connection…
+        </div>
+      )}
+      {status === "error" && (
+        <div className="mx-auto max-w-3xl text-center">
+          <LoadErrorNotice message="Couldn't check Calendar connection." onRetry={() => void checkConnection()} />
+        </div>
+      )}
+      {(status === "disconnected" || status === "not-configured") && (
+        <CalendarConnect onConnected={() => setStatus("connected")} />
+      )}
+      {status === "connected" && <CalendarEventList date={today} />}
     </PageContainer>
   );
 }
