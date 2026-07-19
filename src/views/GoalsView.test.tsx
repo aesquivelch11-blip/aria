@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as antiGoalsRepo from "../db/repositories/anti_goals";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
 import * as checkpointsRepo from "../db/repositories/checkpoint_goals";
 import * as missionsRepo from "../db/repositories/missions";
@@ -13,19 +12,14 @@ vi.mock("../db/repositories/missions", () => ({
   deleteMission: vi.fn(),
 }));
 vi.mock("../db/repositories/big_goals", () => ({
-  getBigGoalsByMission: vi.fn(),
+  getGoalScreenRows: vi.fn(),
   getBigGoalById: vi.fn(),
   createBigGoal: vi.fn(),
   updateBigGoal: vi.fn(),
   deleteBigGoal: vi.fn(),
 }));
 vi.mock("../db/repositories/checkpoint_goals", () => ({
-  getCheckpointsByBigGoal: vi.fn(),
-  getNextIncompleteCheckpoint: vi.fn(),
   getCheckpointById: vi.fn(),
-}));
-vi.mock("../db/repositories/anti_goals", () => ({
-  getAntiGoalsByBigGoal: vi.fn(),
 }));
 vi.mock("../components/goals/rituals/RitualLauncher", () => ({
   RitualLauncher: () => <div>Rituals</div>,
@@ -157,10 +151,7 @@ describe("GoalsView responsive layout", () => {
         goal_count: 0,
       },
     ]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
-    vi.mocked(checkpointsRepo.getCheckpointsByBigGoal).mockResolvedValue([]);
-    vi.mocked(checkpointsRepo.getNextIncompleteCheckpoint).mockResolvedValue(null);
-    vi.mocked(antiGoalsRepo.getAntiGoalsByBigGoal).mockResolvedValue([]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
     vi.mocked(missionsRepo.deleteMission).mockResolvedValue(undefined);
   });
 
@@ -172,7 +163,7 @@ describe("GoalsView responsive layout", () => {
     const desktopRail = screen.getByRole("group", { name: "Mission selector" });
 
     expect(compactSwitcher.parentElement).toHaveClass("desk:hidden");
-    expect(desktopRail).toHaveClass("hidden", "desk:flex", "desk:w-64", "desk:flex-col");
+    expect(desktopRail).toHaveClass("hidden", "desk:flex", "desk:w-[var(--layout-rail-compact)]", "desk:flex-col");
     expect(desktopRail).not.toHaveClass("overflow-x-auto");
   });
 
@@ -204,8 +195,8 @@ describe("GoalsView responsive layout", () => {
   });
 
   it("expands the owning goal for a checkpoint deep link", async () => {
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([
-      { id: 9, mission_id: 1, title: "Run a marathon", description: "", who_does_this_serve: "", created_at: "2026-07-14T08:00:00Z" },
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
+      { id: 9, mission_id: 1, title: "Run a marathon", description: "", who_does_this_serve: "", created_at: "2026-07-14T08:00:00Z", checkpoint_count: 0, anti_goal_count: 0, next_checkpoint_title: null },
     ]);
     vi.mocked(checkpointsRepo.getCheckpointById).mockResolvedValue({
       id: 33, big_goal_id: 9, title: "Run 10k", description: "", completed: 0,
@@ -296,7 +287,7 @@ describe("GoalsView error handling", () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
       { id: 1, title: "Health", description: "", category: "Health", created_at: "2026-01-01T00:00:00Z", goal_count: 0 },
     ]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockRejectedValueOnce(new Error("fail"));
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockRejectedValueOnce(new Error("fail"));
 
     render(<GoalsView />);
 
@@ -333,7 +324,7 @@ describe("GoalsView mission deletion", () => {
         goal_count: 2,
       },
     ]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
     render(<GoalsView />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
@@ -357,7 +348,7 @@ describe("GoalsView mission deletion", () => {
         goal_count: 0,
       },
     ]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
     render(<GoalsView />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
@@ -369,7 +360,7 @@ describe("GoalsView mission deletion", () => {
 });
 
 it("explains and confirms big-goal cascade behavior", async () => {
-  vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([
+  vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
     {
       id: 9,
       mission_id: 1,
@@ -377,22 +368,10 @@ it("explains and confirms big-goal cascade behavior", async () => {
       description: "",
       who_does_this_serve: "",
       created_at: "2026-07-16T00:00:00Z",
+      checkpoint_count: 1,
+      anti_goal_count: 1,
+      next_checkpoint_title: null,
     },
-  ]);
-  vi.mocked(checkpointsRepo.getCheckpointsByBigGoal).mockResolvedValue([
-    {
-      id: 3,
-      big_goal_id: 9,
-      title: "Run 10k",
-      description: "",
-      completed: 0,
-      completed_at: null,
-      sort_order: 0,
-      created_at: "2026-07-16T00:00:00Z",
-    },
-  ]);
-  vi.mocked(antiGoalsRepo.getAntiGoalsByBigGoal).mockResolvedValue([
-    { id: 4, big_goal_id: 9, title: "No injuries", created_at: "2026-07-16T00:00:00Z" },
   ]);
   vi.mocked(bigGoalsRepo.deleteBigGoal).mockResolvedValue(undefined);
   render(<GoalsView />);
@@ -421,14 +400,12 @@ describe("GoalsView disclosure motion", () => {
         goal_count: 0,
       },
     ]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
-    vi.mocked(checkpointsRepo.getCheckpointsByBigGoal).mockResolvedValue([]);
-    vi.mocked(antiGoalsRepo.getAntiGoalsByBigGoal).mockResolvedValue([]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
     vi.mocked(missionsRepo.deleteMission).mockResolvedValue(undefined);
   });
 
   it("exposes and locally animates goal disclosure state", async () => {
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
       {
         id: 9,
         mission_id: 1,
@@ -436,6 +413,9 @@ describe("GoalsView disclosure motion", () => {
         description: "",
         who_does_this_serve: "",
         created_at: "2026-07-16T00:00:00Z",
+        checkpoint_count: 0,
+        anti_goal_count: 0,
+        next_checkpoint_title: null,
       },
     ]);
 
@@ -477,9 +457,7 @@ describe("GoalsView mission context integrity", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(checkpointsRepo.getCheckpointsByBigGoal).mockResolvedValue([]);
-    vi.mocked(checkpointsRepo.getNextIncompleteCheckpoint).mockResolvedValue(null);
-    vi.mocked(antiGoalsRepo.getAntiGoalsByBigGoal).mockResolvedValue([]);
+    vi.mocked(checkpointsRepo.getCheckpointById).mockResolvedValue(null);
   });
 
   it("selects a newly created mission and confirms the new context", async () => {
@@ -487,7 +465,7 @@ describe("GoalsView mission context integrity", () => {
       .mockResolvedValueOnce([health])
       .mockResolvedValueOnce([craft, health]);
     vi.mocked(missionsRepo.createMission).mockResolvedValue(2);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
 
     render(<GoalsView />);
     await screen.findByRole("heading", { name: "Health" });
@@ -504,7 +482,7 @@ describe("GoalsView mission context integrity", () => {
   it("never renders a stale mission response under the new mission", async () => {
     const healthGoals = deferred<any[]>();
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([health, craft]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockImplementation((missionId) => {
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockImplementation((missionId) => {
       if (missionId === 1) return healthGoals.promise;
       return Promise.resolve([{
         id: 22,
@@ -513,6 +491,9 @@ describe("GoalsView mission context integrity", () => {
         description: "",
         who_does_this_serve: "",
         created_at: "2026-07-17T00:00:00Z",
+        checkpoint_count: 0,
+        anti_goal_count: 0,
+        next_checkpoint_title: null,
       }]);
     });
 
@@ -527,6 +508,9 @@ describe("GoalsView mission context integrity", () => {
       description: "",
       who_does_this_serve: "",
       created_at: "2026-07-17T00:00:00Z",
+      checkpoint_count: 0,
+      anti_goal_count: 0,
+      next_checkpoint_title: null,
     }]);
 
     await waitFor(() => {
@@ -538,7 +522,7 @@ describe("GoalsView mission context integrity", () => {
   it("shows mission-specific loading instead of previous goals", async () => {
     const craftGoals = deferred<any[]>();
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([health, craft]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockImplementation((missionId) => {
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockImplementation((missionId) => {
       if (missionId === 1) {
         return Promise.resolve([{
           id: 11,
@@ -547,6 +531,9 @@ describe("GoalsView mission context integrity", () => {
           description: "",
           who_does_this_serve: "",
           created_at: "2026-07-17T00:00:00Z",
+          checkpoint_count: 0,
+          anti_goal_count: 0,
+          next_checkpoint_title: null,
         }]);
       }
       return craftGoals.promise;
@@ -565,13 +552,16 @@ describe("GoalsView mission context integrity", () => {
 
   it("moves an edited goal and confirms its destination", async () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([health, craft]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([{
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([{
       id: 11,
       mission_id: 1,
       title: "Run a marathon",
       description: "",
       who_does_this_serve: "",
       created_at: "2026-07-17T00:00:00Z",
+      checkpoint_count: 0,
+      anti_goal_count: 0,
+      next_checkpoint_title: null,
     }]);
     vi.mocked(bigGoalsRepo.updateBigGoal).mockResolvedValue(undefined);
 
@@ -600,10 +590,7 @@ describe("GoalsView selected mission hierarchy", () => {
       created_at: "2026-07-17T00:00:00Z",
       goal_count: 0,
     }]);
-    vi.mocked(bigGoalsRepo.getBigGoalsByMission).mockResolvedValue([]);
-    vi.mocked(checkpointsRepo.getCheckpointsByBigGoal).mockResolvedValue([]);
-    vi.mocked(checkpointsRepo.getNextIncompleteCheckpoint).mockResolvedValue(null);
-    vi.mocked(antiGoalsRepo.getAntiGoalsByBigGoal).mockResolvedValue([]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
   });
 
   it("centers mission meaning and keeps maintenance secondary", async () => {
@@ -622,5 +609,48 @@ describe("GoalsView selected mission hierarchy", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
     expect(screen.getByText("Mission form: editing Health")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete mission" })).toBeInTheDocument();
+  });
+});
+
+describe("GoalsView rail width", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([{
+      id: 1,
+      title: "Health",
+      description: "Protect energy and build durable strength.",
+      category: "Health",
+      created_at: "2026-07-17T00:00:00Z",
+      goal_count: 0,
+    }]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
+  });
+
+  it("uses the compact rail token for mission selector width", async () => {
+    render(<GoalsView />);
+    await screen.findByRole("heading", { name: "Health" });
+    const selector = screen.getByRole("group", { name: "Mission selector" });
+    expect(selector).toHaveClass("desk:w-[var(--layout-rail-compact)]");
+  });
+});
+
+describe("GoalsView N+1 prevention", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([{
+      id: 1, title: "Health", description: "", category: "Health",
+      created_at: "2026-07-17T00:00:00Z", goal_count: 1,
+    }]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
+      { id: 9, mission_id: 1, title: "Run", description: "", who_does_this_serve: "",
+        created_at: "", checkpoint_count: 2, anti_goal_count: 1, next_checkpoint_title: "Ship" },
+    ]);
+  });
+
+  it("loads goals with one call to getGoalScreenRows per mission selection", async () => {
+    render(<GoalsView />);
+    await screen.findByRole("heading", { name: "Health" });
+    expect(bigGoalsRepo.getGoalScreenRows).toHaveBeenCalledTimes(1);
+    expect(bigGoalsRepo.getGoalScreenRows).toHaveBeenCalledWith(1);
   });
 });

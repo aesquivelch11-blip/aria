@@ -4,14 +4,12 @@ import * as dailySystemsRepo from "../../db/repositories/daily_systems";
 import { DailyCheckInCard } from "./DailyCheckInCard";
 
 vi.mock("../../db/repositories/daily_systems", () => ({
-  getActiveDailySystems: vi.fn(),
-  getTodayLog: vi.fn(),
-  getEngagedCountForDate: vi.fn(),
+  getActiveDailySystemsWithTodayLevel: vi.fn(),
   logDailyLevel: vi.fn(),
   clearDailyLevel: vi.fn(),
 }));
 
-const system = {
+const systemWithLevel = {
   id: 1,
   checkpoint_goal_id: 9,
   title: "Write",
@@ -20,14 +18,13 @@ const system = {
   level_c: "15 min",
   active: 1 as const,
   created_at: "2026-01-01T00:00:00Z",
+  level_hit: null as 'A' | 'B' | 'C' | null,
 };
 
 describe("DailyCheckInCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(dailySystemsRepo.getActiveDailySystems).mockResolvedValue([system]);
-    vi.mocked(dailySystemsRepo.getTodayLog).mockResolvedValue(null);
-    vi.mocked(dailySystemsRepo.getEngagedCountForDate).mockResolvedValue(0);
+    vi.mocked(dailySystemsRepo.getActiveDailySystemsWithTodayLevel).mockResolvedValue([systemWithLevel]);
     vi.mocked(dailySystemsRepo.logDailyLevel).mockResolvedValue(undefined);
     vi.mocked(dailySystemsRepo.clearDailyLevel).mockResolvedValue(undefined);
   });
@@ -82,9 +79,9 @@ describe("DailyCheckInCard", () => {
   });
 
   it("retries an initial load failure", async () => {
-    vi.mocked(dailySystemsRepo.getActiveDailySystems)
+    vi.mocked(dailySystemsRepo.getActiveDailySystemsWithTodayLevel)
       .mockRejectedValueOnce(new Error("read failed"))
-      .mockResolvedValueOnce([system]);
+      .mockResolvedValueOnce([systemWithLevel]);
     render(<DailyCheckInCard />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -94,5 +91,11 @@ describe("DailyCheckInCard", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Daily check-in" })).toBeInTheDocument();
     });
+  });
+
+  it("loads all systems and today's levels in one select", async () => {
+    render(<DailyCheckInCard />);
+    await screen.findByRole("heading", { name: "Daily check-in" });
+    expect(dailySystemsRepo.getActiveDailySystemsWithTodayLevel).toHaveBeenCalledTimes(1);
   });
 });

@@ -15,7 +15,6 @@ import type { Mission, BigGoal } from "../db/types";
 import * as missionsRepo from "../db/repositories/missions";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
 import * as checkpointsRepo from "../db/repositories/checkpoint_goals";
-import * as antiGoalsRepo from "../db/repositories/anti_goals";
 import { CheckpointList } from "../components/goals/CheckpointList";
 import { AntiGoalList } from "../components/goals/AntiGoalList";
 import { RitualLauncher } from "../components/goals/rituals/RitualLauncher";
@@ -102,24 +101,9 @@ export function GoalsView({
 
     setGoalLoading(true);
     try {
-      const goals = await bigGoalsRepo.getBigGoalsByMission(mission.id);
-      const enriched = await Promise.all(
-        goals.map(async (goal) => {
-          const [checkpoints, antiGoals, next] = await Promise.all([
-            checkpointsRepo.getCheckpointsByBigGoal(goal.id),
-            antiGoalsRepo.getAntiGoalsByBigGoal(goal.id),
-            checkpointsRepo.getNextIncompleteCheckpoint(goal.id),
-          ]);
-          return {
-            ...goal,
-            checkpoint_count: checkpoints.length,
-            anti_goal_count: antiGoals.length,
-            next_checkpoint_title: next?.title ?? null,
-          };
-        }),
-      );
+      const rows = await bigGoalsRepo.getGoalScreenRows(mission.id);
       if (requestId !== goalRequestIdRef.current) return;
-      setBigGoals(enriched);
+      setBigGoals(rows);
     } catch {
       if (requestId !== goalRequestIdRef.current) return;
       setGoalLoadError(`Couldn't load goals for ${mission.title}.`);
@@ -281,7 +265,7 @@ export function GoalsView({
         <div
           role="group"
           aria-label="Mission selector"
-          className="hidden desk:flex desk:w-64 desk:flex-shrink-0 desk:flex-col desk:space-y-2"
+          className="hidden desk:flex desk:w-[var(--layout-rail-compact)] desk:flex-shrink-0 desk:flex-col desk:space-y-2"
         >
           {missions.map((mission) => (
             <MissionCard

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { mockSelect } from "../../test/mocks/tauri-sql";
-import { logDailyLevel, getTodayLog, getEngagedCountForDate } from "./daily_systems";
+import { logDailyLevel, getTodayLog, getEngagedCountForDate, getDailySystemsWithTodayLevel } from "./daily_systems";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
 
@@ -30,5 +30,15 @@ describe("daily_systems repository", () => {
     mockSelect.mockResolvedValue([{ count: 3 }]);
     const count = await getEngagedCountForDate("2026-07-13");
     expect(count).toBe(3);
+  });
+
+  it("loads one checkpoint's systems and today's levels with one select", async () => {
+    const { mockSelect } = await import("../../test/mocks/tauri-sql");
+    mockSelect.mockResolvedValue([
+      { id: 1, checkpoint_goal_id: 4, title: "Write", level_a: "", level_b: "", level_c: "", active: 1, created_at: "", level_hit: null },
+    ]);
+    await getDailySystemsWithTodayLevel(4, "2026-07-18");
+    expect(mockSelect).toHaveBeenCalledTimes(1);
+    expect(mockSelect.mock.calls[0][0]).toContain("LEFT JOIN daily_system_logs");
   });
 });

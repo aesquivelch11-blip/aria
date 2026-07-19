@@ -2,6 +2,26 @@ import { getDb } from "../index";
 import type { DailySystem, DailySystemLog, DailySystemInput, DailySystemPatch } from "../types";
 import { formatLocalDateKey } from "../../lib/dateTime";
 
+export interface DailySystemTodayRow extends DailySystem {
+  level_hit: 'A' | 'B' | 'C' | null;
+}
+
+export async function getDailySystemsWithTodayLevel(checkpointId: number, date: string): Promise<DailySystemTodayRow[]> {
+  const db = await getDb();
+  return db.select<DailySystemTodayRow[]>(`
+    SELECT ds.*, dsl.level_hit FROM daily_systems ds
+    LEFT JOIN daily_system_logs dsl ON dsl.daily_system_id = ds.id AND dsl.log_date = $2
+    WHERE ds.checkpoint_goal_id = $1 AND ds.active = 1 ORDER BY ds.created_at`, [checkpointId, date]);
+}
+
+export async function getActiveDailySystemsWithTodayLevel(date: string): Promise<DailySystemTodayRow[]> {
+  const db = await getDb();
+  return db.select<DailySystemTodayRow[]>(`
+    SELECT ds.*, dsl.level_hit FROM daily_systems ds
+    LEFT JOIN daily_system_logs dsl ON dsl.daily_system_id = ds.id AND dsl.log_date = $1
+    WHERE ds.active = 1 ORDER BY ds.created_at`, [date]);
+}
+
 export async function createDailySystem(input: DailySystemInput): Promise<number> {
   const db = await getDb();
   const result = await db.execute(

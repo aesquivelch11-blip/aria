@@ -1,6 +1,26 @@
 import { getDb } from "../index";
 import type { BigGoal, BigGoalInput, BigGoalPatch } from "../types";
 
+export interface GoalScreenRow extends BigGoal {
+  checkpoint_count: number;
+  anti_goal_count: number;
+  next_checkpoint_title: string | null;
+}
+
+export async function getGoalScreenRows(missionId: number): Promise<GoalScreenRow[]> {
+  const db = await getDb();
+  return db.select<GoalScreenRow[]>(`
+    SELECT bg.*, COUNT(DISTINCT cg.id) AS checkpoint_count,
+      COUNT(DISTINCT ag.id) AS anti_goal_count,
+      (SELECT title FROM checkpoint_goals next
+       WHERE next.big_goal_id = bg.id AND next.completed = 0
+       ORDER BY next.target_date IS NULL, next.target_date, next.created_at LIMIT 1) AS next_checkpoint_title
+    FROM big_goals bg
+    LEFT JOIN checkpoint_goals cg ON cg.big_goal_id = bg.id
+    LEFT JOIN anti_goals ag ON ag.big_goal_id = bg.id
+    WHERE bg.mission_id = $1 GROUP BY bg.id ORDER BY bg.created_at DESC`, [missionId]);
+}
+
 export async function createBigGoal(input: BigGoalInput): Promise<number> {
   const db = await getDb();
   const result = await db.execute(

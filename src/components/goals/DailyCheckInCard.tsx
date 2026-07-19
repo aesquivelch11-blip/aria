@@ -25,23 +25,10 @@ export function DailyCheckInCard() {
     setLoading(true);
     setLoadError(null);
     try {
-      const nextSystems = await dailySystemsRepo.getActiveDailySystems();
-      const [nextLogs, nextEngagedCount] = await Promise.all([
-        Promise.all(
-          nextSystems.map(async (system) => ({
-            systemId: system.id,
-            level: (await dailySystemsRepo.getTodayLog(system.id))?.level_hit ?? null,
-          })),
-        ),
-        dailySystemsRepo.getEngagedCountForDate(formatLocalDateKey()),
-      ]);
-      setSystems(nextSystems);
-      setLogs(
-        Object.fromEntries(
-          nextLogs.map(({ systemId, level }) => [systemId, level]),
-        ),
-      );
-      setEngagedCount(nextEngagedCount);
+      const rows = await dailySystemsRepo.getActiveDailySystemsWithTodayLevel(formatLocalDateKey());
+      setSystems(rows);
+      setLogs(Object.fromEntries(rows.map((row) => [row.id, row.level_hit])));
+      setEngagedCount(rows.filter((row) => row.level_hit !== null).length);
     } catch {
       setLoadError("Couldn't load daily check-in.");
     } finally {

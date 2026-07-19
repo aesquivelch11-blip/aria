@@ -92,6 +92,10 @@ export interface Note {
   updated_at: string;
 }
 
+export type NoteListRow = Pick<Note, "id" | "title" | "project_id" | "updated_at"> & {
+  preview: string;
+};
+
 export interface NoteTag {
   id: number;
   note_id: number;

@@ -29,14 +29,9 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
   const load = async () => {
     try {
       setError(null);
-      const sys = await dailySystemsRepo.getDailySystemsByCheckpoint(checkpointId);
-      setSystems(sys);
-      const logMap: Record<number, DailyLevel | null> = {};
-      for (const s of sys) {
-        const log = await dailySystemsRepo.getTodayLog(s.id);
-        logMap[s.id] = log?.level_hit ?? null;
-      }
-      setLogs(logMap);
+      const rows = await dailySystemsRepo.getDailySystemsWithTodayLevel(checkpointId, formatLocalDateKey());
+      setSystems(rows);
+      setLogs(Object.fromEntries(rows.map((row) => [row.id, row.level_hit])));
     } catch {
       setError("Couldn't load daily systems.");
     }
