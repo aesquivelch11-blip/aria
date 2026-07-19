@@ -1,10 +1,10 @@
-import type { Note } from "../../db/types";
+import type { NoteListRow } from "../../db/types";
 import { NoteListItem } from "./NoteListItem";
 
 interface NoteListProps {
-  notes: Note[];
+  notes: NoteListRow[];
   activeId: number | null;
-  onSelect: (note: Note) => void;
+  onSelect: (id: number) => void;
   projectNames: Record<number, string>;
 }
 
@@ -19,10 +19,13 @@ export function NoteList({
       {notes.map((note) => (
         <NoteListItem
           key={note.id}
-          note={note}
+          id={note.id}
+          title={note.title}
+          preview={note.preview}
+          updatedAt={note.updated_at}
           isActive={note.id === activeId}
           projectName={note.project_id == null ? undefined : projectNames[note.project_id]}
-          onClick={() => onSelect(note)}
+          onSelect={onSelect}
         />
       ))}
     </div>

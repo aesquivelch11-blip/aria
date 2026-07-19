@@ -1,18 +1,29 @@
+import { memo } from "react";
 import { StickyNote } from "lucide-react";
-import type { Note } from "../../db/types";
 
 interface NoteListItemProps {
-  note: Note;
+  id: number;
+  title: string;
+  preview: string;
+  updatedAt: string;
   isActive: boolean;
-  onClick: () => void;
+  onSelect: (id: number) => void;
   projectName?: string;
 }
 
-export function NoteListItem({ note, isActive, onClick, projectName }: NoteListItemProps) {
+export const NoteListItem = memo(function NoteListItem({
+  id,
+  title,
+  preview,
+  updatedAt,
+  isActive,
+  onSelect,
+  projectName,
+}: NoteListItemProps) {
   // ponytail: regex chain for markdown preview; order matters — fences before rules
   // before markers before formatting. Each pass strips one syntax layer.
-  const preview =
-    note.content_markdown
+  const displayPreview =
+    preview
       .replace(/^```.*$/gm, "") // code fences
       .replace(/^#{1,6}\s+/gm, "") // headings
       .replace(/^\s*(?:---|\*\*\*|___)\s*$/gm, "") // horizontal rules
@@ -26,11 +37,11 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 60) || "Empty note";
-  const date = new Date(note.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const date = new Date(updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
   return (
     <button
-      onClick={onClick}
+      onClick={() => onSelect(id)}
       className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-[var(--motion-duration-base)] pressable ${
         isActive
           ? "border border-border bg-accent-surface-selected"
@@ -40,13 +51,13 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
       <div className="flex items-center gap-2">
         <StickyNote size={14} strokeWidth={1.5} className="text-accent flex-shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
-          {note.title || "Untitled"}
+          {title || "Untitled"}
         </span>
         <span className="text-xs text-text-tertiary">{date}</span>
       </div>
       <div className="mt-1 flex min-w-0 items-center gap-2">
         <p className="min-w-0 flex-1 truncate text-xs leading-5 text-text-secondary">
-          {preview}
+          {displayPreview}
         </p>
         {projectName && (
           <span className="max-w-28 truncate rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent">
@@ -56,4 +67,4 @@ export function NoteListItem({ note, isActive, onClick, projectName }: NoteListI
       </div>
     </button>
   );
-}
+});

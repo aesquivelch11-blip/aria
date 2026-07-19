@@ -10,6 +10,7 @@ import {
   deleteNote,
   getAllNotes,
   getNoteById,
+  getNoteList,
   getNotesByProject,
   updateNote,
 } from "./notes";
@@ -96,5 +97,13 @@ describe("notes repository", () => {
       "UPDATE notes SET project_id = $2, updated_at = datetime('now') WHERE id = $1",
       [7, null],
     );
+  });
+
+  it("selects list fields and a bounded preview, never full markdown", async () => {
+    const { select } = mockDb();
+    select.mockResolvedValue([]);
+    await getNoteList(100, 0);
+    expect(select.mock.calls[0][0]).toContain("substr(content_markdown, 1, 240) AS preview");
+    expect(select.mock.calls[0][0]).not.toMatch(/SELECT \*/);
   });
 });

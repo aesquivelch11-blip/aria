@@ -8,7 +8,7 @@ import { ImportExportButtons } from "../components/notes/ImportExportButtons";
 import { Plus, X, ArrowLeft, PenLine, Trash2 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { EmptyState } from "../components/ui/EmptyState";
-import type { Note, Project } from "../db/types";
+import type { Note, NoteListRow, Project } from "../db/types";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
 import * as metaRepo from "../db/repositories/meta";
@@ -23,7 +23,7 @@ export function NotesView({
   initialNoteId?: number | null;
   onInitialNoteHandled?: () => void;
 }) {
-  const [notes, setNotes] = useState<Note[]>([]);
+  const [notes, setNotes] = useState<NoteListRow[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
@@ -42,21 +42,36 @@ export function NotesView({
   const handledNoteIdRef = useRef<number | null>(null);
   const creatingNoteRef = useRef(false);
   const autosaveRef = useRef<ReturnType<typeof createNoteAutosaveController> | null>(null);
+  const offsetRef = useRef(100);
+  const [hasMore, setHasMore] = useState(true);
 
   const loadNotes = useCallback(async () => {
     setLoadError(null);
     setLoading(true);
     try {
       const [loadedNotes, loadedProjects] = await Promise.all([
-        notesRepo.getAllNotes(),
+        notesRepo.getNoteList(100, 0),
         projectsRepo.getAllProjects(),
       ]);
       setNotes(loadedNotes);
+      offsetRef.current = 100;
+      setHasMore(loadedNotes.length === 100);
       setProjects(loadedProjects);
     } catch {
       setLoadError("Couldn't load notes. Try again.");
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    try {
+      const more = await notesRepo.getNoteList(100, offsetRef.current);
+      setNotes((prev) => [...prev, ...more]);
+      offsetRef.current += 100;
+      setHasMore(more.length === 100);
+    } catch {
+      // ponytail: silently fail, button stays visible for retry
     }
   }, []);
 
@@ -86,7 +101,7 @@ export function NotesView({
             ? {
                 ...note,
                 title: snapshot.title.trim() || "Untitled",
-                content_markdown: snapshot.content,
+                updated_at: new Date().toISOString(),
               }
             : note)
           .sort((a, b) => (
@@ -105,7 +120,10 @@ export function NotesView({
     if (loading || loadError || initialNoteId == null || handledNoteIdRef.current === initialNoteId) return;
     const match = notes.find((n) => n.id === initialNoteId);
     if (match) {
-      openNote(match);
+      void (async () => {
+        const fullNote = await notesRepo.getNoteById(initialNoteId);
+        if (fullNote) openNote(fullNote);
+      })();
     }
     handledNoteIdRef.current = initialNoteId;
     onInitialNoteHandled?.();
@@ -176,7 +194,7 @@ export function NotesView({
         project_id: null,
       });
       await loadNotes();
-      const newNote = (await notesRepo.getAllNotes()).find(n => n.id === id);
+      const newNote = await notesRepo.getNoteById(id);
       if (newNote) {
         setActiveNote(newNote);
         setTitle("");
@@ -197,7 +215,7 @@ export function NotesView({
     await notesRepo.updateNote(activeNote.id, { project_id: projectId });
     const updated = { ...activeNote, project_id: projectId };
     setActiveNote(updated);
-    setNotes((current) => current.map((note) => note.id === updated.id ? updated : note));
+    setNotes((current) => current.map((note) => note.id === activeNote.id ? { ...note, project_id: projectId } : note));
   };
 
   const handleFontSizeChange = (value: string) => {
@@ -213,17 +231,18 @@ export function NotesView({
     setShowMobileEditor(true);
   };
 
-  const handleSelectNote = async (note: Note) => {
+  const handleSelectNote = useCallback(async (id: number) => {
     await flushPendingSave();
-    openNote(note);
-  };
+    const fullNote = await notesRepo.getNoteById(id);
+    if (fullNote) openNote(fullNote);
+  }, []);
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const visibleNotes = notes.filter((note) => {
     const matchesQuery =
       normalizedQuery.length === 0 ||
       note.title.toLocaleLowerCase().includes(normalizedQuery) ||
-      note.content_markdown.toLocaleLowerCase().includes(normalizedQuery);
+      note.preview.toLocaleLowerCase().includes(normalizedQuery);
     const matchesProject =
       projectFilter === "all" ||
       (projectFilter === "none"
@@ -310,12 +329,23 @@ export function NotesView({
           ) : visibleNotes.length === 0 ? (
             <p className="py-8 text-center text-sm text-text-tertiary">No notes match these filters.</p>
           ) : (
-            <NoteList
-              notes={visibleNotes}
-              activeId={activeNote?.id ?? null}
-              onSelect={handleSelectNote}
-              projectNames={projectNames}
-            />
+            <>
+              <NoteList
+                notes={visibleNotes}
+                activeId={activeNote?.id ?? null}
+                onSelect={handleSelectNote}
+                projectNames={projectNames}
+              />
+              {hasMore && visibleNotes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={loadMore}
+                  className="mt-2 w-full rounded-button py-2 text-sm text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text pressable"
+                >
+                  Load 100 more
+                </button>
+              )}
+            </>
           )}
         </div>
       </aside>
