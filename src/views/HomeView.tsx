@@ -152,7 +152,7 @@ export function HomeView({
 
       <div
         data-testid="home-grid"
-        className="grid grid-cols-1 gap-8 desk:grid-cols-[minmax(0,1fr)_18rem]"
+        className="grid grid-cols-1 gap-8 desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]"
       >
         <div data-testid="home-primary" className="min-w-0 space-y-8">
           {tasksLoading ? (

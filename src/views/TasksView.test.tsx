@@ -14,7 +14,6 @@ vi.mock("../db/repositories/tasks", () => ({
   completeTask: vi.fn(),
   uncompleteTask: vi.fn(),
   createTask: vi.fn(),
-  createNextOccurrence: vi.fn(),
   updateTask: vi.fn(),
   deleteTask: vi.fn(),
   updateSortOrder: vi.fn(),
@@ -252,10 +251,9 @@ describe("TasksView recurring task completion", () => {
     vi.mocked(tasksRepo.getAllTags).mockResolvedValue([]);
     vi.mocked(tasksRepo.completeTask).mockResolvedValue(undefined);
     vi.mocked(tasksRepo.uncompleteTask).mockResolvedValue(undefined);
-    vi.mocked(tasksRepo.createNextOccurrence).mockResolvedValue(undefined);
   });
 
-  it("completes, reopens, and recompletes a recurring task safely", async () => {
+  it("completes a recurring task through the single command", async () => {
     render(<TasksView />);
 
     // Wait for the recurring task to render
@@ -263,8 +261,9 @@ describe("TasksView recurring task completion", () => {
 
     // Complete the task
     fireEvent.click(screen.getByRole("button", { name: "Mark as done" }));
-    await waitFor(() => expect(tasksRepo.completeTask).toHaveBeenCalledWith(10));
-    expect(tasksRepo.createNextOccurrence).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(tasksRepo.completeTask).toHaveBeenCalledWith(10);
+    });
 
     // Simulate reopening: update the mock to return uncompleted + rerender
     vi.mocked(tasksRepo.getAllTasks).mockResolvedValue([

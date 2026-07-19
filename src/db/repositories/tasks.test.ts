@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mockSelect } from "../../test/mocks/tauri-sql";
-import { createTask, getTaskById, getAllTasks, getTodaysTasks, getOverdueTasks, updateTask, completeTask, deleteTask, getTasksByProject, getTasksByGoal, normalizeLegacyReminderTimestamps, createNextOccurrence, updateTaskOrder } from "./tasks";
+import { createTask, getTaskById, getAllTasks, getTodaysTasks, getOverdueTasks, updateTask, completeTask, deleteTask, getTasksByProject, getTasksByGoal, normalizeLegacyReminderTimestamps, updateTaskOrder } from "./tasks";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
 import type { Task, TaskInput } from "../types";
@@ -45,43 +45,58 @@ describe("tasks repository", () => {
     );
   });
 
+  it("completes a recurring task and inserts one direct child in one transaction", async () => {
+    const { mockExecute, mockSelect } = await import("../../test/mocks/tauri-sql");
+    const source: Task = {
+      id: 10, title: "Weekly standup", notes: "", due_date: "2026-07-13",
+      due_time: null, completed: 0, completed_at: null, created_at: "2026-07-13T08:00:00Z",
+      project_id: null, goal_id: null, reminder_at: null, reminder_sent: 0,
+      recurrence_rule: '{"type":"weekly","interval":1}', tags: "[]",
+      sort_order: 0, kanban_status: "todo", recurrence_source_task_id: null,
+    } satisfies Task;
+    mockSelect.mockResolvedValue([source]);
+    mockExecute.mockResolvedValue(undefined);
+
+    await completeTask(10);
+
+    expect(mockExecute.mock.calls.map(([sql]) => sql)).toEqual([
+      "BEGIN IMMEDIATE",
+      "UPDATE tasks SET completed = 1, completed_at = datetime('now') WHERE id = $1",
+      expect.stringContaining("INSERT OR IGNORE INTO tasks"),
+      "COMMIT",
+    ]);
+    expect(mockExecute.mock.calls[2][1]).toContain("2026-07-20");
+    expect(mockExecute.mock.calls[2][1]).toContain(10);
+  });
+
+  it("rolls back the whole transaction when the child insert fails", async () => {
+    const { mockExecute, mockSelect } = await import("../../test/mocks/tauri-sql");
+    const source: Task = {
+      id: 10, title: "Weekly standup", notes: "", due_date: "2026-07-13",
+      due_time: null, completed: 0, completed_at: null, created_at: "2026-07-13T08:00:00Z",
+      project_id: null, goal_id: null, reminder_at: null, reminder_sent: 0,
+      recurrence_rule: '{"type":"weekly","interval":1}', tags: "[]",
+      sort_order: 0, kanban_status: "todo", recurrence_source_task_id: null,
+    } satisfies Task;
+    mockSelect.mockResolvedValue([source]);
+    mockExecute
+      .mockResolvedValueOnce(undefined)   // BEGIN
+      .mockResolvedValueOnce(undefined)   // UPDATE
+      .mockRejectedValueOnce(new Error("insert failed")); // INSERT fails
+
+    await expect(completeTask(10)).rejects.toMatchObject({ operation: "transaction" });
+
+    const sqlCalls = mockExecute.mock.calls.map(([sql]) => sql);
+    expect(sqlCalls).toContain("BEGIN IMMEDIATE");
+    expect(sqlCalls).toContain("ROLLBACK");
+    expect(sqlCalls).not.toContain("COMMIT");
+  });
+
   it("deleteTask removes by id", async () => {
     const { mockExecute } = await import("../../test/mocks/tauri-sql");
     mockExecute.mockResolvedValue(undefined);
     await deleteTask(3);
     expect(mockExecute).toHaveBeenCalledWith("DELETE FROM tasks WHERE id = $1", [3]);
-  });
-
-  it("createNextOccurrence uses INSERT OR IGNORE and sets recurrence_source_task_id", async () => {
-    const { mockExecute } = await import("../../test/mocks/tauri-sql");
-    mockExecute.mockResolvedValue({ lastInsertId: 99 });
-
-    const source: Task = {
-      id: 10,
-      title: "Weekly standup",
-      notes: "",
-      due_date: "2026-07-13",
-      due_time: null,
-      completed: 0,
-      completed_at: null,
-      created_at: "2026-07-13T08:00:00",
-      project_id: null,
-      goal_id: null,
-      reminder_at: null,
-      reminder_sent: 0,
-      recurrence_rule: '{"type":"weekly","interval":1}',
-      tags: "[]",
-      sort_order: 0,
-      kanban_status: "todo",
-      recurrence_source_task_id: null,
-    };
-
-    await createNextOccurrence(source, "2026-07-20");
-
-    const sql = mockExecute.mock.calls[0][0] as string;
-    expect(sql).toContain("INSERT OR IGNORE");
-    expect(sql).toContain("recurrence_source_task_id");
-    expect(mockExecute.mock.calls[0][1]).toContain(10);
   });
 
   it("normalizeLegacyReminderTimestamps updates offset-free values and leaves Z values untouched", async () => {

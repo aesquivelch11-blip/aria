@@ -40,4 +40,58 @@ describe("getDb", () => {
 
     await expect(getDb()).rejects.toThrow("SQLite foreign keys are not enabled");
   });
+
+  it("caches one initialized connection in an injectable database context", async () => {
+    const { createDatabaseContext } = await import("./index");
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const select = vi.fn().mockResolvedValue([{ foreign_keys: 1 }]);
+    const load = vi.fn().mockResolvedValue({ execute, select });
+    const context = createDatabaseContext(load);
+
+    const [first, second] = await Promise.all([context.getDb(), context.getDb()]);
+
+    expect(first).toBe(second);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledWith("PRAGMA foreign_keys = ON");
+    expect(select).toHaveBeenCalledWith("PRAGMA foreign_keys");
+  });
+
+  it("maps initialization failures and retries after a failed load", async () => {
+    const { createDatabaseContext } = await import("./index");
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const select = vi.fn().mockResolvedValue([{ foreign_keys: 0 }]);
+    const load = vi.fn().mockResolvedValue({ execute, select });
+    const context = createDatabaseContext(load);
+
+    await expect(context.getDb()).rejects.toMatchObject({
+      name: "DatabaseError",
+      operation: "initialize",
+    });
+    await expect(context.getDb()).rejects.toMatchObject({
+      name: "DatabaseError",
+      operation: "initialize",
+    });
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("rolls back a transaction and maps the original failure", async () => {
+    const { createDatabaseContext } = await import("./index");
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const select = vi.fn().mockResolvedValue([{ foreign_keys: 1 }]);
+    const load = vi.fn().mockResolvedValue({ execute, select });
+    const context = createDatabaseContext(load);
+    const failure = new Error("constraint violation");
+
+    await expect(context.withTransaction(async () => {
+      throw failure;
+    })).rejects.toMatchObject({
+      name: "DatabaseError",
+      operation: "transaction",
+      cause: failure,
+    });
+
+    expect(execute).toHaveBeenNthCalledWith(2, "BEGIN IMMEDIATE");
+    expect(execute).toHaveBeenNthCalledWith(3, "ROLLBACK");
+  });
 });

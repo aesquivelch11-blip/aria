@@ -245,7 +245,7 @@ describe("HomeView", () => {
     expect(grid).toHaveClass(
       "grid-cols-1",
       "gap-8",
-      "desk:grid-cols-[minmax(0,1fr)_18rem]",
+      "desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]",
     );
     expect(screen.getByTestId("home-primary")).toHaveTextContent(
       "Open mocked reminderCalendar Schedule plainDaily check-in",

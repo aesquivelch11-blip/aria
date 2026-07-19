@@ -103,18 +103,8 @@ export function TasksView({
 
   const handleToggleComplete = async (id: number) => {
     const task = tasks.find(t => t.id === id);
-    if (task && task.completed === 0) {
-      await tasksRepo.completeTask(id);
-      const rule = parseRecurrenceRule(task.recurrence_rule);
-      if (rule && task.due_date) {
-        const nextDate = getNextOccurrence(rule, task.due_date);
-        if (nextDate) {
-          await tasksRepo.createNextOccurrence(task, nextDate);
-        }
-      }
-    } else {
-      await tasksRepo.uncompleteTask(id);
-    }
+    if (task && task.completed === 0) await tasksRepo.completeTask(id);
+    else await tasksRepo.uncompleteTask(id);
     loadData();
   };
 

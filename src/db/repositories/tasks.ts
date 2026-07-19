@@ -1,6 +1,10 @@
-import { getDb } from "../index";
+import { getDb, withTransaction } from "../index";
+import type { DatabaseClient } from "../index";
 import type { Task, TaskInput } from "../types";
+import { parseRecurrenceRule, getNextOccurrence } from "../../lib/recurrence";
 import { formatLocalDateKey } from "../../lib/dateTime";
+
+export interface TaskCompletionOptions { kanbanStatus?: string; }
 
 export async function createTask(input: TaskInput): Promise<number> {
   const db = await getDb();
@@ -68,9 +72,37 @@ export async function updateTask(id: number, fields: Partial<Task>): Promise<voi
   await db.execute(`UPDATE tasks SET ${setClause} WHERE id = $1`, [id, ...values]);
 }
 
-export async function completeTask(id: number): Promise<void> {
-  const db = await getDb();
-  await db.execute("UPDATE tasks SET completed = 1, completed_at = datetime('now') WHERE id = $1", [id]);
+async function insertNextOccurrence(database: DatabaseClient, source: Task, dueDate: string) {
+  await database.execute(
+    `INSERT OR IGNORE INTO tasks
+      (title, notes, due_date, due_time, project_id, goal_id, reminder_at,
+       recurrence_rule, tags, recurrence_source_task_id)
+     VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9)`,
+    [source.title, source.notes, dueDate, source.due_time, source.project_id,
+      source.goal_id, source.recurrence_rule, source.tags, source.id],
+  );
+}
+
+export async function completeTask(id: number, options: TaskCompletionOptions = {}): Promise<void> {
+  await withTransaction(async (database) => {
+    const rows = await database.select<Task[]>("SELECT * FROM tasks WHERE id = $1", [id]);
+    const source = rows[0];
+    if (!source || source.completed === 1) return;
+
+    if (options.kanbanStatus === undefined) {
+      await database.execute(
+        "UPDATE tasks SET completed = 1, completed_at = datetime('now') WHERE id = $1", [id],
+      );
+    } else {
+      await database.execute(
+        "UPDATE tasks SET completed = 1, completed_at = datetime('now'), kanban_status = $2 WHERE id = $1",
+        [id, options.kanbanStatus],
+      );
+    }
+    const rule = parseRecurrenceRule(source.recurrence_rule);
+    const nextDate = source.due_date ? getNextOccurrence(rule, source.due_date) : null;
+    if (nextDate) await insertNextOccurrence(database, source, nextDate);
+  });
 }
 
 export async function uncompleteTask(id: number): Promise<void> {
@@ -118,27 +150,6 @@ export async function getDueReminders(): Promise<Task[]> {
 export async function markReminderSent(id: number): Promise<void> {
   const db = await getDb();
   await db.execute("UPDATE tasks SET reminder_sent = 1 WHERE id = $1", [id]);
-}
-
-export async function createNextOccurrence(source: Task, dueDate: string): Promise<void> {
-  const db = await getDb();
-  await db.execute(
-    `INSERT OR IGNORE INTO tasks
-      (title, notes, due_date, due_time, project_id, goal_id, reminder_at,
-       recurrence_rule, tags, recurrence_source_task_id)
-     VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9)`,
-    [
-      source.title,
-      source.notes,
-      dueDate,
-      source.due_time,
-      source.project_id,
-      source.goal_id,
-      source.recurrence_rule,
-      source.tags,
-      source.id,
-    ],
-  );
 }
 
 export async function normalizeLegacyReminderTimestamps(): Promise<void> {

@@ -67,9 +67,11 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
   };
 
   const handleMoveTask = async (taskId: number, newStatus: string) => {
-    await tasksRepo.updateKanbanStatus(taskId, newStatus);
-    if (newStatus === "done") await tasksRepo.completeTask(taskId);
-    else await tasksRepo.uncompleteTask(taskId);
+    if (newStatus === "done") await tasksRepo.completeTask(taskId, { kanbanStatus: "done" });
+    else {
+      await tasksRepo.updateKanbanStatus(taskId, newStatus);
+      await tasksRepo.uncompleteTask(taskId);
+    }
     loadTasks();
   };
 

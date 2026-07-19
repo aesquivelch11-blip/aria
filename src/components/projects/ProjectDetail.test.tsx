@@ -1,6 +1,7 @@
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import * as tasksRepo from "../../db/repositories/tasks";
+import type { Task } from "../../db/types";
 import { ProjectDetail } from "./ProjectDetail";
 
 vi.mock("../../db/repositories/tasks", () => ({
@@ -14,7 +15,7 @@ vi.mock("../../db/repositories/tasks", () => ({
   updateSortOrder: vi.fn(),
 }));
 
-const sampleTask = {
+const sampleTask: Task = {
   id: 10,
   project_id: 1,
   title: "Existing task",
@@ -24,7 +25,6 @@ const sampleTask = {
   completed: 0 as const,
   completed_at: null,
   created_at: "2026-07-16T00:00:00Z",
-  updated_at: "2026-07-16T00:00:00Z",
   tags: "[]",
   sort_order: 0,
   kanban_status: "todo",
