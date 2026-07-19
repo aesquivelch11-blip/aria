@@ -229,6 +229,25 @@ describe("SettingsView", () => {
     expect(screen.queryByRole("button", { name: "Connect Calendar" })).not.toBeInTheDocument();
     expect(mocks.isGoogleCalendarAuthenticated).not.toHaveBeenCalled();
   });
+
+  it("removes the capture listener when unmounted before a key completes capture", async () => {
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { unmount } = renderSettings();
+    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    unmount();
+    expect(remove).toHaveBeenCalledWith("keydown", expect.any(Function));
+  });
+
+  it("does not register a second listener while recording", async () => {
+    const addListener = vi.spyOn(window, "addEventListener");
+    renderSettings();
+    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByRole("button", { name: /press keys/i }));
+    const keydownCalls = addListener.mock.calls.filter(([type]) => type === "keydown");
+    expect(keydownCalls).toHaveLength(1);
+  });
 });
 
 describe("SettingsView error handling", () => {

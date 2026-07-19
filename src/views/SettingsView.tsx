@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Calendar, CloudRain, Database, Download, Info, Keyboard, Moon, Power, Sun, Upload } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -45,37 +45,39 @@ export function SettingsView() {
 
   useEffect(() => { loadSettings(); }, [loadSettings]);
 
+  const captureCleanupRef = useRef<(() => void) | null>(null);
+
+  const stopHotkeyRecording = useCallback(() => {
+    captureCleanupRef.current?.();
+    captureCleanupRef.current = null;
+    setTestingHotkey(false);
+  }, []);
+
+  useEffect(() => stopHotkeyRecording, [stopHotkeyRecording]);
+
   const handleHotkeyRecord = () => {
-    setTestingHotkey(true);
-    const previousHotkey = hotkey;
-    const handler = (e: KeyboardEvent) => {
-      e.preventDefault();
-      const parts: string[] = [];
-      if (e.ctrlKey) parts.push("Ctrl");
-      if (e.shiftKey) parts.push("Shift");
-      if (e.altKey) parts.push("Alt");
-      if (e.key !== "Control" && e.key !== "Shift" && e.key !== "Alt" && e.key !== "Meta") {
-        parts.push(e.key === " " ? "Space" : e.key.toUpperCase());
-        const newHotkey = parts.join("+");
-        setHotkey(newHotkey);
-        setTestingHotkey(false);
-        window.removeEventListener("keydown", handler);
-        registerCaptureHotkey(newHotkey)
-          .then((active) => {
-            setHotkey(active);
-            return metaRepo.setMeta("hotkey", active);
-          })
-          .catch(async () => {
-            // Registration failed — query the actual active shortcut from Rust.
-            const active = await getActiveCaptureHotkey();
-            setHotkey(active);
-            await metaRepo.setMeta("hotkey", active);
-            setHotkeyStatus(`That shortcut is unavailable. Active shortcut: ${active}.`);
-            setTimeout(() => setHotkeyStatus(null), 4000);
-          });
-      }
+    if (captureCleanupRef.current) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") return stopHotkeyRecording();
+      if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+      event.preventDefault();
+      const parts = [event.ctrlKey && "Ctrl", event.shiftKey && "Shift", event.altKey && "Alt", event.key === " " ? "Space" : event.key.toUpperCase()].filter(Boolean) as string[];
+      const nextHotkey = parts.join("+");
+      stopHotkeyRecording();
+      void registerCaptureHotkey(nextHotkey).then(async (active) => {
+        setHotkey(active);
+        await metaRepo.setMeta("hotkey", active);
+      }).catch(async () => {
+        const active = await getActiveCaptureHotkey();
+        setHotkey(active);
+        await metaRepo.setMeta("hotkey", active);
+        setHotkeyStatus(`That shortcut is unavailable. Active shortcut: ${active}.`);
+        window.setTimeout(() => setHotkeyStatus(null), 4_000);
+      });
     };
     window.addEventListener("keydown", handler);
+    captureCleanupRef.current = () => window.removeEventListener("keydown", handler);
+    setTestingHotkey(true);
   };
 
   const handleCalendarDisconnect = async () => {
