@@ -91,4 +91,37 @@ describe("createNoteAutosaveController", () => {
 
     expect(save).toHaveBeenCalledWith({ noteId: 8, title: "Keep", content: "Body" });
   });
+
+  it("retains a failed snapshot so retry writes the same snapshot", async () => {
+    const save = vi.fn()
+      .mockRejectedValueOnce(new Error("disk full"))
+      .mockResolvedValueOnce(undefined);
+    const controller = createNoteAutosaveController(save, 1000);
+    const snapshot = { noteId: 1, title: "Draft", content: "unsaved" };
+
+    controller.schedule(snapshot);
+    await expect(controller.flush()).rejects.toThrow("disk full");
+    await controller.retry();
+
+    expect(save).toHaveBeenNthCalledWith(1, snapshot);
+    expect(save).toHaveBeenNthCalledWith(2, snapshot);
+  });
+
+  it("retries the newer scheduled snapshot instead of overwriting it with an older failure", async () => {
+    let rejectFirst!: (error: Error) => void;
+    const save = vi.fn()
+      .mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectFirst = reject; }))
+      .mockResolvedValueOnce(undefined);
+    const controller = createNoteAutosaveController(save, 1000);
+    controller.schedule({ noteId: 1, title: "Old", content: "a" });
+    const first = controller.flush();
+    await Promise.resolve();
+    controller.schedule({ noteId: 1, title: "New", content: "b" });
+    rejectFirst(new Error("offline"));
+    await expect(first).rejects.toThrow("offline");
+
+    await controller.retry();
+
+    expect(save).toHaveBeenLastCalledWith({ noteId: 1, title: "New", content: "b" });
+  });
 });

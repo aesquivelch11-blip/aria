@@ -130,6 +130,15 @@ export function NotesView({
     await autosaveRef.current?.flush();
   };
 
+  const retryFailedSave = async () => {
+    try {
+      setSaveStatus("saving");
+      await autosaveRef.current?.retry();
+    } catch {
+      setSaveStatus("error");
+    }
+  };
+
   const handleDeleteNote = async () => {
     if (!notePendingDelete) return;
     const target = notePendingDelete;
@@ -250,7 +259,7 @@ export function NotesView({
           {actionError}
         </p>
       )}
-      <div className="mx-auto grid h-full max-w-7xl grid-cols-1 overflow-hidden rounded-card border border-border bg-surface-elevated desk:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="mx-auto grid h-full max-w-7xl grid-cols-1 overflow-hidden rounded-card border border-border bg-surface-elevated desk:grid-cols-[var(--layout-rail-standard)_minmax(0,1fr)]">
       <aside
         aria-label="Notes list"
         className={cn(
@@ -345,7 +354,7 @@ export function NotesView({
                   {saveStatus === "error" ? (
                     <button
                       type="button"
-                      onClick={() => void flushPendingSave()}
+                      onClick={() => void retryFailedSave()}
                       className="text-danger underline-offset-2 hover:underline pressable"
                     >
                       Save failed — retry

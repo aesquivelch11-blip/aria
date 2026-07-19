@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Note, Project } from "../db/types";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
@@ -13,6 +13,10 @@ vi.mock("../db/repositories/notes", () => ({
 }));
 vi.mock("../db/repositories/projects", () => ({
   getAllProjects: vi.fn(),
+}));
+vi.mock("../db/repositories/meta", () => ({
+  getMeta: vi.fn().mockResolvedValue(null),
+  setMeta: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../components/notes/ImportExportButtons", () => ({
   ImportExportButtons: () => <div>Import and export</div>,
@@ -370,13 +374,29 @@ describe("NotesView save error retry", () => {
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
 
-  it("offers a retry control when the save fails", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("retries the exact failed edit and changes status to Saved", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(notesRepo.updateNote)
+      .mockRejectedValueOnce(new Error("write failed"))
+      .mockResolvedValueOnce(undefined);
     render(<NotesView />);
     fireEvent.click(await screen.findByText("First"));
-    await screen.findByDisplayValue("First");
+    fireEvent.change(await screen.findByLabelText("Note content"), {
+      target: { value: "Retry this body" },
+    });
 
-    // Contract test: retry button is not present in idle state
-    expect(screen.queryByText(/Save failed/)).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+    const retry = await screen.findByRole("button", { name: "Save failed — retry" });
+    fireEvent.click(retry);
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(notesRepo.updateNote).toHaveBeenNthCalledWith(2, 1, {
+      title: "First", content_markdown: "Retry this body",
+    });
   });
 });
 
@@ -471,6 +491,23 @@ describe("NotesView list header", () => {
     const heading = screen.getByRole("heading", { name: "Notes" });
     expect(heading).toHaveClass("text-lg");
     expect(heading.className).not.toContain("text-xl");
+  });
+});
+
+describe("NotesView rail width", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(notesRepo.getAllNotes).mockResolvedValue(notes);
+    vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
+  });
+
+  it("uses the standard rail token for the notes list column", async () => {
+    const { container } = render(<NotesView />);
+    await screen.findByText("First");
+    const grid = container.querySelector(".mx-auto.grid");
+    expect(grid).toHaveClass(
+      "desk:grid-cols-[var(--layout-rail-standard)_minmax(0,1fr)]",
+    );
   });
 });
 
