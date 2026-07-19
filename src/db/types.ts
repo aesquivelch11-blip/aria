@@ -122,6 +122,12 @@ export interface CalendarSyncState {
   synced_at: string;
 }
 
+export type TaskPatch = Pick<Partial<Task>, "title" | "notes" | "due_date" | "due_time" | "project_id" | "goal_id" | "reminder_at" | "recurrence_rule" | "tags" | "sort_order" | "kanban_status">;
+export type ProjectPatch = Pick<Partial<Project>, "name" | "description" | "goal_id">;
+export type MissionPatch = Pick<Partial<Mission>, "title" | "description" | "category">;
+export type BigGoalPatch = Pick<Partial<BigGoal>, "mission_id" | "title" | "description" | "who_does_this_serve">;
+export type DailySystemPatch = Pick<Partial<DailySystem>, "checkpoint_goal_id" | "title" | "level_a" | "level_b" | "level_c" | "active">;
+
 export type TaskInput = Omit<
   Task,
   | "id"

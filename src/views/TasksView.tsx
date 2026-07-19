@@ -114,7 +114,7 @@ export function TasksView({
         title: data.title, notes: data.notes, due_date: data.due_date,
         due_time: data.due_time, project_id: data.project_id, goal_id: data.goal_id,
         reminder_at: data.reminder_at, recurrence_rule: data.recurrence_rule,
-        tags: JSON.stringify(data.tags), reminder_sent: 0,
+        tags: JSON.stringify(data.tags),
       });
     } else {
       await tasksRepo.createTask({

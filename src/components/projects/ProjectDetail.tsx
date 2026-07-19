@@ -80,7 +80,7 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
       await tasksRepo.updateTask(editingTask.id, {
         title: data.title, notes: data.notes, due_date: data.due_date,
         due_time: data.due_time, goal_id: data.goal_id, reminder_at: data.reminder_at,
-        recurrence_rule: data.recurrence_rule, tags: JSON.stringify(data.tags), reminder_sent: 0,
+        recurrence_rule: data.recurrence_rule, tags: JSON.stringify(data.tags),
       });
     } else {
       await tasksRepo.createTask({

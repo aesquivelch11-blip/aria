@@ -1,5 +1,5 @@
 import { getDb } from "../index";
-import type { Mission, MissionInput } from "../types";
+import type { Mission, MissionInput, MissionPatch } from "../types";
 
 export async function createMission(input: MissionInput): Promise<number> {
   const db = await getDb();
@@ -15,13 +15,12 @@ export async function getAllMissions(): Promise<Mission[]> {
   return db.select<Mission[]>("SELECT * FROM missions ORDER BY created_at DESC");
 }
 
-export async function updateMission(id: number, fields: Partial<Mission>): Promise<void> {
-  const db = await getDb();
-  const keys = Object.keys(fields);
-  if (keys.length === 0) return;
-  const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
-  const values = keys.map((k) => (fields as any)[k]);
-  await db.execute(`UPDATE missions SET ${setClause} WHERE id = $1`, [id, ...values]);
+export async function updateMission(id: number, patch: MissionPatch): Promise<void> {
+  const sets: string[] = []; const values: unknown[] = [];
+  if (patch.title !== undefined) { sets.push(`title = $${values.length + 2}`); values.push(patch.title); }
+  if (patch.description !== undefined) { sets.push(`description = $${values.length + 2}`); values.push(patch.description); }
+  if (patch.category !== undefined) { sets.push(`category = $${values.length + 2}`); values.push(patch.category); }
+  if (sets.length) await (await getDb()).execute(`UPDATE missions SET ${sets.join(", ")} WHERE id = $1`, [id, ...values]);
 }
 
 export async function deleteMission(id: number): Promise<void> {

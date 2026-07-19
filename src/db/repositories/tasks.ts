@@ -1,6 +1,6 @@
 import { getDb, withTransaction } from "../index";
 import type { DatabaseClient } from "../index";
-import type { Task, TaskInput } from "../types";
+import type { Task, TaskInput, TaskPatch } from "../types";
 import { parseRecurrenceRule, getNextOccurrence } from "../../lib/recurrence";
 import { formatLocalDateKey } from "../../lib/dateTime";
 
@@ -63,13 +63,20 @@ export async function getCompletedTasks(): Promise<Task[]> {
   return db.select<Task[]>("SELECT * FROM tasks WHERE completed = 1 ORDER BY completed_at DESC");
 }
 
-export async function updateTask(id: number, fields: Partial<Task>): Promise<void> {
-  const db = await getDb();
-  const keys = Object.keys(fields);
-  if (keys.length === 0) return;
-  const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
-  const values = keys.map((k) => (fields as any)[k]);
-  await db.execute(`UPDATE tasks SET ${setClause} WHERE id = $1`, [id, ...values]);
+export async function updateTask(id: number, patch: TaskPatch): Promise<void> {
+  const sets: string[] = []; const values: unknown[] = [];
+  if (patch.title !== undefined) { sets.push(`title = $${values.length + 2}`); values.push(patch.title); }
+  if (patch.notes !== undefined) { sets.push(`notes = $${values.length + 2}`); values.push(patch.notes); }
+  if (patch.due_date !== undefined) { sets.push(`due_date = $${values.length + 2}`); values.push(patch.due_date); }
+  if (patch.due_time !== undefined) { sets.push(`due_time = $${values.length + 2}`); values.push(patch.due_time); }
+  if (patch.project_id !== undefined) { sets.push(`project_id = $${values.length + 2}`); values.push(patch.project_id); }
+  if (patch.goal_id !== undefined) { sets.push(`goal_id = $${values.length + 2}`); values.push(patch.goal_id); }
+  if (patch.reminder_at !== undefined) { sets.push(`reminder_at = $${values.length + 2}`); values.push(patch.reminder_at); }
+  if (patch.recurrence_rule !== undefined) { sets.push(`recurrence_rule = $${values.length + 2}`); values.push(patch.recurrence_rule); }
+  if (patch.tags !== undefined) { sets.push(`tags = $${values.length + 2}`); values.push(patch.tags); }
+  if (patch.sort_order !== undefined) { sets.push(`sort_order = $${values.length + 2}`); values.push(patch.sort_order); }
+  if (patch.kanban_status !== undefined) { sets.push(`kanban_status = $${values.length + 2}`); values.push(patch.kanban_status); }
+  if (sets.length) await (await getDb()).execute(`UPDATE tasks SET ${sets.join(", ")} WHERE id = $1`, [id, ...values]);
 }
 
 async function insertNextOccurrence(database: DatabaseClient, source: Task, dueDate: string) {
@@ -148,8 +155,7 @@ export async function getDueReminders(): Promise<Task[]> {
 }
 
 export async function markReminderSent(id: number): Promise<void> {
-  const db = await getDb();
-  await db.execute("UPDATE tasks SET reminder_sent = 1 WHERE id = $1", [id]);
+  await withTransaction((db) => db.execute("UPDATE tasks SET reminder_sent = 1 WHERE id = $1", [id]).then(() => undefined));
 }
 
 export async function normalizeLegacyReminderTimestamps(): Promise<void> {

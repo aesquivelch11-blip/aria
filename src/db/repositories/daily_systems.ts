@@ -1,5 +1,5 @@
 import { getDb } from "../index";
-import type { DailySystem, DailySystemLog, DailySystemInput } from "../types";
+import type { DailySystem, DailySystemLog, DailySystemInput, DailySystemPatch } from "../types";
 import { formatLocalDateKey } from "../../lib/dateTime";
 
 export async function createDailySystem(input: DailySystemInput): Promise<number> {
@@ -76,13 +76,15 @@ export async function getEngagedCountForDate(logDate: string): Promise<number> {
   return rows.length > 0 ? rows[0].count : 0;
 }
 
-export async function updateDailySystem(id: number, fields: Partial<DailySystem>): Promise<void> {
-  const db = await getDb();
-  const keys = Object.keys(fields);
-  if (keys.length === 0) return;
-  const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
-  const values = keys.map((k) => (fields as any)[k]);
-  await db.execute(`UPDATE daily_systems SET ${setClause} WHERE id = $1`, [id, ...values]);
+export async function updateDailySystem(id: number, patch: DailySystemPatch): Promise<void> {
+  const sets: string[] = []; const values: unknown[] = [];
+  if (patch.checkpoint_goal_id !== undefined) { sets.push(`checkpoint_goal_id = $${values.length + 2}`); values.push(patch.checkpoint_goal_id); }
+  if (patch.title !== undefined) { sets.push(`title = $${values.length + 2}`); values.push(patch.title); }
+  if (patch.level_a !== undefined) { sets.push(`level_a = $${values.length + 2}`); values.push(patch.level_a); }
+  if (patch.level_b !== undefined) { sets.push(`level_b = $${values.length + 2}`); values.push(patch.level_b); }
+  if (patch.level_c !== undefined) { sets.push(`level_c = $${values.length + 2}`); values.push(patch.level_c); }
+  if (patch.active !== undefined) { sets.push(`active = $${values.length + 2}`); values.push(patch.active); }
+  if (sets.length) await (await getDb()).execute(`UPDATE daily_systems SET ${sets.join(", ")} WHERE id = $1`, [id, ...values]);
 }
 
 export async function deleteDailySystem(id: number): Promise<void> {

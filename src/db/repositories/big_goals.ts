@@ -1,5 +1,5 @@
 import { getDb } from "../index";
-import type { BigGoal, BigGoalInput } from "../types";
+import type { BigGoal, BigGoalInput, BigGoalPatch } from "../types";
 
 export async function createBigGoal(input: BigGoalInput): Promise<number> {
   const db = await getDb();
@@ -26,13 +26,13 @@ export async function getAllBigGoals(): Promise<BigGoal[]> {
   return db.select<BigGoal[]>("SELECT * FROM big_goals ORDER BY created_at DESC");
 }
 
-export async function updateBigGoal(id: number, fields: Partial<BigGoal>): Promise<void> {
-  const db = await getDb();
-  const keys = Object.keys(fields);
-  if (keys.length === 0) return;
-  const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
-  const values = keys.map((k) => (fields as any)[k]);
-  await db.execute(`UPDATE big_goals SET ${setClause} WHERE id = $1`, [id, ...values]);
+export async function updateBigGoal(id: number, patch: BigGoalPatch): Promise<void> {
+  const sets: string[] = []; const values: unknown[] = [];
+  if (patch.mission_id !== undefined) { sets.push(`mission_id = $${values.length + 2}`); values.push(patch.mission_id); }
+  if (patch.title !== undefined) { sets.push(`title = $${values.length + 2}`); values.push(patch.title); }
+  if (patch.description !== undefined) { sets.push(`description = $${values.length + 2}`); values.push(patch.description); }
+  if (patch.who_does_this_serve !== undefined) { sets.push(`who_does_this_serve = $${values.length + 2}`); values.push(patch.who_does_this_serve); }
+  if (sets.length) await (await getDb()).execute(`UPDATE big_goals SET ${sets.join(", ")} WHERE id = $1`, [id, ...values]);
 }
 
 export async function deleteBigGoal(id: number): Promise<void> {

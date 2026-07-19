@@ -92,6 +92,15 @@ describe("tasks repository", () => {
     expect(sqlCalls).not.toContain("COMMIT");
   });
 
+  it("updates only declared TaskPatch columns", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    mockExecute.mockResolvedValue(undefined);
+    await updateTask(3, { title: "New", reminder_at: null });
+    expect(mockExecute).toHaveBeenLastCalledWith(
+      "UPDATE tasks SET title = $2, reminder_at = $3 WHERE id = $1", [3, "New", null],
+    );
+  });
+
   it("deleteTask removes by id", async () => {
     const { mockExecute } = await import("../../test/mocks/tauri-sql");
     mockExecute.mockResolvedValue(undefined);

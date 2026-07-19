@@ -1,5 +1,5 @@
 import { getDb } from "../index";
-import type { Project, ProjectInput } from "../types";
+import type { Project, ProjectInput, ProjectPatch } from "../types";
 
 export async function createProject(input: ProjectInput): Promise<number> {
   const db = await getDb();
@@ -21,13 +21,12 @@ export async function getAllProjects(): Promise<Project[]> {
   return db.select<Project[]>("SELECT * FROM projects ORDER BY created_at DESC");
 }
 
-export async function updateProject(id: number, fields: Partial<Project>): Promise<void> {
-  const db = await getDb();
-  const keys = Object.keys(fields);
-  if (keys.length === 0) return;
-  const setClause = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
-  const values = keys.map((k) => (fields as any)[k]);
-  await db.execute(`UPDATE projects SET ${setClause} WHERE id = $1`, [id, ...values]);
+export async function updateProject(id: number, patch: ProjectPatch): Promise<void> {
+  const sets: string[] = []; const values: unknown[] = [];
+  if (patch.name !== undefined) { sets.push(`name = $${values.length + 2}`); values.push(patch.name); }
+  if (patch.description !== undefined) { sets.push(`description = $${values.length + 2}`); values.push(patch.description); }
+  if (patch.goal_id !== undefined) { sets.push(`goal_id = $${values.length + 2}`); values.push(patch.goal_id); }
+  if (sets.length) await (await getDb()).execute(`UPDATE projects SET ${sets.join(", ")} WHERE id = $1`, [id, ...values]);
 }
 
 export async function deleteProject(id: number): Promise<void> {
