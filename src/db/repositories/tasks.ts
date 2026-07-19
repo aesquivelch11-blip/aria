@@ -145,12 +145,48 @@ export async function getAllTags(): Promise<string[]> {
   return Array.from(allTags).sort();
 }
 
-export async function getDueReminders(): Promise<Task[]> {
+export async function getDueReminders(limit = 50): Promise<Task[]> {
   const db = await getDb();
   const now = new Date().toISOString();
   return db.select<Task[]>(
-    "SELECT * FROM tasks WHERE reminder_at <= $1 AND reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL",
-    [now]
+    "SELECT * FROM tasks WHERE reminder_at <= $1 AND reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL ORDER BY reminder_at LIMIT $2",
+    [now, limit]
+  );
+}
+
+export async function getDueReminderPreview(limit: number): Promise<Pick<Task, "id" | "title" | "reminder_at">[]> {
+  const db = await getDb();
+  const now = new Date().toISOString();
+  return db.select<Pick<Task, "id" | "title" | "reminder_at">[]>(
+    "SELECT id, title, reminder_at FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1 ORDER BY reminder_at LIMIT $2",
+    [now, limit],
+  );
+}
+
+export async function getDueReminderCount(): Promise<number> {
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const rows = await db.select<{ count: number }[]>(
+    "SELECT COUNT(*) as count FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1",
+    [now],
+  );
+  return rows[0].count;
+}
+
+export async function claimDueReminder(id: number, nowIso: string): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.execute(
+    "UPDATE tasks SET reminder_sent = 1 WHERE id = $1 AND reminder_sent = 0 AND completed = 0 AND reminder_at <= $2",
+    [id, nowIso],
+  );
+  return Number((result as { rowsAffected?: number }).rowsAffected ?? 0) === 1;
+}
+
+export async function resetReminderClaim(id: number): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE tasks SET reminder_sent = 0 WHERE id = $1 AND reminder_sent = 1",
+    [id],
   );
 }
 

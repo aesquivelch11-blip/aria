@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
-import type { Task } from "../../db/types";
 import * as metaRepo from "../../db/repositories/meta";
 import * as tasksRepo from "../../db/repositories/tasks";
 import { formatLocalDateKey } from "../../lib/dateTime";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Skeleton } from "../ui/Skeleton";
+
+interface ReminderPreview {
+  id: number;
+  title: string;
+  reminder_at: string | null;
+}
 
 interface ReminderIndicatorProps {
   onOpenTask?: (taskId: number) => void;
@@ -28,8 +33,11 @@ function formatTime(iso: string): string {
   });
 }
 
+const PREVIEW_LIMIT = 5;
+
 export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
-  const [reminders, setReminders] = useState<Task[]>([]);
+  const [reminders, setReminders] = useState<ReminderPreview[]>([]);
+  const [moreCount, setMoreCount] = useState(0);
   const [visible, setVisible] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,19 +53,11 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
         setReminders([]);
         return;
       }
-      const now = new Date().toISOString();
-      const allTasks = await tasksRepo.getAllTasks();
-      setReminders(
-        allTasks
-          .filter(
-            (task) =>
-              task.completed === 0 &&
-              task.reminder_at !== null &&
-              task.reminder_at > now,
-          )
-          .sort((a, b) => a.reminder_at!.localeCompare(b.reminder_at!))
-          .slice(0, 3),
-      );
+      const preview = await tasksRepo.getDueReminderPreview(PREVIEW_LIMIT);
+      setReminders(preview);
+
+      const total = await tasksRepo.getDueReminderCount();
+      setMoreCount(Math.max(0, total - preview.length));
     } catch {
       setError("Couldn't load upcoming reminders.");
     } finally {
@@ -102,7 +102,7 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
         </span>
       </CardTitle>
       <div className="divide-y divide-border">
-        {reminders.map((task) => (
+        {reminders.slice(0, PREVIEW_LIMIT).map((task) => (
           <button
             key={task.id}
             type="button"
@@ -118,6 +118,11 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
           </button>
         ))}
       </div>
+      {moreCount > 0 && (
+        <p className="py-3 text-center text-xs text-text-tertiary">
+          +{moreCount} more
+        </p>
+      )}
     </Card>
   );
 }

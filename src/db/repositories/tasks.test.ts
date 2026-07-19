@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mockSelect } from "../../test/mocks/tauri-sql";
-import { createTask, getTaskById, getAllTasks, getTodaysTasks, getOverdueTasks, updateTask, completeTask, deleteTask, getTasksByProject, getTasksByGoal, normalizeLegacyReminderTimestamps, updateTaskOrder } from "./tasks";
+import { createTask, getTaskById, getAllTasks, getTodaysTasks, getOverdueTasks, updateTask, completeTask, deleteTask, getTasksByProject, getTasksByGoal, normalizeLegacyReminderTimestamps, updateTaskOrder, claimDueReminder, resetReminderClaim } from "./tasks";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
 import type { Task, TaskInput } from "../types";
@@ -167,5 +167,29 @@ describe("tasks repository", () => {
     const { mockExecute } = await import("../../test/mocks/tauri-sql");
     await updateTaskOrder([]);
     expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("claimDueReminder returns true when rowsAffected===1 and false otherwise", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    mockExecute.mockResolvedValueOnce({ rowsAffected: 1 });
+    mockExecute.mockResolvedValueOnce({ rowsAffected: 0 });
+
+    const result1 = await claimDueReminder(1, "2026-07-18T10:00:00.000Z");
+    expect(result1).toBe(true);
+
+    const result2 = await claimDueReminder(2, "2026-07-18T10:00:00.000Z");
+    expect(result2).toBe(false);
+  });
+
+  it("resetReminderClaim unsets reminder_sent where it is 1", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    mockExecute.mockResolvedValue(undefined);
+
+    await resetReminderClaim(5);
+
+    expect(mockExecute).toHaveBeenCalledWith(
+      "UPDATE tasks SET reminder_sent = 0 WHERE id = $1 AND reminder_sent = 1",
+      [5],
+    );
   });
 });

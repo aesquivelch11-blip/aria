@@ -97,9 +97,7 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
 
   const handleReorder = async (reordered: Task[]) => {
     setTasks(reordered);
-    for (let i = 0; i < reordered.length; i++) {
-      await tasksRepo.updateSortOrder(reordered[i].id, i);
-    }
+    await tasksRepo.updateTaskOrder(reordered.map(t => t.id));
   };
 
   const handleDeleteTask = async (id: number) => {

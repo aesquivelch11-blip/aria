@@ -1,24 +1,39 @@
-import { getDueReminders, markReminderSent } from "../db/repositories/tasks";
+import { getDueReminders, claimDueReminder, resetReminderClaim } from "../db/repositories/tasks";
 import { sendTaskReminder } from "./notifications";
 
-export async function checkAndSendReminders(): Promise<void> {
-  const dueTasks = await getDueReminders();
+let inFlight: Promise<void> | null = null;
+
+async function checkOnce(): Promise<void> {
+  const dueTasks = await getDueReminders(50);
+  const now = new Date().toISOString();
   for (const task of dueTasks) {
+    const claimed = await claimDueReminder(task.id, now);
+    if (!claimed) continue;
     try {
-      const result = await sendTaskReminder(task.title);
-      if (result === "sent") await markReminderSent(task.id);
+      await sendTaskReminder(task.title);
     } catch (error) {
       console.error(`Couldn't deliver reminder ${task.id}`, error);
+      await resetReminderClaim(task.id);
     }
   }
+}
+
+export function checkAndSendReminders(): Promise<void> {
+  if (inFlight) return inFlight;
+  inFlight = checkOnce().finally(() => { inFlight = null; });
+  return inFlight;
 }
 
 let intervalId: ReturnType<typeof setInterval> | null = null;
 
 export function startReminderScheduler(): () => void {
-  checkAndSendReminders();
+  if (intervalId) {
+    clearInterval(intervalId);
+    intervalId = null;
+  }
+  void checkAndSendReminders();
   intervalId = setInterval(() => {
-    checkAndSendReminders();
+    void checkAndSendReminders();
   }, 60_000);
 
   return () => {

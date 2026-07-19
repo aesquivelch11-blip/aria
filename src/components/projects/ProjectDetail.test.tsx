@@ -13,6 +13,35 @@ vi.mock("../../db/repositories/tasks", () => ({
   deleteTask: vi.fn().mockResolvedValue(undefined),
   updateKanbanStatus: vi.fn(),
   updateSortOrder: vi.fn(),
+  updateTaskOrder: vi.fn(),
+}));
+
+let taskListOnReorder: ((tasks: Task[]) => void) | null = null;
+vi.mock("../tasks/TaskList", () => ({
+  TaskList: vi.fn(
+    ({
+      tasks,
+      onToggleComplete,
+      onClick,
+      onReorder,
+    }: {
+      tasks: Task[];
+      onToggleComplete: (id: number) => void;
+      onClick: (task: Task) => void;
+      onReorder: (tasks: Task[]) => void;
+    }) => {
+      taskListOnReorder = onReorder;
+      return (
+        <div>
+          {tasks.map((task) => (
+            <button key={task.id} onClick={() => onClick?.(task)}>
+              {task.title}
+            </button>
+          ))}
+        </div>
+      );
+    },
+  ),
 }));
 
 const sampleTask: Task = {
@@ -146,4 +175,19 @@ it("shows the shared empty state when the project has no tasks", async () => {
 it("renders the project description in the header", async () => {
   await renderDetail({ ...baseProps, project: { ...project, description: "Ship the MVP" } });
   expect(screen.getByText("Ship the MVP")).toBeInTheDocument();
+});
+
+it("persists a project reorder with one batch repository call", async () => {
+  const task1: Task = { ...sampleTask, id: 1, sort_order: 0 };
+  const task2: Task = { ...sampleTask, id: 2, sort_order: 1, title: "Task 2" };
+  const task3: Task = { ...sampleTask, id: 3, sort_order: 2, title: "Task 3" };
+  vi.mocked(tasksRepo.getTasksByProject).mockResolvedValueOnce([task1, task2, task3]);
+
+  await renderDetail();
+  await act(async () => {
+    await taskListOnReorder!([task3, task1, task2]);
+  });
+
+  expect(tasksRepo.updateTaskOrder).toHaveBeenCalledWith([3, 1, 2]);
+  expect(tasksRepo.updateSortOrder).not.toHaveBeenCalled();
 });
