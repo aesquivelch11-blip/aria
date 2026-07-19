@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { Calendar, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  authenticateGoogleCalendar,
+  getGoogleCalendarEventsForDate,
+} from "../../lib/calendar/googleCalendar";
+import type { CalendarDayResult } from "../../lib/calendar/googleCalendar";
 import { Button } from "../ui/Button";
 import { Card, CardTitle, type CardVariant } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
-import { authenticateGoogleCalendar, getGoogleCalendarEventsForDate } from "../../lib/calendar/googleCalendar";
-import type { CalendarDayResult } from "../../lib/calendar/googleCalendar";
 
 interface CalendarEventListProps {
   date: string;
@@ -25,23 +28,26 @@ export function CalendarEventList({
   const [error, setError] = useState<string | null>(null);
   const generationRef = useRef(0);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const gen = ++generationRef.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await getGoogleCalendarEventsForDate(date, { signal });
-      if (gen !== generationRef.current) return;
-      setResult(res);
-    } catch (error) {
-      if (gen !== generationRef.current) return;
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setError("Couldn't load calendar events or cached data.");
-    } finally {
-      if (gen !== generationRef.current) return;
-      setLoading(false);
-    }
-  }, [date]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const gen = ++generationRef.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await getGoogleCalendarEventsForDate(date, { signal });
+        if (gen !== generationRef.current) return;
+        setResult(res);
+      } catch (error) {
+        if (gen !== generationRef.current) return;
+        if (error instanceof DOMException && error.name === "AbortError")
+          return;
+        setError("Couldn't load calendar events or cached data.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [date],
+  );
 
   useEffect(() => {
     setResult(null);
@@ -73,11 +79,12 @@ export function CalendarEventList({
         <CardTitle>
           <span className="flex items-center gap-2">
             <Calendar size={18} strokeWidth={1.5} aria-hidden="true" />
-            {heading ?? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            })}
+            {heading ??
+              new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              })}
           </span>
         </CardTitle>
         <Button
@@ -92,7 +99,10 @@ export function CalendarEventList({
       </div>
 
       {result && (
-        <div aria-live="polite" className="mb-4 flex flex-wrap items-center gap-2 text-xs">
+        <div
+          aria-live="polite"
+          className="mb-4 flex flex-wrap items-center gap-2 text-xs"
+        >
           {result.issue === "offline" && (
             <span className="rounded-full bg-warning-surface px-2 py-1 text-warning">
               Offline · showing cached events
@@ -107,8 +117,13 @@ export function CalendarEventList({
       )}
 
       {result?.issue === "auth-expired" && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-button border border-warning-border bg-warning-surface p-3">
-          <p className="text-sm text-warning">Google Calendar needs to be reconnected.</p>
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-button border border-warning-border bg-warning-surface p-3"
+        >
+          <p className="text-sm text-warning">
+            Google Calendar needs to be reconnected.
+          </p>
           <Button
             variant="secondary"
             disabled={reconnecting}
@@ -122,10 +137,14 @@ export function CalendarEventList({
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
 
       {initialLoading ? (
-        <p role="status" className="text-sm text-text-tertiary">Loading calendar…</p>
+        <p aria-live="polite" className="text-sm text-text-tertiary">
+          Loading calendar…
+        </p>
       ) : result && events.length === 0 ? (
         <p className="text-sm text-text-tertiary">
-          {result.source === "network" ? "No events today." : "No cached events for this date."}
+          {result.source === "network"
+            ? "No events today."
+            : "No cached events for this date."}
         </p>
       ) : result ? (
         <div className="divide-y divide-border">
@@ -143,7 +162,9 @@ export function CalendarEventList({
                       minute: "2-digit",
                     })}
               </span>
-              <span className="min-w-0 flex-1 text-sm text-text">{event.title}</span>
+              <span className="min-w-0 flex-1 text-sm text-text">
+                {event.title}
+              </span>
             </div>
           ))}
         </div>

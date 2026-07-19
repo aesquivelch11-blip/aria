@@ -5,3 +5,8 @@ src-tauri/gen/
 *.log
 .env
 .DS_Store
+.serena/
+.commandcode/
+graphify-out/
+.slim/deepwork/
+artifacts/quality/

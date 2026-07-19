@@ -1,6 +1,6 @@
-import { readFileSync, statSync } from "fs";
-import { resolve } from "path";
-import { fileURLToPath } from "url";
+import { readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * Reads Vite manifest.json and validates chunk sizes against budgets.
@@ -14,7 +14,8 @@ export function checkBudget(manifest) {
 
   // Find entry points
   const mainEntry = entries.find(
-    ([key, val]) => val.isEntry && (key.includes("index.html") || key.includes("main")),
+    ([key, val]) =>
+      val.isEntry && (key.includes("index.html") || key.includes("main")),
   );
   const captureEntry = entries.find(
     ([key, val]) => val.isEntry && key.includes("capture"),
@@ -27,27 +28,40 @@ export function checkBudget(manifest) {
 
   const errors = [];
 
-  if (!mainEntry) errors.push("Missing main entry — expected an isEntry key matching index.html or main");
+  if (!mainEntry)
+    errors.push(
+      "Missing main entry — expected an isEntry key matching index.html or main",
+    );
   else {
     const size = mainEntry[1].size;
     if (size > CAPS.main)
-      errors.push(`main entry ${mainEntry[0]}: ${size} bytes exceeds cap of ${CAPS.main}`);
+      errors.push(
+        `main entry ${mainEntry[0]}: ${size} bytes exceeds cap of ${CAPS.main}`,
+      );
   }
 
   if (!captureEntry)
-    errors.push("Missing capture entry — expected an isEntry key containing 'capture'");
+    errors.push(
+      "Missing capture entry — expected an isEntry key containing 'capture'",
+    );
   else {
     const size = captureEntry[1].size;
     if (size > CAPS.capture)
-      errors.push(`capture entry ${captureEntry[0]}: ${size} bytes exceeds cap of ${CAPS.capture}`);
+      errors.push(
+        `capture entry ${captureEntry[0]}: ${size} bytes exceeds cap of ${CAPS.capture}`,
+      );
   }
 
   if (notesChunks.length === 0)
-    errors.push("Missing notes chunk — expected a key containing NotesView or NoteEditor");
+    errors.push(
+      "Missing notes chunk — expected a key containing NotesView or NoteEditor",
+    );
   else {
     for (const [key, val] of notesChunks) {
       if (val.size > CAPS.notes)
-        errors.push(`notes chunk ${key}: ${val.size} bytes exceeds cap of ${CAPS.notes}`);
+        errors.push(
+          `notes chunk ${key}: ${val.size} bytes exceeds cap of ${CAPS.notes}`,
+        );
     }
   }
 

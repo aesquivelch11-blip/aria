@@ -17,9 +17,20 @@
     "check:capture-capability": "node scripts/check-capture-capability.mjs",
     "check:note-csp": "node scripts/check-note-csp.mjs",
     "check:tokens": "node scripts/check-token-contract.mjs",
+    "check:design": "npm run check:identity && npm run check:tokens && npm run check:contrast && npm run check:ui-patterns && npm run check:motion",
     "check": "npm run build && npm run check:identity && npm run check:tokens && npm run check:contrast && npm run check:ui-patterns && npm run check:motion && npm run check:note-csp && npm run check:capture-capability && npm run test:run",
+    "source:format": "biome format --check .",
+    "source:lint": "biome lint .",
+    "rust:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
+    "rust:clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "rust:test": "cargo test --manifest-path src-tauri/Cargo.toml",
     "perf:bundle": "npm run build && node scripts/check-performance-budget.mjs",
-    "perf:scale": "vitest run src/perf/representativeScale.test.ts"
+    "perf:db": "node scripts/check-sqlite-performance.mjs",
+    "perf:renderer": "node scripts/profile-renderer.mjs",
+    "perf:scale": "vitest run src/perf/representativeScale.test.ts",
+    "verify:capture": "node scripts/check-capture-package.mjs",
+    "verify:windows-env": "node scripts/verify-windows-environment.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -47,6 +58,7 @@
     "turndown": "^7.2.4"
   },
   "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/cli": "^2.0.0",
     "@testing-library/jest-dom": "^6.4.0",
