@@ -27,7 +27,15 @@ function validBackup(overrides: Record<string, unknown> = {}) {
     exportedAt: "2026-07-14T00:00:00Z",
     version: 1,
     data: {
-      missions: [{ id: 1, title: "Health", description: "", category: "Health", created_at: "2026-07-14T00:00:00Z" }],
+      missions: [
+        {
+          id: 1,
+          title: "Health",
+          description: "",
+          category: "Health",
+          created_at: "2026-07-14T00:00:00Z",
+        },
+      ],
       tasks: [{ id: 7, title: "Run", completed: 0 }],
     },
     ...overrides,
@@ -72,7 +80,9 @@ describe("importAllData", () => {
   });
 
   it("does not call confirm or execute for invalid data", async () => {
-    mocks.readTextFile.mockResolvedValue(JSON.stringify({ version: 1, data: { unknown_table: [] } }));
+    mocks.readTextFile.mockResolvedValue(
+      JSON.stringify({ version: 1, data: { unknown_table: [] } }),
+    );
     await expect(importAllData()).rejects.toThrow("Invalid Aria backup:");
     expect(mocks.confirm).not.toHaveBeenCalled();
     expect(mockExecute).not.toHaveBeenCalled();
@@ -88,28 +98,32 @@ describe("importAllData", () => {
 
   it("rolls back on insert failure and never commits", async () => {
     mockExecute
-      .mockResolvedValueOnce({ rowsAffected: 0 })  // BEGIN IMMEDIATE
-      .mockResolvedValueOnce({ rowsAffected: 0 })  // DELETE tasks
-      .mockResolvedValueOnce({ rowsAffected: 0 })  // DELETE missions
-      .mockRejectedValueOnce(new Error("insert failed"));  // INSERT INTO missions fails
+      .mockResolvedValueOnce({ rowsAffected: 0 }) // BEGIN IMMEDIATE
+      .mockResolvedValueOnce({ rowsAffected: 0 }) // DELETE tasks
+      .mockResolvedValueOnce({ rowsAffected: 0 }) // DELETE missions
+      .mockRejectedValueOnce(new Error("insert failed")); // INSERT INTO missions fails
 
     await expect(importAllData()).rejects.toThrow("insert failed");
-    expect(mockExecute).toHaveBeenLastCalledWith("ROLLBACK");
-    expect(mockExecute.mock.calls.some((call) => call[0] === "COMMIT")).toBe(false);
+    expect(mockExecute).toHaveBeenCalledWith("ROLLBACK");
+    expect(mockExecute.mock.calls.some((call) => call[0] === "COMMIT")).toBe(
+      false,
+    );
   });
 
   it("restores a valid note project link", async () => {
-    mocks.readTextFile.mockResolvedValue(JSON.stringify({
-      version: 2,
-      data: {
-        projects: [
-          { id: 9, name: "Aria polish", description: "", goal_id: null },
-        ],
-        notes: [
-          { id: 1, title: "Brief", content_markdown: "Body", project_id: 9 },
-        ],
-      },
-    }));
+    mocks.readTextFile.mockResolvedValue(
+      JSON.stringify({
+        version: 2,
+        data: {
+          projects: [
+            { id: 9, name: "Aria polish", description: "", goal_id: null },
+          ],
+          notes: [
+            { id: 1, title: "Brief", content_markdown: "Body", project_id: 9 },
+          ],
+        },
+      }),
+    );
 
     await importAllData();
 
@@ -120,15 +134,22 @@ describe("importAllData", () => {
   });
 
   it("imports a note with a nullified project when the project does not exist in the backup", async () => {
-    mocks.readTextFile.mockResolvedValue(JSON.stringify({
-      version: 2,
-      data: {
-        projects: [],
-        notes: [
-          { id: 1, title: "Orphaned", content_markdown: "Body", project_id: 999 },
-        ],
-      },
-    }));
+    mocks.readTextFile.mockResolvedValue(
+      JSON.stringify({
+        version: 2,
+        data: {
+          projects: [],
+          notes: [
+            {
+              id: 1,
+              title: "Orphaned",
+              content_markdown: "Body",
+              project_id: 999,
+            },
+          ],
+        },
+      }),
+    );
 
     await importAllData();
 

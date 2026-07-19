@@ -1,13 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const REQUIRED_PERMISSIONS = [
-  "core:window:allow-hide",
-  "sql:allow-load",
-  "sql:allow-execute",
-];
+const REQUIRED_PERMISSIONS = ["core:window:allow-hide"];
 const FORBIDDEN_PERMISSIONS = [
   "sql:default",
+  "sql:allow-load",
+  "sql:allow-execute",
   "dialog:default",
   "dialog:allow-open",
   "fs:default",
@@ -30,7 +28,8 @@ export function validateCapturePackage({
   const captureWindow = (tauriConf.app?.windows ?? []).find(
     (window) => window.label === "capture",
   );
-  if (!captureWindow) throw new Error("capture window missing in tauri.conf.json");
+  if (!captureWindow)
+    throw new Error("capture window missing in tauri.conf.json");
   if (captureWindow.url !== "capture.html") {
     throw new Error("capture window url must be capture.html");
   }

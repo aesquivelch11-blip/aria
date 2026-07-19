@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatLocalDateKey } from "../lib/dateTime";
 
@@ -64,7 +70,9 @@ describe("CaptureApp", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     // Should show error message
-    expect(await screen.findByText("Couldn't save. Try again.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn't save. Try again."),
+    ).toBeInTheDocument();
 
     // Input is retained
     expect(input).toHaveValue("n: Meeting notes");
@@ -86,9 +94,11 @@ describe("CaptureApp", () => {
   });
 
   it("does not save again while a save is pending", async () => {
-    let resolveCapture: (value: void) => void;
+    let resolveCapture!: () => void;
     mockInvoke.mockReturnValue(
-      new Promise<void>((resolve) => { resolveCapture = resolve; }),
+      new Promise<void>((resolve) => {
+        resolveCapture = resolve;
+      }),
     );
 
     render(<CaptureApp />);
@@ -104,7 +114,7 @@ describe("CaptureApp", () => {
 
     // Resolve pending save inside act so the resulting state update is flushed.
     await act(async () => {
-      resolveCapture!();
+      resolveCapture?.();
     });
     await vi.waitFor(() => {
       expect(screen.getByText("Saved")).toBeInTheDocument();
@@ -122,7 +132,11 @@ describe("CaptureApp", () => {
 
     await waitFor(() => {
       expect(mockInvoke).toHaveBeenCalledWith("capture_save", {
-        request: { kind: "reminder", title: "Call Mom", localDate: formatLocalDateKey() },
+        request: {
+          kind: "reminder",
+          title: "Call Mom",
+          localDate: formatLocalDateKey(),
+        },
       });
     });
   });

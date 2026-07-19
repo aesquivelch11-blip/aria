@@ -1,8 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import { localDateBoundsToUtcIso } from "../dateTime";
 import * as calendarEventsRepo from "../../db/repositories/calendar_events";
+import { localDateBoundsToUtcIso } from "../dateTime";
 import { getClientId, isGoogleCalendarConfigured } from "./googleAuth";
-export { isGoogleCalendarConfigured, isAuthenticated as isGoogleCalendarAuthenticated, startAuthFlow as authenticateGoogleCalendar, signOut as signOutGoogleCalendar } from "./googleAuth";
+export {
+  isGoogleCalendarConfigured,
+  isAuthenticated as isGoogleCalendarAuthenticated,
+  startAuthFlow as authenticateGoogleCalendar,
+  signOut as signOutGoogleCalendar,
+} from "./googleAuth";
 
 export interface CalendarEvent {
   id: string;
@@ -50,12 +55,17 @@ export async function fetchAndCacheEventsForDate(
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clientId = getClientId();
 
-  const result = await invoke<GoogleCalendarEventsResult>("get_google_calendar_events", {
-    request: { clientId, timeMin, timeMax, timeZone },
-  });
+  const result = await invoke<GoogleCalendarEventsResult>(
+    "get_google_calendar_events",
+    {
+      request: { clientId, timeMin, timeMax, timeZone },
+    },
+  );
 
-  if (result.kind === "auth-expired") throw new CalendarAuthenticationExpiredError();
-  if (result.kind === "request-failed") throw new Error(`Google Calendar request failed: ${result.status}`);
+  if (result.kind === "auth-expired")
+    throw new CalendarAuthenticationExpiredError();
+  if (result.kind === "request-failed")
+    throw new Error(`Google Calendar request failed: ${result.status}`);
 
   const items = result.items ?? [];
   const events: CalendarEvent[] = items.map((item) => {
@@ -86,9 +96,9 @@ export async function fetchAndCacheEventsForDate(
   return { events, source: "network", syncedAt, issue: null };
 }
 
-
-
-async function getCachedResultForDate(date: string): Promise<CalendarDayResult> {
+async function getCachedResultForDate(
+  date: string,
+): Promise<CalendarDayResult> {
   const [rows, syncState] = await Promise.all([
     calendarEventsRepo.getCachedEventsForDate(date),
     calendarEventsRepo.getCalendarSyncStateForDate(date),
@@ -134,7 +144,11 @@ async function loadDate(
 ): Promise<CalendarDayResult> {
   const { signal, force = false } = options;
   const cached = await getCachedResultForDate(date);
-  if (!force && cached.syncedAt && Date.now() - Date.parse(cached.syncedAt) < DAY_FRESH_MS) {
+  if (
+    !force &&
+    cached.syncedAt &&
+    Date.now() - Date.parse(cached.syncedAt) < DAY_FRESH_MS
+  ) {
     return { ...cached, issue: null };
   }
   const existing = inFlightByDate.get(date);
@@ -142,12 +156,19 @@ async function loadDate(
 
   const promise = (async () => {
     try {
-      return await fetchAndCacheEventsForDate(date, { signal: withTimeout(signal) });
+      return await fetchAndCacheEventsForDate(date, {
+        signal: withTimeout(signal),
+      });
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      if (error instanceof DOMException && error.name === "AbortError")
+        throw error;
+      const issue: CalendarSyncIssue =
+        error instanceof CalendarAuthenticationExpiredError
+          ? "auth-expired"
+          : "offline";
       return {
         ...cached,
-        issue: error instanceof CalendarAuthenticationExpiredError ? "auth-expired" : "offline",
+        issue,
       };
     }
   })();
@@ -166,8 +187,8 @@ export async function getEventsForDate(
   return loadDate(date, options);
 }
 
-export async function getGoogleCalendarEventsForDate(date: string): Promise<CalendarDayResult> {
+export async function getGoogleCalendarEventsForDate(
+  date: string,
+): Promise<CalendarDayResult> {
   return loadDate(date);
 }
-
-

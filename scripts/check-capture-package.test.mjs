@@ -15,24 +15,19 @@ function fixture(overrides = {}) {
     },
     capability: {
       windows: ["capture"],
-      permissions: ["core:window:allow-hide", "sql:allow-load"],
+      permissions: ["core:window:allow-hide"],
     },
     ...overrides,
   };
 }
 
-test("requires capture.html and the minimum capture permissions", () => {
+test("requires core:window:allow-hide", () => {
   assert.throws(
     () =>
       validateCapturePackage(
-        fixture({
-          capability: {
-            windows: ["capture"],
-            permissions: ["core:window:allow-hide", "sql:allow-load"],
-          },
-        }),
+        fixture({ capability: { windows: ["capture"], permissions: [] } }),
       ),
-    /missing sql:allow-execute/,
+    /missing core:window:allow-hide/,
   );
 });
 
@@ -53,13 +48,12 @@ test("rejects forbidden permissions in the capture capability", () => {
             permissions: [
               "core:window:allow-hide",
               "sql:allow-load",
-              "sql:allow-execute",
               "dialog:allow-open",
             ],
           },
         }),
       ),
-    /dialog:allow-open/,
+    /sql:allow-load/,
   );
 });
 
@@ -68,19 +62,11 @@ test("passes with capture.html, window, and least-privilege permissions", () => 
     fixture({
       capability: {
         windows: ["capture"],
-        permissions: [
-          "core:window:allow-hide",
-          "sql:allow-load",
-          "sql:allow-execute",
-        ],
+        permissions: ["core:window:allow-hide"],
       },
     }),
   );
   assert.equal(result.captureHtml, true);
   assert.equal(result.captureWindow, true);
-  assert.deepEqual(result.permissions, [
-    "core:window:allow-hide",
-    "sql:allow-load",
-    "sql:allow-execute",
-  ]);
+  assert.deepEqual(result.permissions, ["core:window:allow-hide"]);
 });

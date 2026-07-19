@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { search, type SearchResult } from "../../db/repositories/search";
+import { type SearchResult, search } from "../../db/repositories/search";
 import { SearchPalette } from "./SearchPalette";
 
 vi.mock("../../db/repositories/search", async (importOriginal) => ({
@@ -47,7 +47,9 @@ describe("SearchPalette", () => {
     expect(dialog).not.toHaveClass("shadow-xl");
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(input).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Close search" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Close search" }),
+    ).toBeInTheDocument();
 
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -76,7 +78,7 @@ describe("SearchPalette", () => {
   });
 
   it("discards stale search results when a newer query starts before the first resolves", async () => {
-    let resolveFirst: (v: SearchResult[]) => void;
+    let resolveFirst!: (v: SearchResult[]) => void;
     const firstPromise = new Promise<SearchResult[]>((resolve) => {
       resolveFirst = resolve;
     });
@@ -96,7 +98,9 @@ describe("SearchPalette", () => {
     fireEvent.change(input, { target: { value: "latest" } });
     await new Promise((r) => setTimeout(r, 250));
 
-    resolveFirst!([{ entity_type: "task", entity_id: 1, title: "Stale", snippet: "" }]);
+    resolveFirst?.([
+      { entity_type: "task", entity_id: 1, title: "Stale", snippet: "" },
+    ]);
 
     await waitFor(() => {
       expect(screen.getByText("Latest")).toBeInTheDocument();
@@ -108,9 +112,7 @@ describe("SearchPalette", () => {
     searchMock.mockResolvedValue(results);
     const onClose = vi.fn();
     const onNavigate = vi.fn();
-    render(
-      <SearchPalette open onClose={onClose} onNavigate={onNavigate} />,
-    );
+    render(<SearchPalette open onClose={onClose} onNavigate={onNavigate} />);
 
     const input = screen.getByRole("combobox", { name: "Search everything" });
     fireEvent.change(input, { target: { value: "milk" } });
