@@ -14,8 +14,10 @@
     "check:motion": "node scripts/check-motion-contract.mjs",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:identity": "node scripts/check-identity-sync.mjs",
+    "check:capture-capability": "node scripts/check-capture-capability.mjs",
+    "check:note-csp": "node scripts/check-note-csp.mjs",
     "check:tokens": "node scripts/check-token-contract.mjs",
-    "check": "npm run build && npm run check:identity && npm run check:tokens && npm run check:contrast && npm run check:ui-patterns && npm run check:motion && npm run test:run"
+    "check": "npm run build && npm run check:identity && npm run check:tokens && npm run check:contrast && npm run check:ui-patterns && npm run check:motion && npm run check:note-csp && npm run check:capture-capability && npm run test:run"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

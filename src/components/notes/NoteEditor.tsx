@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { NoteToolbar } from "./NoteToolbar";
 import {
   htmlToMarkdown,
+  isAllowedNoteUrl,
   markdownToHtml,
   sanitizePastedHtml,
 } from "../../lib/markdown";
@@ -16,9 +17,11 @@ interface NoteEditorProps {
   content: string; // markdown
   onChange: (markdown: string) => void;
   editable?: boolean;
+  fontSize?: string;
+  onFontSizeChange?: (value: string) => void;
 }
 
-export function NoteEditor({ content, onChange, editable = true }: NoteEditorProps) {
+export function NoteEditor({ content, onChange, editable = true, fontSize, onFontSizeChange }: NoteEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
 
@@ -28,7 +31,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
         heading: { levels: [1, 2, 3] },
         link: false,
       }),
-      Link.configure({ openOnClick: false }),
+      Link.configure({ openOnClick: false, isAllowedUri: isAllowedNoteUrl }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "Start writing your thoughts..." }),
@@ -63,11 +66,16 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
   if (!editor) return <div className="p-4 text-text-tertiary">Loading editor...</div>;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-elevated">
+    <div 
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-elevated"
+      style={{ "--note-font-size": fontSize } as React.CSSProperties}
+    >
       {editable && (
         <div className="sticky top-0 z-10">
           <NoteToolbar
             editor={editor}
+            fontSize={fontSize}
+            onFontSizeChange={onFontSizeChange}
             onEditLink={() => {
               setLinkUrl((editor.getAttributes("link").href as string | undefined) ?? "");
               setLinkOpen((current) => !current);
@@ -84,7 +92,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
                   if (event.key === "Enter") {
                     event.preventDefault();
                     const url = linkUrl.trim();
-                    if (url) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+                    if (isAllowedNoteUrl(url)) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
                     setLinkOpen(false);
                     setLinkUrl("");
                   }
@@ -103,7 +111,7 @@ export function NoteEditor({ content, onChange, editable = true }: NoteEditorPro
                 disabled={!linkUrl.trim()}
                 onClick={() => {
                   const url = linkUrl.trim();
-                  if (url) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+                  if (isAllowedNoteUrl(url)) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
                   setLinkOpen(false);
                   setLinkUrl("");
                 }}

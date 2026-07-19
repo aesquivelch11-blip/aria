@@ -25,6 +25,32 @@ turndownService.addRule("taskListItem", {
   },
 });
 
+const ALLOWED_TAGS = new Set(["P", "BR", "H1", "H2", "H3", "STRONG", "EM", "S", "BLOCKQUOTE", "CODE", "PRE", "UL", "OL", "LI", "HR", "A", "LABEL", "INPUT", "SPAN", "DIV"]);
+
+export function isAllowedNoteUrl(value: string): boolean {
+  if (!value || /[\u0000-\u001F\u007F\s]/.test(value)) return false;
+  if (value.startsWith("#")) return true;
+  try { return ["https:", "http:", "mailto:"].includes(new URL(value).protocol); } catch { return false; }
+}
+
+function sanitizeNoteHtml(html: string): string {
+  const document = new DOMParser().parseFromString(html, "text/html");
+  document.body.querySelectorAll("*").forEach((element) => {
+    if (!ALLOWED_TAGS.has(element.tagName)) { element.replaceWith(...Array.from(element.childNodes)); return; }
+    const href = element instanceof HTMLAnchorElement ? element.getAttribute("href") ?? "" : "";
+    const checkbox = element instanceof HTMLInputElement && element.type === "checkbox";
+    const checked = checkbox && element.checked;
+    const dataType = element.getAttribute("data-type");
+    const dataChecked = element.getAttribute("data-checked");
+    for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
+    if (element instanceof HTMLAnchorElement && isAllowedNoteUrl(href)) element.setAttribute("href", href);
+    if (element instanceof HTMLInputElement && checkbox) { element.setAttribute("type", "checkbox"); if (checked) element.setAttribute("checked", ""); }
+    if (dataType) element.setAttribute("data-type", dataType);
+    if (dataChecked) element.setAttribute("data-checked", dataChecked);
+  });
+  return document.body.innerHTML;
+}
+
 // marked emits GFM task lists as <ul><li><input type="checkbox"> text</li></ul>,
 // which Tiptap's TaskList/TaskItem do not recognize. Rewrite pure checkbox lists
 // into Tiptap's expected structure so checkbox state survives the editor round trip.
@@ -53,9 +79,7 @@ function upgradeTaskLists(html: string): string {
 }
 
 export function markdownToHtml(markdown: string): string {
-  if (!markdown) return "<p></p>";
-  const html = marked.parse(markdown, { async: false }) as string;
-  return upgradeTaskLists(html);
+  return upgradeTaskLists(sanitizeNoteHtml(markdown ? marked.parse(markdown, { async: false }) as string : "<p></p>"));
 }
 
 export function htmlToMarkdown(html: string): string {
@@ -64,25 +88,5 @@ export function htmlToMarkdown(html: string): string {
 }
 
 export function sanitizePastedHtml(html: string): string {
-  const document = new DOMParser().parseFromString(html, "text/html");
-  document.querySelectorAll("script, style, iframe, object, embed").forEach((node) => node.remove());
-  document.body.querySelectorAll("*").forEach((element) => {
-    for (const attribute of Array.from(element.attributes)) {
-      if (
-        attribute.name === "style" ||
-        attribute.name === "class" ||
-        attribute.name === "id" ||
-        attribute.name.toLocaleLowerCase().startsWith("on")
-      ) {
-        element.removeAttribute(attribute.name);
-      }
-    }
-    if (element instanceof HTMLAnchorElement) {
-      const href = element.getAttribute("href") ?? "";
-      if (href && !/^(https?:|mailto:|#|\/)/i.test(href)) {
-        element.removeAttribute("href");
-      }
-    }
-  });
-  return document.body.innerHTML;
+  return sanitizeNoteHtml(html);
 }

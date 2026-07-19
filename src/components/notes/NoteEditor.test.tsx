@@ -27,4 +27,13 @@ describe("NoteEditor link editor", () => {
     fireEvent.change(input, { target: { value: "https://example.com" } });
     expect(screen.getByRole("button", { name: "Set" })).toBeEnabled();
   });
+
+  it("does not apply an unsafe toolbar link", async () => {
+    render(<NoteEditor content="hello" onChange={() => {}} />);
+    await screen.findByLabelText("Note content");
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Edit link" }));
+    fireEvent.change(screen.getByLabelText("Link URL"), { target: { value: "javascript:alert(1)" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set" }));
+    expect(document.querySelector('[href^="javascript:"]')).toBeNull();
+  });
 });

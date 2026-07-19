@@ -11,9 +11,32 @@
   },
   "app": {
     "windows": [
-      { "title": "Aria", "width": 1200, "height": 800, "minWidth": 800, "minHeight": 600 }
+      {
+        "title": "Aria",
+        "label": "main",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600
+      },
+      {
+        "title": "Quick Capture",
+        "label": "capture",
+        "url": "capture.html",
+        "width": 500,
+        "height": 120,
+        "resizable": false,
+        "decorations": false,
+        "visible": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "center": true,
+        "skipTaskbar": true
+      }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420 https://oauth2.googleapis.com https://www.googleapis.com; img-src 'self' asset: http://asset.localhost data:; font-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
   },
   "bundle": {
     "active": true,
