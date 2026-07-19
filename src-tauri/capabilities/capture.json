@@ -4,6 +4,8 @@
   "description": "Quick Capture may write tasks and notes and hide its own window.",
   "windows": ["capture"],
   "permissions": [
-    "core:window:allow-hide"
+    "core:window:allow-hide",
+    "sql:allow-load",
+    "sql:allow-execute"
   ]
 }
