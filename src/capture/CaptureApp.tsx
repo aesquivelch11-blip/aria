@@ -1,16 +1,29 @@
-import { useState, useEffect, useRef } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { cn } from "../lib/utils";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { Bell, CheckSquare, StickyNote } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { formatLocalDateKey } from "../lib/dateTime";
-import { CheckSquare, StickyNote, Bell } from "lucide-react";
+import { recordOperation, type OperationRecord } from "../lib/operationLog";
+import { cn } from "../lib/utils";
 
 type CaptureType = "task" | "note" | "reminder";
+
+function bucketDuration(ms: number): OperationRecord["durationBucketMs"] {
+  if (ms <= 0) return 0;
+  if (ms <= 10) return 10;
+  if (ms <= 50) return 50;
+  if (ms <= 100) return 100;
+  if (ms <= 500) return 500;
+  if (ms <= 1000) return 1000;
+  return 5000;
+}
 
 export function CaptureApp() {
   const [input, setInput] = useState("");
   const [type, setType] = useState<CaptureType>("task");
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -35,22 +48,45 @@ export function CaptureApp() {
   const handleSave = async () => {
     if (status === "saving") return;
     let text = input.trim();
-    if (!text) { closeWindow(); return; }
+    if (!text) {
+      closeWindow();
+      return;
+    }
 
     // Strip prefix if present
     const prefixMatch = text.match(/^([tnr]):\s*(.*)$/);
     if (prefixMatch) text = prefixMatch[2];
-    if (!text) { closeWindow(); return; }
+    if (!text) {
+      closeWindow();
+      return;
+    }
 
     setStatus("saving");
+    const startedAt = performance.now();
     try {
       await invoke<void>("capture_save", {
         request: { kind: type, title: text, localDate: formatLocalDateKey() },
       });
       setStatus("saved");
-      setTimeout(() => { void closeWindow(); }, 600);
+      void recordOperation({
+        at: new Date().toISOString(),
+        operation: "capture-save",
+        outcome: "ok",
+        code: "UNKNOWN",
+        durationBucketMs: bucketDuration(performance.now() - startedAt),
+      });
+      setTimeout(() => {
+        void closeWindow();
+      }, 600);
     } catch (error) {
       console.error("Quick Capture save failed", error);
+      void recordOperation({
+        at: new Date().toISOString(),
+        operation: "capture-save",
+        outcome: "error",
+        code: "UNKNOWN",
+        durationBucketMs: bucketDuration(performance.now() - startedAt),
+      });
       setStatus("error");
     }
   };
@@ -63,18 +99,47 @@ export function CaptureApp() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") { e.preventDefault(); handleSave(); }
-    else if (e.key === "Escape") { e.preventDefault(); closeWindow(); }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSave();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeWindow();
+    }
   };
 
   const icons = {
-    task: <CheckSquare size={16} strokeWidth={1.5} className="text-accent" aria-hidden="true" />,
-    note: <StickyNote size={16} strokeWidth={1.5} className="text-accent" aria-hidden="true" />,
-    reminder: <Bell size={16} strokeWidth={1.5} className="text-accent" aria-hidden="true" />,
+    task: (
+      <CheckSquare
+        size={16}
+        strokeWidth={1.5}
+        className="text-accent"
+        aria-hidden="true"
+      />
+    ),
+    note: (
+      <StickyNote
+        size={16}
+        strokeWidth={1.5}
+        className="text-accent"
+        aria-hidden="true"
+      />
+    ),
+    reminder: (
+      <Bell
+        size={16}
+        strokeWidth={1.5}
+        className="text-accent"
+        aria-hidden="true"
+      />
+    ),
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-card border border-border bg-surface-elevated px-4 py-3 shadow-lift" style={{ height: "100%" }}>
+    <div
+      className="flex items-center gap-3 rounded-card border border-border bg-surface-elevated px-4 py-3 shadow-lift"
+      style={{ height: "100%" }}
+    >
       {icons[type]}
       <input
         ref={inputRef}
@@ -91,7 +156,13 @@ export function CaptureApp() {
         className="flex-1 bg-transparent text-sm text-text placeholder:text-text-tertiary focus:outline-none"
       />
       <span aria-live="polite" className="text-xs text-text-tertiary">
-        {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Couldn't save. Try again." : ""}
+        {status === "saving"
+          ? "Saving…"
+          : status === "saved"
+            ? "Saved"
+            : status === "error"
+              ? "Couldn't save. Try again."
+              : ""}
       </span>
     </div>
   );

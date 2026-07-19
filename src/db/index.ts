@@ -1,4 +1,5 @@
 import Database from "@tauri-apps/plugin-sql";
+import { classifyOperationError, recordOperation } from "../lib/operationLog";
 
 const DATABASE_URL = "sqlite:aria.db";
 
@@ -24,7 +25,17 @@ export class DatabaseError extends Error {
   }
 }
 
-function mapDatabaseError(error: unknown, operation: DatabaseOperation): DatabaseError {
+function mapDatabaseError(
+  error: unknown,
+  operation: DatabaseOperation,
+): DatabaseError {
+  void recordOperation({
+    at: new Date().toISOString(),
+    operation: "database",
+    outcome: "error",
+    code: classifyOperationError(error),
+    durationBucketMs: 0,
+  });
   return new DatabaseError(operation, error);
 }
 
@@ -55,7 +66,9 @@ async function initializeDb(load: DatabaseLoader): Promise<DatabaseClient> {
   try {
     const database = await load();
     await database.execute("PRAGMA foreign_keys = ON");
-    const rows = await database.select<{ foreign_keys: number }[]>("PRAGMA foreign_keys");
+    const rows = await database.select<{ foreign_keys: number }[]>(
+      "PRAGMA foreign_keys",
+    );
     if (rows[0]?.foreign_keys !== 1) {
       throw new Error("SQLite foreign keys are not enabled");
     }
@@ -79,7 +92,10 @@ export function createDatabaseContext(load: DatabaseLoader) {
   let writeTail: Promise<void> = Promise.resolve();
   function serialize<T>(work: DatabaseWork<T>): Promise<T> {
     const result = writeTail.then(() => withTransactionNow(work));
-    writeTail = result.then(() => undefined, () => undefined);
+    writeTail = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   }
 
@@ -94,7 +110,11 @@ export function createDatabaseContext(load: DatabaseLoader) {
       return result;
     } catch (error) {
       if (began) {
-        try { await database.execute("ROLLBACK"); } catch { /* retain the causal error */ }
+        try {
+          await database.execute("ROLLBACK");
+        } catch {
+          /* retain the causal error */
+        }
       }
       throw mapDatabaseError(error, "transaction");
     }
