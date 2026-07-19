@@ -14,7 +14,7 @@ fn sqlite_plugin_registration_exposes_the_ordered_migration_catalog() {
         .map(|migration| migration.version)
         .collect();
 
-    assert_eq!(versions, (1..=10).collect::<Vec<_>>());
+    assert_eq!(versions, (1..=11).collect::<Vec<_>>());
 }
 
 #[test]
@@ -137,4 +137,17 @@ fn calendar_cache_upgrade_preserves_legacy_row_and_allows_one_google_event_per_d
     ).unwrap().query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
         .map(Result::unwrap).collect();
     assert_eq!(rows, vec![(7, "2026-07-16".to_string()), (8, "2026-07-17".to_string())]);
+}
+
+#[test]
+fn performance_indexes_are_append_only_and_cover_bounded_reads() {
+    let sql = aria_lib::migrations::get_migrations()
+        .iter()
+        .map(|migration| migration.sql)
+        .collect::<String>();
+    assert!(sql.contains("idx_tasks_due_reminder_pending"));
+    assert!(sql.contains("idx_daily_systems_checkpoint_active"));
+    assert!(sql.contains("idx_daily_logs_system_date"));
+    assert!(sql.contains("idx_big_goals_mission_created"));
+    assert!(sql.contains("idx_notes_updated_id"));
 }

@@ -334,5 +334,22 @@ pub fn get_migrations() -> Vec<Migration> {
             ",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 11,
+            description: "performance_bounded_read_indexes",
+            sql: r#"
+                CREATE INDEX IF NOT EXISTS idx_tasks_due_reminder_pending
+                  ON tasks(reminder_at) WHERE reminder_at IS NOT NULL AND reminder_sent = 0 AND completed = 0;
+                CREATE INDEX IF NOT EXISTS idx_daily_systems_checkpoint_active
+                  ON daily_systems(checkpoint_goal_id, created_at) WHERE active = 1;
+                CREATE INDEX IF NOT EXISTS idx_daily_logs_system_date
+                  ON daily_system_logs(daily_system_id, log_date);
+                CREATE INDEX IF NOT EXISTS idx_big_goals_mission_created
+                  ON big_goals(mission_id, created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_notes_updated_id
+                  ON notes(updated_at DESC, id DESC);
+            "#,
+            kind: MigrationKind::Up,
+        },
     ]
 }
