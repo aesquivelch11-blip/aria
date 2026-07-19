@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const gates = [
   ["source:format", ["npm", "run", "source:format"]],
@@ -31,7 +32,7 @@ export function runGates(gateList = gates) {
   return { ok: true, failedGate: null, status: 0 };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = runGates();
   if (!result.ok) {
     console.error(

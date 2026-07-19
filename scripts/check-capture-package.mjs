@@ -14,6 +14,10 @@ const FORBIDDEN_PERMISSIONS = [
   "fs:allow-read-file",
   "notification:default",
   "global-shortcut:default",
+  "shell:default",
+  "shell:allow-open",
+  "http:allow-fetch",
+  "http:default",
 ];
 
 export function validateCapturePackage({

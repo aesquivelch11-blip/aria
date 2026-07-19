@@ -3,7 +3,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Bell, CheckSquare, StickyNote } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatLocalDateKey } from "../lib/dateTime";
-import { recordOperation, type OperationRecord } from "../lib/operationLog";
+import {
+  classifyOperationError,
+  recordOperation,
+  type OperationRecord,
+} from "../lib/operationLog";
 import { cn } from "../lib/utils";
 
 type CaptureType = "task" | "note" | "reminder";
@@ -84,7 +88,7 @@ export function CaptureApp() {
         at: new Date().toISOString(),
         operation: "capture-save",
         outcome: "error",
-        code: "UNKNOWN",
+        code: classifyOperationError(error),
         durationBucketMs: bucketDuration(performance.now() - startedAt),
       });
       setStatus("error");
