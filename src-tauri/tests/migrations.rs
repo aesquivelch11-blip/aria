@@ -151,3 +151,66 @@ fn performance_indexes_are_append_only_and_cover_bounded_reads() {
     assert!(sql.contains("idx_big_goals_mission_created"));
     assert!(sql.contains("idx_notes_updated_id"));
 }
+
+fn seeded_connection(task_count: usize, note_count: usize) -> Connection {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    apply_migrations(&db);
+    let tx = db.unchecked_transaction().unwrap();
+    for id in 0..task_count {
+        tx.execute(
+            "INSERT INTO tasks (title, reminder_at, reminder_sent, completed) VALUES (?1, ?2, 0, 0)",
+            params![format!("task-{id}"), "2026-07-18T09:00:00.000Z"],
+        )
+        .unwrap();
+    }
+    for id in 0..note_count {
+        tx.execute(
+            "INSERT INTO notes (title, content_markdown) VALUES (?1, ?2)",
+            params![format!("note-{id}"), "x".repeat(2048)],
+        )
+        .unwrap();
+    }
+    tx.commit().unwrap();
+    db
+}
+
+#[test]
+fn bounded_task_read_uses_index() {
+    let db = seeded_connection(10_000, 2_000);
+    let details: Vec<String> = db
+        .prepare(
+            "EXPLAIN QUERY PLAN SELECT id, title FROM tasks WHERE reminder_at <= ?1 AND reminder_sent = 0 AND completed = 0 ORDER BY reminder_at LIMIT 50",
+        )
+        .unwrap()
+        .query_map(params!["2026-07-18T12:00:00.000Z"], |row| row.get(3))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(
+        details
+            .iter()
+            .any(|detail| detail.contains("idx_tasks_due_reminder_pending")),
+        "{details:?}"
+    );
+}
+
+#[test]
+fn seeded_bounded_task_read_meets_latency_budget() {
+    let db = seeded_connection(10_000, 2_000);
+    let query = "SELECT id, title FROM tasks WHERE reminder_at <= ?1 AND reminder_sent = 0 AND completed = 0 ORDER BY reminder_at LIMIT 50";
+    for _ in 0..5 {
+        db.query_row(query, params!["2026-07-18T12:00:00.000Z"], |_| Ok(()))
+            .unwrap();
+    }
+    let mut durations: Vec<u128> = Vec::new();
+    for _ in 0..30 {
+        let start = std::time::Instant::now();
+        db.query_row(query, params!["2026-07-18T12:00:00.000Z"], |_| Ok(()))
+            .unwrap();
+        durations.push(start.elapsed().as_millis());
+    }
+    durations.sort_unstable();
+    let p95 = durations[(durations.len() as f64 * 0.95).ceil() as usize - 1];
+    assert!(p95 <= 100, "p95 latency {p95}ms exceeds 100ms budget");
+}
