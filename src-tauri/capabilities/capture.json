@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "capture-capability",
+  "description": "Quick Capture may write tasks and notes and hide its own window.",
+  "windows": ["capture"],
+  "permissions": [
+    "core:window:allow-hide"
+  ]
+}

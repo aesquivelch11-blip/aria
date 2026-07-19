@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import * as tasksRepo from "../db/repositories/tasks";
-import * as notesRepo from "../db/repositories/notes";
+import { invoke } from "@tauri-apps/api/core";
 import { cn } from "../lib/utils";
 import { formatLocalDateKey } from "../lib/dateTime";
 import { CheckSquare, StickyNote, Bell } from "lucide-react";
@@ -45,24 +44,9 @@ export function CaptureApp() {
 
     setStatus("saving");
     try {
-      if (type === "task") {
-        const today = formatLocalDateKey();
-        await tasksRepo.createTask({
-          title: text, notes: "", due_date: today, due_time: null,
-          project_id: null, goal_id: null, reminder_at: null,
-          recurrence_rule: null, tags: "[]",
-        });
-      } else if (type === "note") {
-        await notesRepo.createNote({ title: text, content_markdown: text });
-      } else if (type === "reminder") {
-        const today = formatLocalDateKey();
-        await tasksRepo.createTask({
-          title: text, notes: "", due_date: today, due_time: null,
-          project_id: null, goal_id: null,
-          reminder_at: `${today}T09:00:00`,
-          recurrence_rule: null, tags: "[]",
-        });
-      }
+      await invoke<void>("capture_save", {
+        request: { kind: type, title: text, localDate: formatLocalDateKey() },
+      });
       setStatus("saved");
       setTimeout(() => { void closeWindow(); }, 600);
     } catch (error) {

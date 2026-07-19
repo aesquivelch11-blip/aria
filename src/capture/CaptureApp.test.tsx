@@ -1,20 +1,16 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as tasksRepo from "../db/repositories/tasks";
-import * as notesRepo from "../db/repositories/notes";
+import { formatLocalDateKey } from "../lib/dateTime";
 
 const mockHide = vi.fn();
+const mockInvoke = vi.fn();
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ hide: mockHide }),
 }));
 
-vi.mock("../db/repositories/tasks", () => ({
-  createTask: vi.fn(),
-}));
-
-vi.mock("../db/repositories/notes", () => ({
-  createNote: vi.fn(),
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (...args: unknown[]) => mockInvoke(...args),
 }));
 
 import { CaptureApp } from "./CaptureApp";
@@ -24,6 +20,7 @@ describe("CaptureApp", () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mockHide.mockResolvedValue(undefined);
+    mockInvoke.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -38,8 +35,6 @@ describe("CaptureApp", () => {
   });
 
   it("shows saved status and hides after 600ms on successful save", async () => {
-    vi.mocked(tasksRepo.createTask).mockResolvedValue(41);
-
     render(<CaptureApp />);
     const input = screen.getByLabelText("Quick capture");
 
@@ -59,8 +54,8 @@ describe("CaptureApp", () => {
     expect(input).toHaveValue("");
   });
 
-  it("shows error and retains input on repository rejection", async () => {
-    vi.mocked(notesRepo.createNote).mockRejectedValue(new Error("db locked"));
+  it("shows error and retains input on invoke rejection", async () => {
+    mockInvoke.mockRejectedValue(new Error("db locked"));
 
     render(<CaptureApp />);
     const input = screen.getByLabelText("Quick capture");
@@ -87,13 +82,13 @@ describe("CaptureApp", () => {
 
     expect(mockHide).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(input).toHaveValue(""));
-    expect(tasksRepo.createTask).not.toHaveBeenCalled();
+    expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   it("does not save again while a save is pending", async () => {
-    let resolveCreate: (id: number) => void;
-    vi.mocked(tasksRepo.createTask).mockReturnValue(
-      new Promise((resolve) => { resolveCreate = resolve; }),
+    let resolveCapture: (value: void) => void;
+    mockInvoke.mockReturnValue(
+      new Promise<void>((resolve) => { resolveCapture = resolve; }),
     );
 
     render(<CaptureApp />);
@@ -105,14 +100,30 @@ describe("CaptureApp", () => {
     // Try saving again immediately
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(tasksRepo.createTask).toHaveBeenCalledTimes(1);
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
 
     // Resolve pending save inside act so the resulting state update is flushed.
     await act(async () => {
-      resolveCreate!(41);
+      resolveCapture!();
     });
     await vi.waitFor(() => {
       expect(screen.getByText("Saved")).toBeInTheDocument();
+    });
+  });
+
+  it("invokes capture_save with reminder kind when type is reminder", async () => {
+    mockInvoke.mockResolvedValue(undefined);
+
+    render(<CaptureApp />);
+    const input = screen.getByLabelText("Quick capture");
+
+    fireEvent.change(input, { target: { value: "r: Call Mom" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(mockInvoke).toHaveBeenCalledWith("capture_save", {
+        request: { kind: "reminder", title: "Call Mom", localDate: formatLocalDateKey() },
+      });
     });
   });
 });
