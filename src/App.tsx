@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, lazy, Suspense } from "react";
 import { requestNotificationPermission } from "./lib/notifications";
 import { startReminderScheduler } from "./lib/reminderScheduler";
 import { applySavedHotkey } from "./lib/hotkey";
@@ -7,17 +7,21 @@ import { ThemeProvider } from "./stores/theme";
 import { AmbienceProvider } from "./stores/ambience";
 import { AppShell } from "./components/layout/AppShell";
 import { Sidebar, ViewId } from "./components/layout/Sidebar";
+import { RouteSkeleton } from "./components/layout/RouteSkeleton";
 import { HomeView } from "./views/HomeView";
-import { GoalsView } from "./views/GoalsView";
 import { ProjectsView } from "./views/ProjectsView";
 import { TasksView } from "./views/TasksView";
-import { NotesView } from "./views/NotesView";
-import { CalendarView } from "./views/CalendarView";
 import { SettingsView } from "./views/SettingsView";
 import { OnboardingWizard } from "./components/onboarding/OnboardingWizard";
 import { SearchPalette } from "./components/search/SearchPalette";
 import type { SearchResult } from "./db/repositories/search";
 import type { GoalSearchTarget } from "./views/GoalsView";
+
+const NotesView = lazy(() => import("./views/NotesView").then((m) => ({ default: m.NotesView })));
+const GoalsView = lazy(() => import("./views/GoalsView").then((m) => ({ default: m.GoalsView })));
+const CalendarView = lazy(() => import("./views/CalendarView").then((m) => ({ default: m.CalendarView })));
+
+const preloadNotesView = () => void import("./views/NotesView");
 
 export default function App() {
   const [activeView, setActiveView] = useState<ViewId>("home");
@@ -95,18 +99,30 @@ export default function App() {
         onOpenGoal={onOpenGoal}
       />
     ),
-    goals: <GoalsView initialTarget={pendingGoalTarget} onInitialTargetHandled={onInitialGoalTargetHandled} />,
+    goals: (
+      <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
+        <GoalsView initialTarget={pendingGoalTarget} onInitialTargetHandled={onInitialGoalTargetHandled} />
+      </Suspense>
+    ),
     projects: <ProjectsView initialProjectId={pendingProjectId} onInitialProjectHandled={onInitialProjectHandled} onOpenNote={onOpenNote} />,
     tasks: <TasksView initialTaskId={pendingTaskId} onInitialTaskHandled={onInitialTaskHandled} />,
-    notes: <NotesView initialNoteId={pendingNoteId} onInitialNoteHandled={onInitialNoteHandled} />,
-    calendar: <CalendarView />,
+    notes: (
+      <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
+        <NotesView initialNoteId={pendingNoteId} onInitialNoteHandled={onInitialNoteHandled} />
+      </Suspense>
+    ),
+    calendar: (
+      <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
+        <CalendarView />
+      </Suspense>
+    ),
     settings: <SettingsView />,
   };
 
   return (
     <ThemeProvider>
       <AmbienceProvider>
-        <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} />}>
+        <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} onPreloadNotes={preloadNotesView} />}>
           <div key={activeView} className="motion-route-enter">
             {views[activeView]}
           </div>

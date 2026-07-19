@@ -27,6 +27,7 @@ export type ViewId =
 interface SidebarProps {
   activeView: ViewId;
   onNavigate: (view: ViewId) => void;
+  onPreloadNotes?: () => void;
 }
 
 const SIDEBAR_EXPANDED_KEY = "aria-sidebar-expanded";
@@ -40,7 +41,7 @@ const NAV_ITEMS: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "calendar", label: "Calendar", icon: Calendar },
 ];
 
-export function Sidebar({ activeView, onNavigate }: SidebarProps) {
+export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps) {
   const { mode, setMode } = useAmbience();
   const [expanded, setExpanded] = useState<boolean>(() => {
     const stored = localStorage.getItem(SIDEBAR_EXPANDED_KEY);
@@ -98,6 +99,10 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeView === item.id;
+          const preloadProps =
+            item.id === "notes" && onPreloadNotes
+              ? { onPointerEnter: onPreloadNotes, onFocus: onPreloadNotes }
+              : {};
           return (
             <button
               key={item.id}
@@ -106,6 +111,7 @@ export function Sidebar({ activeView, onNavigate }: SidebarProps) {
               aria-label={item.label}
               aria-current={isActive ? "page" : undefined}
               onClick={() => onNavigate(item.id)}
+              {...preloadProps}
               className={cn(
                 "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-[var(--motion-duration-base)] pressable",
                 expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",

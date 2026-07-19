@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
-import { NoteEditor } from "../components/notes/NoteEditor";
+
+const NoteEditor = lazy(() => import("../components/notes/NoteEditor").then((m) => ({ default: m.NoteEditor })));
 import { NoteList } from "../components/notes/NoteList";
 import { ImportExportButtons } from "../components/notes/ImportExportButtons";
 import { Plus, X, ArrowLeft, PenLine, Trash2 } from "lucide-react";
@@ -402,7 +403,9 @@ export function NotesView({
               </div>
             </div>
             <div className="mx-auto flex min-h-0 w-full flex-1 flex-col px-2 py-2 sm:px-4">
-              <NoteEditor content={content} onChange={handleContentChange} fontSize={fontSize} onFontSizeChange={handleFontSizeChange} />
+              <Suspense fallback={<div role="status" className="p-4 text-text-tertiary">Loading editor…</div>}>
+                <NoteEditor content={content} onChange={handleContentChange} fontSize={fontSize} onFontSizeChange={handleFontSizeChange} />
+              </Suspense>
             </div>
           </div>
         ) : (

@@ -102,7 +102,7 @@ describe("NotesView initial note", () => {
     );
 
     expect(await screen.findByDisplayValue("Second")).toBeInTheDocument();
-    expect(screen.getByLabelText("Note content")).toHaveValue("Second body");
+    expect(await screen.findByLabelText("Note content")).toHaveValue("Second body");
     expect(onInitialNoteHandled).toHaveBeenCalledTimes(1);
   });
 
@@ -172,7 +172,7 @@ describe("NotesView autosave flush", () => {
     fireEvent.click(screen.getByText("First"));
     await screen.findByDisplayValue("First");
 
-    const contentInput = screen.getByLabelText("Note content");
+    const contentInput = await screen.findByLabelText("Note content");
     fireEvent.change(contentInput, { target: { value: "Modified body" } });
 
     fireEvent.click(screen.getByText("Second"));
@@ -191,7 +191,7 @@ describe("NotesView autosave flush", () => {
     fireEvent.click(screen.getByText("First"));
     await screen.findByDisplayValue("First");
 
-    const contentInput = screen.getByLabelText("Note content");
+    const contentInput = await screen.findByLabelText("Note content");
     fireEvent.change(contentInput, { target: { value: "Modified body" } });
 
     const newNoteButtons = screen.getAllByRole("button", { name: /new note/i });
@@ -213,7 +213,7 @@ describe("NotesView autosave flush", () => {
     fireEvent.click(screen.getByText("First"));
     await screen.findByDisplayValue("First");
 
-    const contentInput = screen.getByLabelText("Note content");
+    const contentInput = await screen.findByLabelText("Note content");
     fireEvent.change(contentInput, { target: { value: "Modified body" } });
 
     fireEvent.click(screen.getByLabelText("Close note"));
@@ -470,7 +470,7 @@ describe("NotesView save status", () => {
     render(<NotesView />);
     fireEvent.click(await screen.findByText("First"));
     await screen.findByDisplayValue("First");
-    fireEvent.change(screen.getByLabelText("Note content"), { target: { value: "edited body" } });
+    fireEvent.change(await screen.findByLabelText("Note content"), { target: { value: "edited body" } });
     fireEvent.click(screen.getByText("Second"));
     await screen.findByDisplayValue("Second");
     expect(screen.queryByText("Saving…")).not.toBeInTheDocument();

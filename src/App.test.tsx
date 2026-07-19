@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -18,10 +18,36 @@ vi.mock("./stores/theme", () => ({
   ThemeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock("./components/layout/AppShell", () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
+  AppShell: ({ children, sidebar }: { children: React.ReactNode; sidebar?: React.ReactNode }) => (
+    <main>
+      {sidebar}
+      {children}
+    </main>
+  ),
 }));
 vi.mock("./components/layout/Sidebar", () => ({
-  Sidebar: () => <div>Sidebar</div>,
+  Sidebar: ({
+    onNavigate,
+  }: {
+    activeView: string;
+    onNavigate: (view: string) => void;
+    onPreloadNotes?: () => void;
+  }) => (
+    <div>
+      <button type="button" onClick={() => onNavigate("home")}>
+        Home
+      </button>
+      <button type="button" onClick={() => onNavigate("notes")} onPointerEnter={() => {}} onFocus={() => {}}>
+        Notes
+      </button>
+      <button type="button" onClick={() => onNavigate("goals")}>
+        Goals
+      </button>
+      <button type="button" onClick={() => onNavigate("calendar")}>
+        Calendar
+      </button>
+    </div>
+  ),
 }));
 vi.mock("./components/onboarding/OnboardingWizard", () => ({
   OnboardingWizard: () => <div>Onboarding</div>,
@@ -41,6 +67,26 @@ vi.mock("./components/search/SearchPalette", () => ({
     </div>
   ),
 }));
+
+const notesViewModule = vi.hoisted(() =>
+  vi.fn(
+    ({
+      initialNoteId,
+      onInitialNoteHandled,
+    }: {
+      initialNoteId: number | null;
+      onInitialNoteHandled: () => void;
+    }) => (
+      <div>
+        <p>Initial note: {initialNoteId ?? "none"}</p>
+        <button type="button" onClick={onInitialNoteHandled}>
+          Mark note handled
+        </button>
+      </div>
+    ),
+  ),
+);
+
 vi.mock("./views/HomeView", () => ({
   HomeView: ({
     onOpenNote,
@@ -58,22 +104,7 @@ vi.mock("./views/HomeView", () => ({
     </div>
   ),
 }));
-vi.mock("./views/NotesView", () => ({
-  NotesView: ({
-    initialNoteId,
-    onInitialNoteHandled,
-  }: {
-    initialNoteId: number | null;
-    onInitialNoteHandled: () => void;
-  }) => (
-    <div>
-      <p>Initial note: {initialNoteId ?? "none"}</p>
-      <button type="button" onClick={onInitialNoteHandled}>
-        Mark note handled
-      </button>
-    </div>
-  ),
-}));
+vi.mock("./views/NotesView", () => ({ NotesView: notesViewModule }));
 vi.mock("./views/GoalsView", () => ({
   GoalsView: ({ initialTarget }: { initialTarget?: { type: string; id: number } | null }) => (
     <div>Goals (target: {initialTarget ? `${initialTarget.type}-${initialTarget.id}` : "none"})</div>
@@ -98,17 +129,17 @@ describe("App recent note navigation", () => {
     localStorage.setItem("aria-onboarded", "true");
   });
 
-  it("hands the exact note id to Notes and clears it when handled", () => {
+  it("hands the exact note id to Notes and clears it when handled", async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: "Open recent note" }));
-    expect(screen.getByText("Initial note: 42")).toBeInTheDocument();
+    expect(await screen.findByText("Initial note: 42")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Mark note handled" }));
-    expect(screen.getByText("Initial note: none")).toBeInTheDocument();
+    expect(await screen.findByText("Initial note: none")).toBeInTheDocument();
   });
 
-  it("routes search results to the owning view with the entity id", () => {
+  it("routes search results to the owning view with the entity id", async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: "Search: task result" }));
@@ -118,10 +149,10 @@ describe("App recent note navigation", () => {
     expect(screen.getByText("Projects (initial: 3)")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Search: checkpoint result" }));
-    expect(screen.getByText("Goals (target: checkpoint-33)")).toBeInTheDocument();
+    expect(await screen.findByText("Goals (target: checkpoint-33)")).toBeInTheDocument();
   });
 
-  it("routes exact Home task and goal ids into their owning views", () => {
+  it("routes exact Home task and goal ids into their owning views", async () => {
     const taskRun = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Open Home task" }));
     expect(screen.getByText("Tasks (initial: 7)")).toBeInTheDocument();
@@ -129,6 +160,29 @@ describe("App recent note navigation", () => {
 
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Open Home goal" }));
-    expect(screen.getByText("Goals (target: goal-19)")).toBeInTheDocument();
+    expect(await screen.findByText("Goals (target: goal-19)")).toBeInTheDocument();
+  });
+});
+
+describe("App lazy route evaluation", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("aria-onboarded", "true");
+    notesViewModule.mockClear();
+  });
+
+  it("does not evaluate NotesView until the notes route is selected", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("button", { name: "Home" })).toBeInTheDocument();
+
+    // NotesView should NOT have been called yet because activeView starts at "home"
+    expect(notesViewModule).not.toHaveBeenCalled();
+
+    // Click Notes in sidebar
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+
+    // After routing to notes, NotesView should be rendered
+    await waitFor(() => expect(notesViewModule).toHaveBeenCalledTimes(1));
   });
 });
