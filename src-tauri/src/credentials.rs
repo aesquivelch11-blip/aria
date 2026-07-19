@@ -3,14 +3,12 @@ use keyring::Entry;
 const SERVICE: &str = "com.aria.app";
 const USERNAME: &str = "oauth-token";
 
-#[tauri::command]
-pub fn store_oauth_token(token: String) -> Result<(), String> {
+pub(crate) fn store_refresh_token(refresh_token: &str) -> Result<(), String> {
     let entry = Entry::new(SERVICE, USERNAME).map_err(|e| e.to_string())?;
-    entry.set_password(&token).map_err(|e| e.to_string())
+    entry.set_password(refresh_token).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-pub fn get_oauth_token() -> Result<Option<String>, String> {
+pub(crate) fn get_refresh_token() -> Result<Option<String>, String> {
     let entry = Entry::new(SERVICE, USERNAME).map_err(|e| e.to_string())?;
     match entry.get_password() {
         Ok(password) => Ok(Some(password)),
@@ -19,8 +17,7 @@ pub fn get_oauth_token() -> Result<Option<String>, String> {
     }
 }
 
-#[tauri::command]
-pub fn delete_oauth_token() -> Result<(), String> {
+pub(crate) fn delete_refresh_token() -> Result<(), String> {
     let entry = Entry::new(SERVICE, USERNAME).map_err(|e| e.to_string())?;
     match entry.delete_credential() {
         Ok(()) => Ok(()),
