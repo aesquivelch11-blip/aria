@@ -1,20 +1,23 @@
+export type SqliteBoolean = 0 | 1;
+export type KanbanStatus = "todo" | "in_progress" | "done";
+
 export interface Task {
   id: number;
   title: string;
   notes: string;
   due_date: string | null;
   due_time: string | null;
-  completed: 0 | 1;
+  completed: SqliteBoolean;
   completed_at: string | null;
   created_at: string;
   project_id: number | null;
   goal_id: number | null;
   reminder_at: string | null;
-  reminder_sent: 0 | 1;
+  reminder_sent: SqliteBoolean;
   recurrence_rule: string | null;
   tags: string; // JSON array stored as string
   sort_order: number;
-  kanban_status: string; // 'todo' | 'in_progress' | 'done'
+  kanban_status: KanbanStatus;
   recurrence_source_task_id: number | null;
 }
 
@@ -146,3 +149,24 @@ export type NoteUpdate = Partial<
   Pick<Note, "title" | "content_markdown" | "project_id">
 >;
 export type CheckInInput = Pick<CheckIn, 'type' | 'date' | 'content_markdown'>;
+
+export type BackupTableName =
+  | "_meta" | "missions" | "big_goals" | "checkpoint_goals"
+  | "daily_systems" | "daily_system_logs" | "anti_goals" | "projects"
+  | "notes" | "check_ins" | "tasks";
+
+export type BackupData = Partial<{ [K in BackupTableName]: BackupRowByTable[K][] }>;
+
+export type BackupRowByTable = {
+  _meta: { key: string; value: string };
+  missions: Partial<Mission>;
+  big_goals: Partial<BigGoal>;
+  checkpoint_goals: Partial<CheckpointGoal>;
+  daily_systems: Partial<DailySystem>;
+  daily_system_logs: Partial<DailySystemLog>;
+  anti_goals: Partial<AntiGoal>;
+  projects: Partial<Project>;
+  notes: Partial<Note>;
+  check_ins: Partial<CheckIn>;
+  tasks: Partial<Task>;
+};

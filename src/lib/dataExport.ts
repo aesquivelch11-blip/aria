@@ -71,11 +71,6 @@ export async function importAllData(): Promise<boolean> {
 
   const raw = JSON.parse(await readTextFile(path));
   const parsed = validateBackup(raw);
-  const validProjectIds = new Set(
-    (parsed.data.projects ?? [])
-      .map((project) => project.id)
-      .filter((id): id is number => typeof id === "number"),
-  );
 
   const confirmed = await confirm(
     "Restoring this backup replaces ALL current data in Aria. This cannot be undone. Continue?",
@@ -99,18 +94,7 @@ export async function importAllData(): Promise<boolean> {
         const placeholders = columns.map((_, index) => `$${index + 1}`).join(", ");
         await db.execute(
           `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${placeholders})`,
-          columns.map((column) => {
-            const value = row[column];
-            if (
-              table === "notes" &&
-              column === "project_id" &&
-              typeof value === "number" &&
-              !validProjectIds.has(value)
-            ) {
-              return null;
-            }
-            return value;
-          }),
+          columns.map((column) => (row as Record<string, unknown>)[column]),
         );
       }
     }

@@ -27,7 +27,7 @@ function validBackup(overrides: Record<string, unknown> = {}) {
     exportedAt: "2026-07-14T00:00:00Z",
     version: 1,
     data: {
-      missions: [{ id: 1, title: "Health", description: "", category: "Health", created_at: "2026-07-14" }],
+      missions: [{ id: 1, title: "Health", description: "", category: "Health", created_at: "2026-07-14T00:00:00Z" }],
       tasks: [{ id: 7, title: "Run", completed: 0 }],
     },
     ...overrides,
@@ -119,7 +119,7 @@ describe("importAllData", () => {
     );
   });
 
-  it("unlinks a restored note when its project is absent", async () => {
+  it("imports a note with a nullified project when the project does not exist in the backup", async () => {
     mocks.readTextFile.mockResolvedValue(JSON.stringify({
       version: 2,
       data: {

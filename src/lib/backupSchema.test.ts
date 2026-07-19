@@ -49,6 +49,7 @@ describe("validateBackup", () => {
     const result = validateBackup({
       version: 2,
       data: {
+        projects: [{ id: 8, name: "Project" }],
         notes: [
           {
             id: 1,
@@ -72,5 +73,110 @@ describe("validateBackup", () => {
     });
 
     expect(result.data.notes).toHaveLength(1);
+  });
+
+  describe("semantic type validation", () => {
+    it("rejects tasks with completed that is not 0 or 1", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            tasks: [{ id: 1, title: "T", completed: "yes" }],
+          },
+        }),
+      ).toThrow("completed must be 0 or 1");
+    });
+
+    it("rejects tasks with boolean completed", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            tasks: [{ id: 1, title: "T", completed: true }],
+          },
+        }),
+      ).toThrow("completed must be 0 or 1");
+    });
+
+    it("rejects tasks with unknown kanban_status", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            tasks: [{ id: 1, title: "T", completed: 0, kanban_status: "backlog" }],
+          },
+        }),
+      ).toThrow("kanban_status must be one of");
+    });
+
+    it("passes tasks with valid kanban_status values", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          tasks: [
+            { id: 1, title: "T", completed: 0, kanban_status: "todo" },
+            { id: 2, title: "T2", completed: 1, kanban_status: "in_progress" },
+            { id: 3, title: "T3", completed: 0, kanban_status: "done" },
+          ],
+        },
+      });
+      expect(result.data.tasks).toHaveLength(3);
+    });
+
+    it("nullifies a notes project_id that does not appear in the projects table", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          projects: [{ id: 1, name: "Real" }],
+          notes: [{ id: 10, title: "N", content_markdown: "Body", project_id: 99 }],
+        },
+      });
+      expect(result.data.notes?.[0].project_id).toBeNull();
+    });
+
+    it("passes when a note's project_id matches a project in the backup", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          projects: [{ id: 1, name: "Real" }],
+          notes: [{ id: 10, title: "N", content_markdown: "Body", project_id: 1 }],
+        },
+      });
+      expect(result.data.notes?.[0].project_id).toBe(1);
+    });
+
+    it("passes when a task's project_id matches a project in the backup", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          projects: [{ id: 1, name: "Real" }],
+          tasks: [{ id: 100, title: "T", completed: 0, project_id: 1 }],
+        },
+      });
+      expect(result.data.tasks?.[0].project_id).toBe(1);
+    });
+
+    it("nullifies a task's project_id that does not exist in the projects table", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          projects: [{ id: 1, name: "Real" }],
+          tasks: [{ id: 100, title: "T", completed: 0, project_id: 7 }],
+        },
+      });
+      expect(result.data.tasks?.[0].project_id).toBeNull();
+    });
+
+    it("allows null project_id in notes and tasks", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          notes: [{ id: 1, title: "N", content_markdown: "Body", project_id: null }],
+          tasks: [{ id: 2, title: "T", completed: 0, project_id: null }],
+        },
+      });
+      expect(result.data.notes).toHaveLength(1);
+      expect(result.data.tasks).toHaveLength(1);
+    });
   });
 });
