@@ -9,6 +9,7 @@ export interface DatabaseClient {
 
 export type DatabaseLoader = () => Promise<DatabaseClient>;
 export type DatabaseOperation = "initialize" | "query" | "transaction";
+export type DatabaseWork<T> = (database: DatabaseClient) => Promise<T>;
 
 export class DatabaseError extends Error {
   readonly operation: DatabaseOperation;
@@ -75,7 +76,14 @@ export function createDatabaseContext(load: DatabaseLoader) {
     return dbPromise;
   }
 
-  async function withTransaction<T>(work: (database: DatabaseClient) => Promise<T>): Promise<T> {
+  let writeTail: Promise<void> = Promise.resolve();
+  function serialize<T>(work: DatabaseWork<T>): Promise<T> {
+    const result = writeTail.then(() => withTransactionNow(work));
+    writeTail = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  async function withTransactionNow<T>(work: DatabaseWork<T>): Promise<T> {
     const database = await getDb();
     let began = false;
     try {
@@ -92,10 +100,14 @@ export function createDatabaseContext(load: DatabaseLoader) {
     }
   }
 
-  return { getDb, withTransaction };
+  const withTransaction = serialize;
+  const withRestoreExclusive = serialize;
+
+  return { getDb, withTransaction, withRestoreExclusive };
 }
 
 const defaultContext = createDatabaseContext(() => Database.load(DATABASE_URL));
 
 export const getDb = defaultContext.getDb;
 export const withTransaction = defaultContext.withTransaction;
+export const withRestoreExclusive = defaultContext.withRestoreExclusive;

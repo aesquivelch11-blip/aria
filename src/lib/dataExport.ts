@@ -1,6 +1,6 @@
 import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
-import { getDb } from "../db";
+import { getDb, withRestoreExclusive } from "../db";
 import { BACKUP_TABLES, validateBackup } from "./backupSchema";
 import { formatLocalDateKey } from "./dateTime";
 
@@ -78,9 +78,7 @@ export async function importAllData(): Promise<boolean> {
   );
   if (!confirmed) return false;
 
-  const db = await getDb();
-  await db.execute("BEGIN IMMEDIATE");
-  try {
+  await withRestoreExclusive(async (db) => {
     // Children first so no row ever references an already-deleted parent.
     // The FTS5 triggers clean up and repopulate search_index automatically.
     for (const table of [...INSERT_ORDER].reverse()) {
@@ -98,10 +96,6 @@ export async function importAllData(): Promise<boolean> {
         );
       }
     }
-    await db.execute("COMMIT");
-  } catch (error) {
-    await db.execute("ROLLBACK");
-    throw error;
-  }
+  });
   return true;
 }

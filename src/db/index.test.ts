@@ -75,6 +75,23 @@ describe("getDb", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("does not start a calendar transaction while restore-exclusive work is pending", async () => {
+    const { createDatabaseContext } = await import("./index");
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const select = vi.fn().mockResolvedValue([{ foreign_keys: 1 }]);
+    const load = vi.fn().mockResolvedValue({ execute, select });
+    const context = createDatabaseContext(load);
+
+    let release!: () => void;
+    const restore = context.withRestoreExclusive(async () => new Promise<void>((resolve) => { release = resolve; }));
+    // flush microtask so the restore work begins (serialize is always async)
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const calendar = context.withTransaction(async () => undefined);
+    expect(execute).toHaveBeenCalledWith("BEGIN IMMEDIATE");
+    release(); await restore; await calendar;
+    expect(execute.mock.calls.filter(([sql]) => sql === "BEGIN IMMEDIATE")).toHaveLength(2);
+  });
+
   it("rolls back a transaction and maps the original failure", async () => {
     const { createDatabaseContext } = await import("./index");
     const execute = vi.fn().mockResolvedValue(undefined);
