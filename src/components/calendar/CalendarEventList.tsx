@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Calendar, RefreshCw } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Card, CardTitle, type CardVariant } from "../ui/Card";
@@ -23,15 +23,21 @@ export function CalendarEventList({
   const [loading, setLoading] = useState(true);
   const [reconnecting, setReconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const generationRef = useRef(0);
 
   const load = useCallback(async () => {
+    const gen = ++generationRef.current;
     setLoading(true);
     setError(null);
     try {
-      setResult(await googleCalendarProvider.getEventsForDate(date));
+      const res = await googleCalendarProvider.getEventsForDate(date);
+      if (gen !== generationRef.current) return;
+      setResult(res);
     } catch {
+      if (gen !== generationRef.current) return;
       setError("Couldn't load calendar events or cached data.");
     } finally {
+      if (gen !== generationRef.current) return;
       setLoading(false);
     }
   }, [date]);

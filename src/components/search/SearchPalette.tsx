@@ -78,13 +78,17 @@ export function SearchPalette({
     };
   }, [open]);
 
+  const searchGenerationRef = useRef(0);
+
   const doSearch = useCallback(async () => {
+    const gen = ++searchGenerationRef.current;
     if (!query.trim()) {
       setResults([]);
       return;
     }
 
     const nextResults = await search(query);
+    if (gen !== searchGenerationRef.current) return;
     setResults(nextResults);
     setSelectedIndex(0);
   }, [query]);

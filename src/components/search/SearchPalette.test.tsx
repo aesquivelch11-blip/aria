@@ -75,6 +75,35 @@ describe("SearchPalette", () => {
     expect(closeButton).toHaveFocus();
   });
 
+  it("discards stale search results when a newer query starts before the first resolves", async () => {
+    let resolveFirst: (v: SearchResult[]) => void;
+    const firstPromise = new Promise<SearchResult[]>((resolve) => {
+      resolveFirst = resolve;
+    });
+
+    searchMock
+      .mockImplementationOnce(() => firstPromise)
+      .mockResolvedValueOnce([
+        { entity_type: "task", entity_id: 2, title: "Latest", snippet: "" },
+      ]);
+
+    render(<SearchPalette open onClose={vi.fn()} onNavigate={vi.fn()} />);
+    const input = screen.getByRole("combobox", { name: "Search everything" });
+
+    fireEvent.change(input, { target: { value: "first" } });
+    await new Promise((r) => setTimeout(r, 250));
+
+    fireEvent.change(input, { target: { value: "latest" } });
+    await new Promise((r) => setTimeout(r, 250));
+
+    resolveFirst!([{ entity_type: "task", entity_id: 1, title: "Stale", snippet: "" }]);
+
+    await waitFor(() => {
+      expect(screen.getByText("Latest")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Stale")).not.toBeInTheDocument();
+  });
+
   it("exposes listbox selection and activates the keyboard-selected option", async () => {
     searchMock.mockResolvedValue(results);
     const onClose = vi.fn();

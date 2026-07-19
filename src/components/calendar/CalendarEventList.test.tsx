@@ -20,6 +20,59 @@ beforeEach(() => {
 });
 
 describe("CalendarEventList", () => {
+  it("discards stale refresh results when a newer date triggers a load before the first resolves", async () => {
+    let resolveFirst: (v: any) => void;
+    const firstPromise = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+
+    const secondResult = {
+      events: [
+        {
+          id: "e2",
+          title: "Second date",
+          startTime: "2026-07-17T09:00:00Z",
+          endTime: "2026-07-17T10:00:00Z",
+          allDay: false,
+        },
+      ],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    };
+
+    // First load (date=2026-07-16) is slow
+    mocks.getEventsForDate.mockImplementationOnce(() => firstPromise);
+
+    const { rerender } = render(<CalendarEventList date="2026-07-16" />);
+
+    // Second load (date=2026-07-17) resolves fast
+    mocks.getEventsForDate.mockResolvedValueOnce(secondResult);
+    rerender(<CalendarEventList date="2026-07-17" />);
+
+    // Resolve the stale first load
+    resolveFirst!({
+      events: [
+        {
+          id: "e1",
+          title: "Stale date",
+          startTime: "2026-07-16T09:00:00Z",
+          endTime: "2026-07-16T10:00:00Z",
+          allDay: false,
+        },
+      ],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+
+    // The stale result should not appear
+    await waitFor(() => {
+      expect(screen.getByText("Second date")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Stale date")).not.toBeInTheDocument();
+  });
+
   it("renders live events, all-day copy, last sync, and Refresh", async () => {
     mocks.getEventsForDate.mockResolvedValue({
       events: [
