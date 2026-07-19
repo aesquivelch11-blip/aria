@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchAndCacheEventsForDate,
+  getEventsForDate,
   getGoogleCalendarEventsForDate,
 } from "./googleCalendar";
 import * as calendarEventsRepo from "../../db/repositories/calendar_events";
@@ -158,5 +159,33 @@ describe("Google Calendar fallback", () => {
     expect(result.issue).toBe("auth-expired");
     expect(result.syncedAt).toBe("2026-07-16T13:00:00.000Z");
     expect(result.events[0].title).toBe("Cached meeting");
+  });
+
+  it("shares one network request for concurrent loads of the same stale date", async () => {
+    mockInvoke.mockResolvedValue({ kind: "events", items: [] });
+
+    await Promise.all([
+      getEventsForDate("2026-07-18"),
+      getEventsForDate("2026-07-18"),
+    ]);
+
+    const networkCalls = mockInvoke.mock.calls.filter(
+      ([cmd]) => cmd === "get_google_calendar_events",
+    );
+    expect(networkCalls).toHaveLength(1);
+  });
+
+  it("avoids the network when the cached day is fresh", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-16T13:04:00.000Z"));
+    vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue({
+      date_key: "2026-07-16",
+      synced_at: "2026-07-16T13:00:00.000Z",
+    });
+
+    await getEventsForDate("2026-07-16");
+
+    expect(mockInvoke).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });

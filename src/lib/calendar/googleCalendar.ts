@@ -44,6 +44,7 @@ export class CalendarAuthenticationExpiredError extends Error {
 
 export async function fetchAndCacheEventsForDate(
   date: string,
+  options: { signal?: AbortSignal } = {},
 ): Promise<CalendarDayResult> {
   const { timeMin, timeMax } = localDateBoundsToUtcIso(date);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -106,16 +107,67 @@ async function getCachedResultForDate(date: string): Promise<CalendarDayResult> 
   };
 }
 
-export async function getGoogleCalendarEventsForDate(date: string): Promise<CalendarDayResult> {
-  try {
-    return await fetchAndCacheEventsForDate(date);
-  } catch (error) {
-    const cached = await getCachedResultForDate(date);
-    return {
-      ...cached,
-      issue: error instanceof CalendarAuthenticationExpiredError ? "auth-expired" : "offline",
-    };
+export interface CalendarLoadOptions {
+  signal?: AbortSignal;
+  force?: boolean;
+}
+
+const DAY_FRESH_MS = 5 * 60_000;
+const inFlightByDate = new Map<string, Promise<CalendarDayResult>>();
+
+function withTimeout(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(10_000);
+  if (!signal) return timeout;
+  if (typeof AbortSignal.any === "function") {
+    return AbortSignal.any([signal, timeout]);
   }
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  signal.addEventListener("abort", onAbort, { once: true });
+  timeout.addEventListener("abort", () => controller.abort(), { once: true });
+  return controller.signal;
+}
+
+async function loadDate(
+  date: string,
+  options: CalendarLoadOptions = {},
+): Promise<CalendarDayResult> {
+  const { signal, force = false } = options;
+  const cached = await getCachedResultForDate(date);
+  if (!force && cached.syncedAt && Date.now() - Date.parse(cached.syncedAt) < DAY_FRESH_MS) {
+    return { ...cached, issue: null };
+  }
+  const existing = inFlightByDate.get(date);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      return await fetchAndCacheEventsForDate(date, { signal: withTimeout(signal) });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      return {
+        ...cached,
+        issue: error instanceof CalendarAuthenticationExpiredError ? "auth-expired" : "offline",
+      };
+    }
+  })();
+  inFlightByDate.set(date, promise);
+  try {
+    return await promise;
+  } finally {
+    if (inFlightByDate.get(date) === promise) inFlightByDate.delete(date);
+  }
+}
+
+export async function getEventsForDate(
+  date: string,
+  options?: CalendarLoadOptions,
+): Promise<CalendarDayResult> {
+  return loadDate(date, options);
+}
+
+export async function getGoogleCalendarEventsForDate(date: string): Promise<CalendarDayResult> {
+  return loadDate(date);
 }
 
 

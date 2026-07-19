@@ -25,16 +25,17 @@ export function CalendarEventList({
   const [error, setError] = useState<string | null>(null);
   const generationRef = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const gen = ++generationRef.current;
     setLoading(true);
     setError(null);
     try {
-      const res = await getGoogleCalendarEventsForDate(date);
+      const res = await getGoogleCalendarEventsForDate(date, { signal });
       if (gen !== generationRef.current) return;
       setResult(res);
-    } catch {
+    } catch (error) {
       if (gen !== generationRef.current) return;
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setError("Couldn't load calendar events or cached data.");
     } finally {
       if (gen !== generationRef.current) return;
@@ -44,7 +45,9 @@ export function CalendarEventList({
 
   useEffect(() => {
     setResult(null);
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const reconnect = async () => {
