@@ -1,10 +1,12 @@
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
-import { InputField, TextInput, TextArea } from "../ui/InputField";
-import { Button } from "../ui/Button";
-import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import type { Habit, HabitScheduleType } from "../../db/types";
 import { parseHabitSchedule } from "../../lib/habitChains";
+import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
+import { Button } from "../ui/Button";
+import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
+import { IconButton } from "../ui/IconButton";
+import { InputField, TextArea, TextInput } from "../ui/InputField";
 
 export interface HabitDraft {
   title: string;
@@ -44,12 +46,16 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
 
   const parsedSchedule = initial ? parseHabitSchedule(initial) : null;
   const initialDays =
-    initial?.schedule_type === "fixed" && parsedSchedule && "days" in parsedSchedule
+    initial?.schedule_type === "fixed" &&
+    parsedSchedule &&
+    "days" in parsedSchedule
       ? parsedSchedule.days
       : DEFAULT_DAYS;
   const initialFreqEvery =
-    initial?.schedule_type === "frequency" && parsedSchedule && "every" in parsedSchedule
-      ? parsedSchedule.every ?? DEFAULT_FREQ_EVERY
+    initial?.schedule_type === "frequency" &&
+    parsedSchedule &&
+    "every" in parsedSchedule
+      ? (parsedSchedule.every ?? DEFAULT_FREQ_EVERY)
       : DEFAULT_FREQ_EVERY;
   const initialTitle = initial?.title ?? "";
   const initialDescription = initial?.description ?? "";
@@ -57,9 +63,10 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
 
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
-  const [scheduleType, setScheduleType] = useState<HabitScheduleType>(initialScheduleType);
+  const [scheduleType, setScheduleType] =
+    useState<HabitScheduleType>(initialScheduleType);
   const [days, setDays] = useState<number[]>(initialDays);
-  const [freqEvery, setFreqEvery] = useState(initialFreqEvery);
+  const [freqEvery, setFreqEvery] = useState<number>(initialFreqEvery);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -67,7 +74,11 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   const hasValidFrequency =
     scheduleType !== "frequency" ||
     (Number.isInteger(freqEvery) && freqEvery >= 1 && freqEvery <= 30);
-  const canSave = title.trim().length > 0 && hasValidFixedDays && hasValidFrequency && !saving;
+  const canSave =
+    title.trim().length > 0 &&
+    hasValidFixedDays &&
+    hasValidFrequency &&
+    !saving;
   const dirty =
     title !== initialTitle ||
     description !== initialDescription ||
@@ -80,6 +91,26 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
     onDiscard: onClose,
   });
 
+  function handleDialogKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Tab") return;
+
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ??
+        [],
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) return;
+
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   useEffect(() => {
     prevFocusRef.current =
       document.activeElement instanceof HTMLElement
@@ -90,31 +121,8 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
       titleInputRef.current?.focus();
     });
 
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Tab") {
-        const focusable =
-          dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-        if (focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    dialog.addEventListener("keydown", handleKeyDown);
-
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      dialog.removeEventListener("keydown", handleKeyDown);
       const prev = prevFocusRef.current;
       if (prev && document.contains(prev)) {
         prev.focus();
@@ -146,7 +154,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       <DialogBackdrop onMouseDown={requestDiscard} />
       <DialogSurface
         ref={dialogRef}
@@ -154,131 +162,200 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto bg-surface p-4 sm:p-6"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden bg-surface"
+        onKeyDown={handleDialogKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <h2 id={titleId} className="mb-2 text-lg font-semibold text-text">
-          {initial ? "Edit habit" : "New habit"}
-        </h2>
-        <form onSubmit={submit} className="space-y-4">
-          <InputField id="habit-title" label="Title">
-            <TextInput
-              id="habit-title"
-              ref={titleInputRef}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              surface="elevated"
-              disabled={saving}
-            />
-          </InputField>
-          <InputField id="habit-description" label="Description (optional)">
-            <TextArea
-              id="habit-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              surface="elevated"
-              rows={2}
-              placeholder="What does this habit look like?"
-              disabled={saving}
-            />
-          </InputField>
-          <fieldset disabled={saving}>
-            <legend className="text-sm text-tertiary">Schedule</legend>
-            <div className="mt-2 flex gap-2">
-              <button
-                type="button"
-                aria-pressed={scheduleType === "fixed"}
-                onClick={() => setScheduleType("fixed")}
-                className={`pressable rounded-sm border px-3 py-1 text-sm transition-colors duration-180 ${
-                  scheduleType === "fixed"
-                    ? "border-accent bg-accent text-accent-foreground"
-                    : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
-                }`}
-              >
-                Fixed days
-              </button>
-              <button
-                type="button"
-                aria-pressed={scheduleType === "frequency"}
-                onClick={() => setScheduleType("frequency")}
-                className={`pressable rounded-sm border px-3 py-1 text-sm transition-colors duration-180 ${
-                  scheduleType === "frequency"
-                    ? "border-accent bg-surface-elevated text-text"
-                    : "border-border text-text-secondary hover:bg-surface-elevated"
-                }`}
-              >
-                Every N days
-              </button>
-            </div>
-            {scheduleType === "fixed" ? (
-              <div className="mt-2 flex gap-1">
-                {WEEKDAYS.map((d) => (
-                  <button
-                    key={d.v}
-                    type="button"
-                    aria-label={d.ariaLabel}
-                    aria-pressed={days.includes(d.v)}
-                    onClick={() =>
-                      setDays((prev) =>
-                        prev.includes(d.v)
-                          ? prev.filter((x) => x !== d.v)
-                          : [...prev, d.v].sort(),
-                      )
-                    }
-                    className={`pressable rounded-sm border px-2 py-1 text-xs transition-colors duration-180 ${
-                      days.includes(d.v)
-                        ? "border-accent bg-accent text-accent-foreground"
-                        : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-2 flex items-center gap-2 text-sm">
-                <span className="text-text-secondary">Every</span>
-                <TextInput
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={String(freqEvery)}
-                  onChange={(e) => setFreqEvery(Number(e.target.value))}
-                  surface="elevated"
-                  density="compact"
-                  className="w-16"
-                />
-                <span className="text-text-secondary">days</span>
-              </div>
-            )}
-            {!hasValidFixedDays && (
-              <p role="alert" className="mt-2 text-sm text-danger">
-                Choose at least one day.
-              </p>
-            )}
-            {!hasValidFrequency && (
-              <p role="alert" className="mt-2 text-sm text-danger">
-                Choose a number between 1 and 30.
-              </p>
-            )}
-          </fieldset>
-          {saveError && (
-            <p role="alert" className="text-sm text-danger">
-              {saveError}
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+          <div>
+            <h2 id={titleId} className="text-xl font-semibold text-text">
+              {initial ? "Edit habit" : "New habit"}
+            </h2>
+            <p className="mt-1 text-sm text-text-secondary">
+              Build a repeatable rhythm that fits your week.
             </p>
-          )}
-          <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={requestDiscard} disabled={saving}>
+          </div>
+          <IconButton
+            label="Close dialog"
+            icon={<X aria-hidden="true" size={18} strokeWidth={1.75} />}
+            size="sm"
+            onClick={requestDiscard}
+            disabled={saving}
+          />
+        </header>
+
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+            <InputField id="habit-title" label="Title">
+              <TextInput
+                id="habit-title"
+                ref={titleInputRef}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                surface="elevated"
+                disabled={saving}
+                required
+                autoComplete="off"
+              />
+            </InputField>
+
+            <InputField id="habit-description" label="Description (optional)">
+              <TextArea
+                id="habit-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                surface="elevated"
+                rows={3}
+                placeholder="What does this habit look like?"
+                disabled={saving}
+              />
+            </InputField>
+
+            <fieldset disabled={saving} className="space-y-3">
+              <legend className="text-sm font-medium text-text">
+                Schedule
+              </legend>
+              <div
+                role="radiogroup"
+                aria-label="Schedule mode"
+                className="grid grid-cols-2 gap-2"
+              >
+                <label
+                  className={`pressable rounded-button border px-3 py-2 text-sm font-medium transition-colors duration-180 ${
+                    scheduleType === "fixed"
+                      ? "border-accent bg-accent text-accent-foreground"
+                      : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="habit-schedule-mode"
+                    value="fixed"
+                    checked={scheduleType === "fixed"}
+                    onChange={() => setScheduleType("fixed")}
+                    className="sr-only"
+                  />
+                  <span className="block text-center">Specific days</span>
+                </label>
+                <label
+                  className={`pressable rounded-button border px-3 py-2 text-sm font-medium transition-colors duration-180 ${
+                    scheduleType === "frequency"
+                      ? "border-accent bg-accent text-accent-foreground"
+                      : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="habit-schedule-mode"
+                    value="frequency"
+                    checked={scheduleType === "frequency"}
+                    onChange={() => setScheduleType("frequency")}
+                    className="sr-only"
+                  />
+                  <span className="block text-center">Every N days</span>
+                </label>
+              </div>
+
+              {scheduleType === "fixed" ? (
+                <fieldset className="space-y-2 rounded-button border border-border bg-surface-elevated/50 p-3">
+                  <legend className="sr-only">Days of week</legend>
+                  <p className="text-xs text-text-tertiary">Repeat on</p>
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {WEEKDAYS.map((d) => {
+                      const selected = days.includes(d.v);
+                      return (
+                        <button
+                          key={d.v}
+                          type="button"
+                          aria-label={d.ariaLabel}
+                          aria-pressed={selected}
+                          onClick={() =>
+                            setDays((prev) =>
+                              prev.includes(d.v)
+                                ? prev.filter((x) => x !== d.v)
+                                : [...prev, d.v].sort(),
+                            )
+                          }
+                          className={`pressable rounded-button border px-1 py-2 text-xs font-medium transition-colors duration-180 ${
+                            selected
+                              ? "border-accent bg-accent text-accent-foreground"
+                              : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
+                          }`}
+                        >
+                          {d.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ) : (
+                <InputField id="habit-frequency" label="Repeat every">
+                  <div className="flex items-center gap-2">
+                    <TextInput
+                      id="habit-frequency"
+                      aria-describedby="habit-frequency-help"
+                      type="number"
+                      min={1}
+                      max={30}
+                      aria-invalid={!hasValidFrequency}
+                      inputMode="numeric"
+                      value={
+                        Number.isFinite(freqEvery) ? String(freqEvery) : ""
+                      }
+                      onChange={(e) =>
+                        setFreqEvery(
+                          e.target.value === ""
+                            ? Number.NaN
+                            : Number(e.target.value),
+                        )
+                      }
+                      surface="elevated"
+                      density="compact"
+                      className="w-24"
+                    />
+                    <span className="text-sm text-text-secondary">days</span>
+                  </div>
+                  <p
+                    id="habit-frequency-help"
+                    className="mt-1 text-xs text-text-tertiary"
+                  >
+                    Choose a cadence from 1 to 30 days.
+                  </p>
+                </InputField>
+              )}
+
+              {!hasValidFixedDays && (
+                <p role="alert" className="text-sm text-danger">
+                  Choose at least one day.
+                </p>
+              )}
+              {!hasValidFrequency && (
+                <p role="alert" className="text-sm text-danger">
+                  Choose a number between 1 and 30.
+                </p>
+              )}
+            </fieldset>
+
+            {saveError && (
+              <p role="alert" className="text-sm text-danger">
+                {saveError}
+              </p>
+            )}
+          </div>
+
+          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-5 py-4 sm:px-6">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={requestDiscard}
+              disabled={saving}
+            >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!canSave}
-            >
+            <Button type="submit" variant="primary" disabled={!canSave}>
               {saving ? "Saving…" : "Save"}
             </Button>
-          </div>
+          </footer>
         </form>
         {discardDialog}
       </DialogSurface>
