@@ -89,6 +89,41 @@ describe("validateBackup", () => {
     expect(result.data.notes).toHaveLength(1);
   });
 
+  describe("habts + habit_logs", () => {
+    it("accepts a valid backup with habits and habit_logs", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          habits: [
+            {
+              id: 1,
+              title: "Meditate",
+              schedule_type: "fixed",
+              schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+              active: 1,
+            },
+          ],
+          habit_logs: [
+            { id: 10, habit_id: 1, log_date: "2026-07-15", done: 1 },
+          ],
+        },
+      });
+      expect(result.data.habits).toHaveLength(1);
+      expect(result.data.habit_logs).toHaveLength(1);
+    });
+
+    it("rejects habit_logs referencing a missing habits id", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            habit_logs: [{ id: 10, habit_id: 99, log_date: "2026-07-15" }],
+          },
+        }),
+      ).toThrow("references missing habits id");
+    });
+  });
+
   describe("semantic type validation", () => {
     it("rejects tasks with completed that is not 0 or 1", () => {
       expect(() =>

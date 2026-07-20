@@ -17,6 +17,8 @@ const TABLES = [
   "anti_goals",
   "notes",
   "check_ins",
+  "habits",
+  "habit_logs",
 ] as const;
 
 /** Returns the written path, or null if the user cancelled the dialog. */
@@ -57,6 +59,8 @@ const INSERT_ORDER = [
   "projects",
   "notes",
   "check_ins",
+  "habits",
+  "habit_logs",
   "tasks",
 ] as const;
 

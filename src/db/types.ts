@@ -76,6 +76,36 @@ export interface DailySystemLog {
   created_at: string;
 }
 
+export type HabitScheduleType = "fixed" | "frequency";
+
+export interface HabitFixedConfig {
+  days: number[]; // 0=Sun ... 6=Sat
+}
+
+export interface HabitFrequencyConfig {
+  per: "week" | "days";
+  count: number;
+  every?: number; // for per:"days"
+}
+
+export interface Habit {
+  id: number;
+  title: string;
+  description: string | null;
+  schedule_type: HabitScheduleType;
+  schedule_config: string; // JSON: HabitFixedConfig | HabitFrequencyConfig
+  created_at: string;
+  active: 0 | 1;
+}
+
+export interface HabitLog {
+  id: number;
+  habit_id: number;
+  log_date: string; // YYYY-MM-DD
+  done: 0 | 1;
+  created_at: string;
+}
+
 export interface AntiGoal {
   id: number;
   big_goal_id: number;
@@ -160,6 +190,13 @@ export type DailySystemPatch = Pick<
   "checkpoint_goal_id" | "title" | "level_a" | "level_b" | "level_c" | "active"
 >;
 
+export type HabitPatch = Partial<
+  Pick<Habit, "title" | "description" | "schedule_type" | "schedule_config" | "active">
+>;
+export type HabitInput = Omit<Habit, "id" | "created_at" | "active"> & {
+  active?: 0 | 1;
+};
+
 export type TaskInput = Omit<
   Task,
   | "id"
@@ -205,7 +242,9 @@ export type BackupTableName =
   | "projects"
   | "notes"
   | "check_ins"
-  | "tasks";
+  | "tasks"
+  | "habits"
+  | "habit_logs";
 
 export type BackupData = Partial<{
   [K in BackupTableName]: BackupRowByTable[K][];
@@ -223,4 +262,6 @@ export type BackupRowByTable = {
   notes: Partial<Note>;
   check_ins: Partial<CheckIn>;
   tasks: Partial<Task>;
+  habits: Partial<Habit>;
+  habit_logs: Partial<HabitLog>;
 };

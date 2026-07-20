@@ -26,6 +26,9 @@ const GoalsView = lazy(() =>
 const CalendarView = lazy(() =>
   import("./views/CalendarView").then((m) => ({ default: m.CalendarView })),
 );
+const HabitsView = lazy(() =>
+  import("./views/HabitsView").then((m) => ({ default: m.HabitsView })),
+);
 
 const preloadNotesView = () => void import("./views/NotesView");
 
@@ -151,6 +154,11 @@ export default function App() {
     calendar: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
         <CalendarView />
+      </Suspense>
+    ),
+    habits: (
+      <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
+        <HabitsView />
       </Suspense>
     ),
     settings: <SettingsView />,

@@ -105,6 +105,22 @@ export const BACKUP_TABLES = {
     ],
     required: ["id", "title", "completed"],
   },
+  habits: {
+    allowed: [
+      "id",
+      "title",
+      "description",
+      "schedule_type",
+      "schedule_config",
+      "created_at",
+      "active",
+    ],
+    required: ["id", "title", "schedule_type", "schedule_config"],
+  },
+  habit_logs: {
+    allowed: ["id", "habit_id", "log_date", "done", "created_at"],
+    required: ["id", "habit_id", "log_date"],
+  },
 } as const;
 
 export interface ValidatedBackup {
@@ -168,6 +184,8 @@ const TEXT_FIELDS = new Set([
   "level_a",
   "level_b",
   "level_c",
+  "schedule_config",
+  "schedule_type",
 ]);
 
 const TIMESTAMP_FIELDS = new Set([
@@ -343,6 +361,20 @@ export function validateBackup(value: unknown): ValidatedBackup {
           }
           break;
         }
+        case "habits": {
+          if (has(rowObj, "active"))
+            sqliteBoolean(rowObj.active, `${prefix}.active`);
+          break;
+        }
+        case "habit_logs": {
+          if (has(rowObj, "habit_id"))
+            id(rowObj.habit_id, `${prefix}.habit_id`);
+          if (has(rowObj, "log_date"))
+            dateKey(rowObj.log_date, `${prefix}.log_date`);
+          if (has(rowObj, "done"))
+            sqliteBoolean(rowObj.done, `${prefix}.done`);
+          break;
+        }
         case "check_ins": {
           if (
             has(rowObj, "type") &&
@@ -397,6 +429,7 @@ export function validateBackup(value: unknown): ValidatedBackup {
   const bigGoalIds = ids("big_goals");
   const checkPointGoalIds = ids("checkpoint_goals");
   const dailySystemIds = ids("daily_systems");
+  const habitIds = ids("habits");
   const taskIds = ids("tasks");
   const missionIds = ids("missions");
   const projectIds = ids("projects");
@@ -447,6 +480,15 @@ export function validateBackup(value: unknown): ValidatedBackup {
         "daily_systems",
       );
   }
+  for (const [i, row] of (rawData.habit_logs ?? []).entries()) {
+    if (typeof row.id === "number")
+      requiredFK(
+        row.habit_id as number,
+        habitIds,
+        `habit_logs[${i}].habit_id`,
+        "habits",
+      );
+  }
   for (const [i, row] of (rawData.anti_goals ?? []).entries()) {
     if (typeof row.id === "number")
       requiredFK(
@@ -492,6 +534,21 @@ export function validateBackup(value: unknown): ValidatedBackup {
           `daily_system_logs[${i}].(daily_system_id, log_date) is used more than once`,
         );
       seenPairs.add(pair);
+    }
+  }
+
+  const seenHabitPairs = new Set<string>();
+  for (const [i, row] of (rawData.habit_logs ?? []).entries()) {
+    if (
+      typeof row.habit_id === "number" &&
+      typeof row.log_date === "string"
+    ) {
+      const pair = `${row.habit_id}:${row.log_date}`;
+      if (seenHabitPairs.has(pair))
+        fail(
+          `habit_logs[${i}].(habit_id, log_date) is used more than once`,
+        );
+      seenHabitPairs.add(pair);
     }
   }
 

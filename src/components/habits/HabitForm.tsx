@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
+import { InputField, TextInput, TextArea } from "../ui/InputField";
+import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
+import type { Habit, HabitScheduleType } from "../../db/types";
+
+export interface HabitDraft {
+  title: string;
+  description: string;
+  schedule_type: HabitScheduleType;
+  schedule_config: string;
+}
+
+interface HabitFormProps {
+  initial?: Habit | null;
+  onSave: (draft: HabitDraft) => void;
+  onClose: () => void;
+}
+
+const WEEKDAYS = [
+  { v: 0, label: "Sun" },
+  { v: 1, label: "Mon" },
+  { v: 2, label: "Tue" },
+  { v: 3, label: "Wed" },
+  { v: 4, label: "Thu" },
+  { v: 5, label: "Fri" },
+  { v: 6, label: "Sat" },
+];
+
+export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [scheduleType, setScheduleType] =
+    useState<HabitScheduleType>(initial?.schedule_type ?? "fixed");
+  const [days, setDays] = useState<number[]>(
+    initial ? JSON.parse(initial.schedule_config).days ?? [] : [1, 3, 5],
+  );
+  const [freqCount, setFreqCount] = useState(3);
+  const [freqEvery, setFreqEvery] = useState(2);
+
+  const { requestDiscard, discardDialog } = useDiscardConfirmation({
+    dirty: title.length > 0,
+    onDiscard: onClose,
+  });
+
+  function submit() {
+    const schedule_config =
+      scheduleType === "fixed"
+        ? JSON.stringify({ days })
+        : JSON.stringify({ per: "days", count: 1, every: freqEvery });
+    onSave({
+      title: title.trim(),
+      description: description.trim(),
+      schedule_type: scheduleType,
+      schedule_config,
+    });
+  }
+
+  return (
+    <DialogBackdrop onMouseDown={requestDiscard}>
+      <DialogSurface
+        aria-label={initial ? "Edit habit" : "New habit"}
+        className="w-full max-w-md"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <h2 className="text-lg font-semibold">
+          {initial ? "Edit habit" : "New habit"}
+        </h2>
+        <div className="mt-4 space-y-4">
+          <InputField id="habit-title" label="Title">
+            <TextInput
+              id="habit-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              surface="elevated"
+            />
+          </InputField>
+          <InputField id="habit-description" label="Description (optional)">
+            <TextArea
+              id="habit-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              surface="elevated"
+            />
+          </InputField>
+          <div>
+            <span className="text-sm text-secondary">Schedule</span>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                aria-pressed={scheduleType === "fixed"}
+                onClick={() => setScheduleType("fixed")}
+                className="pressable rounded-sm px-3 py-1 text-sm"
+              >
+                Fixed days
+              </button>
+              <button
+                type="button"
+                aria-pressed={scheduleType === "frequency"}
+                onClick={() => setScheduleType("frequency")}
+                className="pressable rounded-sm px-3 py-1 text-sm"
+              >
+                Every N days
+              </button>
+            </div>
+            {scheduleType === "fixed" ? (
+              <div className="mt-2 flex gap-1">
+                {WEEKDAYS.map((d) => (
+                  <button
+                    key={d.v}
+                    type="button"
+                    aria-pressed={days.includes(d.v)}
+                    onClick={() =>
+                      setDays((prev) =>
+                        prev.includes(d.v)
+                          ? prev.filter((x) => x !== d.v)
+                          : [...prev, d.v].sort(),
+                      )
+                    }
+                    className="pressable rounded-sm border border-border px-2 py-1 text-xs"
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-2 flex items-center gap-2 text-sm">
+                <span>Every</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={freqEvery}
+                  onChange={(e) => setFreqEvery(Number(e.target.value))}
+                  className="w-16 rounded-sm border border-border bg-surface-elevated px-2 py-1"
+                />
+                <span>days</span>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={requestDiscard}
+            className="pressable rounded-sm px-3 py-1.5 text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={title.trim().length === 0}
+            className="pressable rounded-sm bg-accent px-3 py-1.5 text-sm text-accent-foreground"
+          >
+            Save
+          </button>
+        </div>
+        {discardDialog}
+      </DialogSurface>
+    </DialogBackdrop>
+  );
+}
