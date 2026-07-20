@@ -100,11 +100,14 @@ describe("HabitsView", () => {
 
     render(<HabitsView />);
     await screen.findByText("Read");
-    const beads = screen.getAllByRole("button", { name: /2026-07-20, missed/ });
-    fireEvent.click(beads[0]);
-    fireEvent.click(beads[1]);
+    const meditateBead = screen.getByRole("button", { name: "Meditate, 2026-07-20, missed" });
+    const readBead = screen.getByRole("button", { name: "Read, 2026-07-20, missed" });
+    fireEvent.click(meditateBead);
+    fireEvent.click(readBead);
 
     await waitFor(() => expect(repo.logHabitDone).toHaveBeenCalledTimes(2));
+    expect(repo.logHabitDone).toHaveBeenNthCalledWith(1, 1, "2026-07-20");
+    expect(repo.logHabitDone).toHaveBeenNthCalledWith(2, 2, "2026-07-20");
     releaseFirst();
     releaseSecond();
   });
