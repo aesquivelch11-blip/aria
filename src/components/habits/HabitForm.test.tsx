@@ -89,7 +89,7 @@ describe("HabitForm", () => {
       "has-[input:focus-visible]:outline-accent",
     );
 
-    fireEvent.focus(mode);
+    mode.focus();
     expect(mode).toHaveFocus();
   });
 
