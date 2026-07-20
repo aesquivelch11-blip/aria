@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
 import { InputField, TextInput, TextArea } from "../ui/InputField";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
@@ -27,23 +27,78 @@ const WEEKDAYS = [
   { v: 6, label: "Sat" },
 ];
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [scheduleType, setScheduleType] =
     useState<HabitScheduleType>(initial?.schedule_type ?? "fixed");
+
+  const parsedConfig = initial ? JSON.parse(initial.schedule_config) : null;
   const [days, setDays] = useState<number[]>(
-    initial ? JSON.parse(initial.schedule_config).days ?? [] : [1, 3, 5],
+    initial?.schedule_type === "fixed" ? (parsedConfig?.days ?? []) : [1, 3, 5],
   );
-  const [freqCount, setFreqCount] = useState(3);
-  const [freqEvery, setFreqEvery] = useState(2);
+  const [freqEvery, setFreqEvery] = useState(
+    initial?.schedule_type === "frequency" ? (parsedConfig?.every ?? 2) : 2,
+  );
 
   const { requestDiscard, discardDialog } = useDiscardConfirmation({
     dirty: title.length > 0,
     onDiscard: onClose,
   });
 
-  function submit() {
+  useEffect(() => {
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    rafRef.current = requestAnimationFrame(() => {
+      titleInputRef.current?.focus();
+    });
+
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        const focusable =
+          dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    dialog.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      dialog.removeEventListener("keydown", handleKeyDown);
+      const prev = prevFocusRef.current;
+      if (prev && document.contains(prev)) {
+        prev.focus();
+      }
+    };
+  }, []);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
     const schedule_config =
       scheduleType === "fixed"
         ? JSON.stringify({ days })
@@ -60,17 +115,22 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <DialogBackdrop onMouseDown={requestDiscard} />
       <DialogSurface
-        aria-label={initial ? "Edit habit" : "New habit"}
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className="bg-surface p-6 w-full max-w-md"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold">
+        <h2 id={titleId} className="text-lg font-semibold">
           {initial ? "Edit habit" : "New habit"}
         </h2>
-        <div className="mt-4 space-y-4">
+        <form onSubmit={submit} className="mt-4 space-y-4">
           <InputField id="habit-title" label="Title">
             <TextInput
               id="habit-title"
+              ref={titleInputRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               surface="elevated"
@@ -139,24 +199,23 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
               </div>
             )}
           </div>
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={requestDiscard}
-            className="pressable rounded-sm px-3 py-1.5 text-sm"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={title.trim().length === 0}
-            className="pressable rounded-sm bg-accent px-3 py-1.5 text-sm text-accent-foreground"
-          >
-            Save
-          </button>
-        </div>
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={requestDiscard}
+              className="pressable rounded-sm px-3 py-1.5 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={title.trim().length === 0}
+              className="pressable rounded-sm bg-accent px-3 py-1.5 text-sm text-accent-foreground"
+            >
+              Save
+            </button>
+          </div>
+        </form>
         {discardDialog}
       </DialogSurface>
     </div>
