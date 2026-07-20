@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
-import { cn } from "../../lib/utils";
 import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "../../lib/utils";
 
 interface TagInputProps {
   id?: string;
@@ -44,7 +44,7 @@ export function TagInput({
   };
 
   const filteredSuggestions = suggestions.filter(
-    (s) => s.toLowerCase().includes(input.toLowerCase()) && !value.includes(s)
+    (s) => s.toLowerCase().includes(input.toLowerCase()) && !value.includes(s),
   );
 
   return (

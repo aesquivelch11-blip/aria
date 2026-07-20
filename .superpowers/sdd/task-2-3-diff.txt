@@ -1,0 +1,181 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 7cca31b..653aeb1 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -100,21 +100,23 @@ export default function App() {
+     tasks: <TasksView initialTaskId={pendingTaskId} onInitialTaskHandled={onInitialTaskHandled} />,
+     notes: <NotesView initialNoteId={pendingNoteId} onInitialNoteHandled={onInitialNoteHandled} />,
+     calendar: <CalendarView />,
+     settings: <SettingsView />,
+   };
+ 
+   return (
+     <ThemeProvider>
+       <AmbienceProvider>
+         <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} />}>
+-          {views[activeView]}
++          <div key={activeView} className="motion-route-enter">
++            {views[activeView]}
++          </div>
+         </AppShell>
+         <SearchPalette
+           open={searchOpen}
+           onClose={() => setSearchOpen(false)}
+           onNavigate={(result: SearchResult) => {
+             if (result.entity_type === "task") {
+               setPendingTaskId(result.entity_id);
+               setActiveView("tasks");
+             } else if (result.entity_type === "note") {
+               setPendingNoteId(result.entity_id);
+diff --git a/src/components/goals/rituals/AnnualReview.tsx b/src/components/goals/rituals/AnnualReview.tsx
+index 70507b7..8a9e5ee 100644
+--- a/src/components/goals/rituals/AnnualReview.tsx
++++ b/src/components/goals/rituals/AnnualReview.tsx
+@@ -26,21 +26,21 @@ export function AnnualReview({ onComplete, onCancel }: AnnualReviewProps) {
+     const content = ANNUAL_REVIEW_QUESTIONS.map((q, i) =>
+       `## ${q}\n\n${answers[i] || "_(no answer)_"}\n`
+     ).join("\n");
+     await checkInsRepo.createCheckIn({ type: "annual", date: formatDateISO(), content_markdown: content });
+     onComplete();
+   };
+ 
+   const progress = `${step + 1} / ${ANNUAL_REVIEW_QUESTIONS.length}`;
+ 
+   return (
+-    <PageContainer className="motion-view-enter">
++    <PageContainer>
+       {discardDialog}
+       <div className="flex items-center justify-between">
+         <div>
+           <h2 className="font-serif text-2xl text-text">Annual Review</h2>
+           <p className="text-xs text-text-tertiary">{progress}</p>
+         </div>
+         <IconButton label="Close" onClick={requestDiscard} icon={<X size={18} />} />
+       </div>
+       <Card variant="elevated">
+         <p className="mb-4 font-serif text-lg text-text">{ANNUAL_REVIEW_QUESTIONS[step]}</p>
+diff --git a/src/components/goals/rituals/MonthlyCheckIn.tsx b/src/components/goals/rituals/MonthlyCheckIn.tsx
+index 288793e..ab29206 100644
+--- a/src/components/goals/rituals/MonthlyCheckIn.tsx
++++ b/src/components/goals/rituals/MonthlyCheckIn.tsx
+@@ -38,21 +38,21 @@ export function MonthlyCheckIn({ onComplete, onCancel }: MonthlyCheckInProps) {
+       type: "monthly",
+       date: formatDateISO(),
+       content_markdown: content,
+     });
+     onComplete();
+   };
+ 
+   const progress = `${step + 1} / ${MONTHLY_CHECKIN_QUESTIONS.length}`;
+ 
+   return (
+-    <PageContainer className="motion-view-enter">
++    <PageContainer>
+       {discardDialog}
+       <div className="flex items-center justify-between">
+         <div>
+           <h2 className="font-serif text-2xl text-text">Monthly Check-in</h2>
+           <p className="text-xs text-text-tertiary">{progress}</p>
+         </div>
+         <IconButton label="Close" onClick={requestDiscard} icon={<X size={18} />} />
+       </div>
+ 
+       <Card variant="elevated">
+diff --git a/src/components/goals/rituals/WantsReview.tsx b/src/components/goals/rituals/WantsReview.tsx
+index d5f4e30..2c38d53 100644
+--- a/src/components/goals/rituals/WantsReview.tsx
++++ b/src/components/goals/rituals/WantsReview.tsx
+@@ -41,21 +41,21 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
+     content += `\n## Reflection\n\n${reflection || "_(no reflection)_"}\n`;
+     await checkInsRepo.createCheckIn({ type: "wants_review", date: formatDateISO(), content_markdown: content });
+     onComplete();
+   };
+ 
+   const addWant = () => {
+     setWants([...wants, { text: "", category: "other", decision: "" }]);
+   };
+ 
+   return (
+-    <PageContainer className="motion-view-enter">
++    <PageContainer>
+       {discardDialog}
+       <div className="flex items-center justify-between">
+         <h2 className="font-serif text-2xl text-text">Wants Review</h2>
+         <IconButton label="Close" onClick={requestDiscard} icon={<X size={18} />} />
+       </div>
+ 
+       <div className="rounded-card border border-accent-border-subtle bg-accent-surface-subtle p-4">
+         <p className="text-sm text-text-secondary">
+           List your current wants and attachments — the things you find yourself craving.
+           For each, decide: <strong>keep</strong> (it serves you), <strong>release</strong> (let it go), or <strong>reframe</strong> (shift from extrinsic to intrinsic).
+diff --git a/src/components/onboarding/OnboardingWizard.tsx b/src/components/onboarding/OnboardingWizard.tsx
+index 74e0a8b..c700624 100644
+--- a/src/components/onboarding/OnboardingWizard.tsx
++++ b/src/components/onboarding/OnboardingWizard.tsx
+@@ -26,21 +26,21 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
+           <div className="mb-8 flex justify-center gap-2">
+             {STEPS.map((s, i) => (
+               <div key={s} className={cn(
+                 "h-2 w-2 rounded-full transition-colors duration-[var(--motion-duration-base)]",
+                 i <= step ? "bg-accent" : "bg-border"
+               )} />
+             ))}
+           </div>
+ 
+           <div className="rounded-card border border-border bg-surface p-8 shadow-lift">
+-            <div key={step} className="motion-view-enter">
++            <div key={step}>
+               {step === 0 && <WelcomeStep onNext={next} />}
+               {step === 1 && <ThemeStep onNext={next} />}
+               {step === 2 && <MissionsStep onNext={next} />}
+               {step === 3 && <CalendarStep onNext={next} />}
+               {step === 4 && <HotkeyStep onComplete={onComplete} />}
+             </div>
+           </div>
+         </div>
+       </div>
+     </ThemeProvider>
+diff --git a/src/index.css b/src/index.css
+index 896fb3b..685293f 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -318,29 +318,39 @@ textarea:focus-visible,
+   transition:
+     transform var(--motion-duration-fast) var(--motion-ease-standard),
+     opacity var(--motion-duration-fast) var(--motion-ease-standard);
+   will-change: transform;
+ }
+ 
+ .pressable:active {
+   transform: scale(0.98);
+ }
+ 
++@keyframes aria-route-enter {
++  from { opacity: 0; transform: translateY(8px); }
++  to { opacity: 1; transform: translateY(0); }
++}
++
++.motion-route-enter {
++  animation: aria-route-enter var(--motion-duration-base) var(--motion-ease-standard) both;
++}
++
+ @media (prefers-reduced-motion: reduce) {
+   .animate-fade-in,
+   .motion-overlay-enter,
+   .motion-dialog-enter,
+   .motion-inline-form-enter,
+   .motion-note-editor-enter,
+   .motion-disclosure-enter,
+   .motion-task-check-enter,
+   .motion-view-enter,
++  .motion-route-enter,
+   .motion-icon-swap {
+     animation: aria-fade-in 80ms linear both !important;
+     transform: none !important;
+   }
+ 
+   .motion-task-check-ripple,
+   .motion-glow-pulse,
+   .motion-skeleton {
+     animation: none !important;
+   }

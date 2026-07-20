@@ -25,8 +25,8 @@ vi.mock("../db/repositories/projects", () => ({
 vi.mock("../db/repositories/big_goals", () => ({
   getAllBigGoals: vi.fn().mockResolvedValue([]),
 }));
-import type { Task as TaskType } from "../db/types";
 import { TaskItem } from "../components/tasks/TaskItem";
+import type { Task as TaskType } from "../db/types";
 
 vi.mock("../components/tasks/TaskList", () => ({
   TaskList: ({ tasks, onToggleComplete, onClick, onReorder }: any) => (
@@ -60,7 +60,9 @@ vi.mock("../components/tasks/TaskForm", () => ({
     <div>
       Task form for: {initialTask?.title ?? "new"}
       {onDelete && (
-        <button type="button" onClick={onDelete}>Delete task</button>
+        <button type="button" onClick={onDelete}>
+          Delete task
+        </button>
       )}
     </div>
   ),
@@ -73,10 +75,16 @@ vi.mock("../components/tasks/TaskFilter", () => ({
     onToggleTodayOnly,
   }: any) => (
     <div>
-      <button onClick={() => onStatusChange("all")} aria-pressed={status === "all"}>
+      <button
+        onClick={() => onStatusChange("all")}
+        aria-pressed={status === "all"}
+      >
         All
       </button>
-      <button onClick={() => onStatusChange("active")} aria-pressed={status === "active"}>
+      <button
+        onClick={() => onStatusChange("active")}
+        aria-pressed={status === "active"}
+      >
         Active
       </button>
       <button
@@ -148,7 +156,9 @@ describe("TasksView deep-linking", () => {
     const onHandled = vi.fn();
     render(<TasksView initialTaskId={7} onInitialTaskHandled={onHandled} />);
 
-    expect(await screen.findByText("Task form for: Deep-linked task")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Task form for: Deep-linked task"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Edit Task")).toBeInTheDocument();
     await waitFor(() => expect(onHandled).toHaveBeenCalledTimes(1));
     expect(vi.mocked(tasksRepo.getTaskById)).toHaveBeenCalledWith(7);
@@ -157,7 +167,9 @@ describe("TasksView deep-linking", () => {
   it("renders normally without a deep link", async () => {
     render(<TasksView />);
 
-    await waitFor(() => expect(vi.mocked(tasksRepo.getAllTasks)).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(vi.mocked(tasksRepo.getAllTasks)).toHaveBeenCalled(),
+    );
     expect(vi.mocked(tasksRepo.getTaskById)).not.toHaveBeenCalled();
     expect(screen.queryByText(/Task form for:/)).not.toBeInTheDocument();
   });
@@ -177,7 +189,9 @@ describe("TasksView filter and repeat navigation", () => {
     render(<TasksView />);
 
     // Default filter is Active — only active task renders
-    await waitFor(() => expect(screen.getByText("Active task")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Active task")).toBeInTheDocument(),
+    );
     expect(screen.queryByText("Completed task")).not.toBeInTheDocument();
 
     // Switch to All
@@ -198,7 +212,9 @@ describe("TasksView filter and repeat navigation", () => {
   it("navigates to a new deep link when initialTaskId changes", async () => {
     const onHandled = vi.fn();
     vi.mocked(tasksRepo.getTaskById).mockResolvedValue({
-      id: 1, title: "Task 1", completed: 0,
+      id: 1,
+      title: "Task 1",
+      completed: 0,
     } as Task);
 
     const { rerender } = render(
@@ -207,7 +223,9 @@ describe("TasksView filter and repeat navigation", () => {
     await waitFor(() => expect(tasksRepo.getTaskById).toHaveBeenCalledWith(1));
 
     vi.mocked(tasksRepo.getTaskById).mockResolvedValue({
-      id: 2, title: "Task 2", completed: 0,
+      id: 2,
+      title: "Task 2",
+      completed: 0,
     } as Task);
 
     rerender(<TasksView initialTaskId={2} onInitialTaskHandled={onHandled} />);
@@ -220,7 +238,9 @@ describe("TasksView filter and repeat navigation", () => {
     vi.mocked(tasksRepo.getCompletedTasks).mockResolvedValue([]);
     render(<TasksView />);
 
-    const todayOnly = await screen.findByRole("checkbox", { name: "Today only" });
+    const todayOnly = await screen.findByRole("checkbox", {
+      name: "Today only",
+    });
     fireEvent.click(todayOnly);
     await waitFor(() => expect(tasksRepo.getTodaysTasks).toHaveBeenCalled());
     expect(todayOnly).toBeChecked();
@@ -237,7 +257,9 @@ describe("TasksView filter and repeat navigation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Completed" }));
 
-    expect(await screen.findByText("Nothing completed yet")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Nothing completed yet"),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Completed" }),
     ).not.toBeInTheDocument();
@@ -257,7 +279,9 @@ describe("TasksView recurring task completion", () => {
     render(<TasksView />);
 
     // Wait for the recurring task to render
-    await waitFor(() => expect(screen.getByText("Recurring task")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("Recurring task")).toBeInTheDocument(),
+    );
 
     // Complete the task
     fireEvent.click(screen.getByRole("button", { name: "Mark as done" }));
@@ -281,11 +305,15 @@ it("confirms deletion of the task being edited", async () => {
   vi.mocked(tasksRepo.deleteTask).mockResolvedValue(undefined);
   render(<TasksView />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Open task: Deep-linked task" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open task: Deep-linked task" }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
   expect(tasksRepo.deleteTask).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete task permanently" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete task permanently" }),
+  );
   await waitFor(() => expect(tasksRepo.deleteTask).toHaveBeenCalledWith(7));
 });
 
@@ -349,9 +377,9 @@ describe("TasksView grouped reordering", () => {
       }),
     );
 
-    expect(
-      await screen.findByRole("alert"),
-    ).toHaveTextContent("Task order couldn't be saved. Reload and try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Task order couldn't be saved. Reload and try again.",
+    );
     await waitFor(() => expect(tasksRepo.getAllTasks).toHaveBeenCalledTimes(2));
   });
 

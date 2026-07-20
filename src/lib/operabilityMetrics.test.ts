@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../db/repositories/meta", () => ({
   getMeta: vi.fn(),
@@ -10,8 +10,12 @@ vi.mock("./dateTime", () => ({
 }));
 
 describe("operabilityMetrics", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
-  afterEach(() => { vi.unstubAllEnvs(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   it("stores only the metric name, count, sum, max, and ISO day", async () => {
     const { recordLocalMetric } = await import("./operabilityMetrics");

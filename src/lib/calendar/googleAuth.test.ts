@@ -1,5 +1,10 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { startAuthFlow, signOut, isGoogleCalendarConfigured, isAuthenticated } from "./googleAuth";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  isAuthenticated,
+  isGoogleCalendarConfigured,
+  signOut,
+  startAuthFlow,
+} from "./googleAuth";
 
 const mockInvoke = vi.fn();
 
@@ -16,7 +21,9 @@ describe("googleAuth", () => {
   it("rejects empty client ID before invoking Rust", async () => {
     const orig = process.env.VITE_GOOGLE_CLIENT_ID;
     process.env.VITE_GOOGLE_CLIENT_ID = "";
-    await expect(startAuthFlow()).rejects.toThrow("Google Calendar client ID is not configured");
+    await expect(startAuthFlow()).rejects.toThrow(
+      "Google Calendar client ID is not configured",
+    );
     expect(mockInvoke).not.toHaveBeenCalled();
     process.env.VITE_GOOGLE_CLIENT_ID = orig;
   });
@@ -26,7 +33,9 @@ describe("googleAuth", () => {
     mockInvoke.mockResolvedValueOnce(true);
     const result = await startAuthFlow();
     expect(result).toBe(true);
-    expect(mockInvoke).toHaveBeenCalledWith("connect_google_calendar", { clientId: "test-client-id" });
+    expect(mockInvoke).toHaveBeenCalledWith("connect_google_calendar", {
+      clientId: "test-client-id",
+    });
   });
 
   it("checks authentication status via google_calendar_authenticated", async () => {

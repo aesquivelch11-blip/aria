@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readThemeTokens, SEMANTIC_COLOR_TOKENS } from "./theme-tokens.mjs";
+import { SEMANTIC_COLOR_TOKENS, readThemeTokens } from "./theme-tokens.mjs";
 
 describe("theme token parser", () => {
   it("reads hex and rgba values from a combined theme selector", () => {

@@ -28,6 +28,12 @@ if (result.status !== 0) {
 // Aggregate-only report: no row values, no user data.
 writeFileSync(
   join(outDir, "renderer.json"),
-  JSON.stringify({ fixtureRows: 250, interactions: 20, p95Ms: "see vitest output" }, null, 2),
+  JSON.stringify(
+    { fixtureRows: 250, interactions: 20, p95Ms: "see vitest output" },
+    null,
+    2,
+  ),
 );
-console.log("RENDERER PROFILE GREEN: 20 note-search interactions measured; see p95 above.");
+console.log(
+  "RENDERER PROFILE GREEN: 20 note-search interactions measured; see p95 above.",
+);

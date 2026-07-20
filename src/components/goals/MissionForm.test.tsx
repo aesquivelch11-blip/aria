@@ -6,7 +6,9 @@ describe("MissionForm", () => {
   it("associates labels with controls", () => {
     render(<MissionForm onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByLabelText("Title")).toBeInstanceOf(HTMLInputElement);
-    expect(screen.getByLabelText("Description")).toBeInstanceOf(HTMLTextAreaElement);
+    expect(screen.getByLabelText("Description")).toBeInstanceOf(
+      HTMLTextAreaElement,
+    );
     expect(screen.getByLabelText("Category")).toBeInstanceOf(HTMLSelectElement);
   });
 

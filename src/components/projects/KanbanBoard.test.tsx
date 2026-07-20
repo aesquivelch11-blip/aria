@@ -1,15 +1,18 @@
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KanbanBoard, resolveKanbanStatus } from "./KanbanBoard";
 import type { Task } from "../../db/types";
+import { KanbanBoard, resolveKanbanStatus } from "./KanbanBoard";
 
 let capturedOnDragEnd: ((event: any) => void) | null = null;
 let capturedDndProps: any = null;
 vi.mock("@dnd-kit/core", () => ({
   closestCenter: vi.fn(),
   useDroppable: vi.fn(() => ({ setNodeRef: vi.fn(), isOver: false })),
-  useSensor: vi.fn((sensor: unknown, options: unknown) => ({ sensor, options })),
+  useSensor: vi.fn((sensor: unknown, options: unknown) => ({
+    sensor,
+    options,
+  })),
   useSensors: vi.fn((...sensors: unknown[]) => sensors),
   PointerSensor: vi.fn(),
   KeyboardSensor: vi.fn(),
@@ -21,7 +24,14 @@ vi.mock("@dnd-kit/core", () => ({
 }));
 vi.mock("@dnd-kit/sortable", () => ({
   SortableContext: ({ children }: { children: ReactNode }) => <>{children}</>,
-  useSortable: vi.fn(() => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: null, isDragging: false })),
+  useSortable: vi.fn(() => ({
+    attributes: {},
+    listeners: {},
+    setNodeRef: vi.fn(),
+    transform: null,
+    transition: null,
+    isDragging: false,
+  })),
   verticalListSortingStrategy: vi.fn(),
   sortableKeyboardCoordinates: vi.fn(),
 }));
@@ -30,9 +40,63 @@ vi.mock("@dnd-kit/utilities", () => ({
 }));
 
 const sampleTasks: Task[] = [
-  { id: 1, title: "Task A", kanban_status: "todo", completed: 0 as const, project_id: null, goal_id: null, sort_order: 1, due_date: null, due_time: null, notes: "", tags: "", reminder_at: null, recurrence_rule: null, reminder_sent: 0 as const, created_at: "2026-01-01T00:00:00Z", completed_at: null, recurrence_source_task_id: null },
-  { id: 2, title: "Task B", kanban_status: "in_progress", completed: 0 as const, project_id: null, goal_id: null, sort_order: 2, due_date: null, due_time: null, notes: "", tags: "", reminder_at: null, recurrence_rule: null, reminder_sent: 0 as const, created_at: "2026-01-01T00:00:00Z", completed_at: null, recurrence_source_task_id: null },
-  { id: 3, title: "Task C", kanban_status: "done", completed: 1 as const, project_id: null, goal_id: null, sort_order: 3, due_date: null, due_time: null, notes: "", tags: "", reminder_at: null, recurrence_rule: null, reminder_sent: 0 as const, created_at: "2026-01-01T00:00:00Z", completed_at: "2026-01-01T00:00:00Z", recurrence_source_task_id: null },
+  {
+    id: 1,
+    title: "Task A",
+    kanban_status: "todo",
+    completed: 0 as const,
+    project_id: null,
+    goal_id: null,
+    sort_order: 1,
+    due_date: null,
+    due_time: null,
+    notes: "",
+    tags: "",
+    reminder_at: null,
+    recurrence_rule: null,
+    reminder_sent: 0 as const,
+    created_at: "2026-01-01T00:00:00Z",
+    completed_at: null,
+    recurrence_source_task_id: null,
+  },
+  {
+    id: 2,
+    title: "Task B",
+    kanban_status: "in_progress",
+    completed: 0 as const,
+    project_id: null,
+    goal_id: null,
+    sort_order: 2,
+    due_date: null,
+    due_time: null,
+    notes: "",
+    tags: "",
+    reminder_at: null,
+    recurrence_rule: null,
+    reminder_sent: 0 as const,
+    created_at: "2026-01-01T00:00:00Z",
+    completed_at: null,
+    recurrence_source_task_id: null,
+  },
+  {
+    id: 3,
+    title: "Task C",
+    kanban_status: "done",
+    completed: 1 as const,
+    project_id: null,
+    goal_id: null,
+    sort_order: 3,
+    due_date: null,
+    due_time: null,
+    notes: "",
+    tags: "",
+    reminder_at: null,
+    recurrence_rule: null,
+    reminder_sent: 0 as const,
+    created_at: "2026-01-01T00:00:00Z",
+    completed_at: "2026-01-01T00:00:00Z",
+    recurrence_source_task_id: null,
+  },
 ];
 
 describe("resolveKanbanStatus", () => {
@@ -56,7 +120,10 @@ describe("resolveKanbanStatus", () => {
 });
 
 describe("KanbanBoard", () => {
-  beforeEach(() => { capturedOnDragEnd = null; capturedDndProps = null; });
+  beforeEach(() => {
+    capturedOnDragEnd = null;
+    capturedDndProps = null;
+  });
 
   it("uses a local horizontal scroller with a documented minimum width", () => {
     render(
@@ -76,23 +143,33 @@ describe("KanbanBoard", () => {
     render(
       <KanbanBoard tasks={[]} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
     );
-    expect(screen.getByRole("region", { name: "Kanban board" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Kanban board" }),
+    ).toBeInTheDocument();
     expect(capturedOnDragEnd).not.toBeNull();
   });
 
   it("calls onMoveTask when a task is dragged over a column", () => {
     const onMoveTask = vi.fn();
     render(
-      <KanbanBoard tasks={sampleTasks} onMoveTask={onMoveTask} onTaskClick={vi.fn()} />,
+      <KanbanBoard
+        tasks={sampleTasks}
+        onMoveTask={onMoveTask}
+        onTaskClick={vi.fn()}
+      />,
     );
 
-    capturedOnDragEnd!({ active: { id: 1 }, over: { id: "done" } });
+    capturedOnDragEnd?.({ active: { id: 1 }, over: { id: "done" } });
     expect(onMoveTask).toHaveBeenCalledWith(1, "done");
   });
 
   it("applies the tokenized sortable motion class to cards, with no inline transition", () => {
     render(
-      <KanbanBoard tasks={sampleTasks} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
+      <KanbanBoard
+        tasks={sampleTasks}
+        onMoveTask={vi.fn()}
+        onTaskClick={vi.fn()}
+      />,
     );
     const card = screen.getByText("Task A").parentElement;
     expect(card).toHaveClass("motion-sortable-item");
@@ -101,21 +178,39 @@ describe("KanbanBoard", () => {
 
   it("guards drags with a 6px pointer activation distance and a keyboard sensor", () => {
     render(
-      <KanbanBoard tasks={sampleTasks} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
+      <KanbanBoard
+        tasks={sampleTasks}
+        onMoveTask={vi.fn()}
+        onTaskClick={vi.fn()}
+      />,
     );
     expect(capturedDndProps.sensors).toHaveLength(2);
-    expect(capturedDndProps.sensors[0].options).toEqual({ activationConstraint: { distance: 6 } });
+    expect(capturedDndProps.sensors[0].options).toEqual({
+      activationConstraint: { distance: 6 },
+    });
   });
 
   it("announces drag state with task and column names", () => {
     render(
-      <KanbanBoard tasks={sampleTasks} onMoveTask={vi.fn()} onTaskClick={vi.fn()} />,
+      <KanbanBoard
+        tasks={sampleTasks}
+        onMoveTask={vi.fn()}
+        onTaskClick={vi.fn()}
+      />,
     );
     const a = capturedDndProps.accessibility.announcements;
     expect(a.onDragStart({ active: { id: 1 } })).toBe("Picked up Task A.");
-    expect(a.onDragOver({ active: { id: 1 }, over: { id: "done" } })).toBe("Task A is over Done.");
-    expect(a.onDragEnd({ active: { id: 1 }, over: { id: "done" } })).toBe("Task A was dropped in Done.");
-    expect(a.onDragEnd({ active: { id: 1 }, over: null })).toBe("Task A was dropped.");
-    expect(a.onDragCancel({ active: { id: 1 } })).toBe("Dragging Task A was cancelled.");
+    expect(a.onDragOver({ active: { id: 1 }, over: { id: "done" } })).toBe(
+      "Task A is over Done.",
+    );
+    expect(a.onDragEnd({ active: { id: 1 }, over: { id: "done" } })).toBe(
+      "Task A was dropped in Done.",
+    );
+    expect(a.onDragEnd({ active: { id: 1 }, over: null })).toBe(
+      "Task A was dropped.",
+    );
+    expect(a.onDragCancel({ active: { id: 1 } })).toBe(
+      "Dragging Task A was cancelled.",
+    );
   });
 });

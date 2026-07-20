@@ -1,5 +1,5 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { act, render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectForm } from "./ProjectForm";
 
@@ -27,7 +27,9 @@ describe("ProjectForm accessibility", () => {
 
   it("does not strip the global focus outline from inputs", () => {
     renderForm();
-    expect(screen.getByLabelText("Name").className).not.toContain("focus:outline-none");
+    expect(screen.getByLabelText("Name").className).not.toContain(
+      "focus:outline-none",
+    );
   });
 
   it("shows the save-shortcut hint", () => {
@@ -41,7 +43,9 @@ describe("ProjectForm requestDiscardRef", () => {
     const ref = { current: null as (() => void) | null };
     const { onCancel } = renderForm({ requestDiscardRef: ref });
     expect(ref.current).not.toBeNull();
-    act(() => { ref.current!(); });
+    act(() => {
+      ref.current?.();
+    });
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Discard changes?")).not.toBeInTheDocument();
   });
@@ -49,8 +53,12 @@ describe("ProjectForm requestDiscardRef", () => {
   it("asks for confirmation via the ref when the form is dirty", () => {
     const ref = { current: null as (() => void) | null };
     const { onCancel } = renderForm({ requestDiscardRef: ref });
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Draft" } });
-    act(() => { ref.current!(); });
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Draft" },
+    });
+    act(() => {
+      ref.current?.();
+    });
     expect(screen.getByText("Discard changes?")).toBeInTheDocument();
     expect(onCancel).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));

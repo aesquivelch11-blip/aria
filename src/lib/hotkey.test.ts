@@ -12,7 +12,12 @@ vi.mock("../db/repositories/meta", () => ({
   deleteMeta: vi.fn(),
 }));
 
-import { applySavedHotkey, DEFAULT_HOTKEY, getActiveCaptureHotkey, registerCaptureHotkey } from "./hotkey";
+import {
+  DEFAULT_HOTKEY,
+  applySavedHotkey,
+  getActiveCaptureHotkey,
+  registerCaptureHotkey,
+} from "./hotkey";
 
 describe("hotkey", () => {
   beforeEach(() => {
@@ -22,7 +27,9 @@ describe("hotkey", () => {
 
   it("registers a shortcut and returns the active string", async () => {
     mocks.invoke.mockResolvedValue("Ctrl+Alt+K");
-    await expect(registerCaptureHotkey("Ctrl+Alt+K")).resolves.toBe("Ctrl+Alt+K");
+    await expect(registerCaptureHotkey("Ctrl+Alt+K")).resolves.toBe(
+      "Ctrl+Alt+K",
+    );
   });
 
   it("queries active shortcut from Rust and falls back to default on null", async () => {
@@ -41,7 +48,9 @@ describe("hotkey", () => {
     mocks.invoke.mockResolvedValue("Ctrl+Alt+K");
     await applySavedHotkey();
     expect(mocks.getMeta).toHaveBeenCalledWith("hotkey");
-    expect(mocks.invoke).toHaveBeenCalledWith("set_capture_shortcut", { shortcut: "Ctrl+Alt+K" });
+    expect(mocks.invoke).toHaveBeenCalledWith("set_capture_shortcut", {
+      shortcut: "Ctrl+Alt+K",
+    });
   });
 
   it("does nothing when no hotkey is saved", async () => {

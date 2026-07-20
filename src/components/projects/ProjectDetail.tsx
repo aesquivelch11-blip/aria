@@ -1,20 +1,28 @@
-import { useState, useEffect } from "react";
-import { ArrowLeft, Columns3, List, ListTodo, Pencil, StickyNote, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Columns3,
+  List,
+  ListTodo,
+  Pencil,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import * as bigGoalsRepo from "../../db/repositories/big_goals";
+import * as notesRepo from "../../db/repositories/notes";
+import * as tasksRepo from "../../db/repositories/tasks";
+import type { Note, Project, Task } from "../../db/types";
+import { cn } from "../../lib/utils";
+import { PageContainer, PageHeader } from "../layout/PageContainer";
+import { TaskForm, type TaskFormData } from "../tasks/TaskForm";
+import { TaskList } from "../tasks/TaskList";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
-import { TaskList } from "../tasks/TaskList";
-import { KanbanBoard } from "./KanbanBoard";
-import { TaskForm, type TaskFormData } from "../tasks/TaskForm";
-import { PageContainer, PageHeader } from "../layout/PageContainer";
-import { cn } from "../../lib/utils";
 import { Notice } from "../ui/Notice";
-import type { Note, Project, Task } from "../../db/types";
-import * as notesRepo from "../../db/repositories/notes";
-import * as tasksRepo from "../../db/repositories/tasks";
-import * as bigGoalsRepo from "../../db/repositories/big_goals";
+import { KanbanBoard } from "./KanbanBoard";
 
 interface ProjectDetailProps {
   project: Project;
@@ -26,14 +34,24 @@ interface ProjectDetailProps {
   tagSuggestions: string[];
 }
 
-export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, goals, tagSuggestions }: ProjectDetailProps) {
+export function ProjectDetail({
+  project,
+  onBack,
+  onEdit,
+  onDelete,
+  onOpenNote,
+  goals,
+  tagSuggestions,
+}: ProjectDetailProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
   const [showForm, setShowForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [taskPendingDelete, setTaskPendingDelete] = useState<number | null>(null);
+  const [taskPendingDelete, setTaskPendingDelete] = useState<number | null>(
+    null,
+  );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -54,10 +72,13 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
     }
   };
 
-  useEffect(() => { loadTasks(); loadNotes(); }, [project.id]);
+  useEffect(() => {
+    loadTasks();
+    loadNotes();
+  }, [project.id]);
 
   const handleToggleComplete = async (id: number) => {
-    const task = tasks.find(t => t.id === id);
+    const task = tasks.find((t) => t.id === id);
     if (task?.completed === 0) {
       await tasksRepo.completeTask(id);
     } else {
@@ -67,7 +88,8 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
   };
 
   const handleMoveTask = async (taskId: number, newStatus: string) => {
-    if (newStatus === "done") await tasksRepo.completeTask(taskId, { kanbanStatus: "done" });
+    if (newStatus === "done")
+      await tasksRepo.completeTask(taskId, { kanbanStatus: "done" });
     else {
       await tasksRepo.updateKanbanStatus(taskId, newStatus);
       await tasksRepo.uncompleteTask(taskId);
@@ -78,15 +100,25 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
   const handleSaveTask = async (data: TaskFormData) => {
     if (editingTask) {
       await tasksRepo.updateTask(editingTask.id, {
-        title: data.title, notes: data.notes, due_date: data.due_date,
-        due_time: data.due_time, goal_id: data.goal_id, reminder_at: data.reminder_at,
-        recurrence_rule: data.recurrence_rule, tags: JSON.stringify(data.tags),
+        title: data.title,
+        notes: data.notes,
+        due_date: data.due_date,
+        due_time: data.due_time,
+        goal_id: data.goal_id,
+        reminder_at: data.reminder_at,
+        recurrence_rule: data.recurrence_rule,
+        tags: JSON.stringify(data.tags),
       });
     } else {
       await tasksRepo.createTask({
-        title: data.title, notes: data.notes, due_date: data.due_date,
-        due_time: data.due_time, project_id: project.id, goal_id: data.goal_id,
-        reminder_at: data.reminder_at, recurrence_rule: data.recurrence_rule,
+        title: data.title,
+        notes: data.notes,
+        due_date: data.due_date,
+        due_time: data.due_time,
+        project_id: project.id,
+        goal_id: data.goal_id,
+        reminder_at: data.reminder_at,
+        recurrence_rule: data.recurrence_rule,
         tags: JSON.stringify(data.tags),
       });
     }
@@ -97,7 +129,7 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
 
   const handleReorder = async (reordered: Task[]) => {
     setTasks(reordered);
-    await tasksRepo.updateTaskOrder(reordered.map(t => t.id));
+    await tasksRepo.updateTaskOrder(reordered.map((t) => t.id));
   };
 
   const handleDeleteTask = async (id: number) => {
@@ -118,7 +150,10 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
 
   return (
     <PageContainer width="roomy">
-      <button onClick={onBack} className="flex items-center gap-2 text-sm text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:text-text">
+      <button
+        onClick={onBack}
+        className="flex items-center gap-2 text-sm text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:text-text"
+      >
         <ArrowLeft size={16} strokeWidth={1.5} /> Back
       </button>
 
@@ -131,12 +166,32 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
               <Pencil size={16} strokeWidth={1.5} /> Edit project
             </Button>
             <div className="flex gap-1 rounded-button bg-surface p-1">
-              <button type="button" aria-label="List view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}
-                className={cn("rounded-button p-1.5 transition-colors", viewMode === "list" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
+              <button
+                type="button"
+                aria-label="List view"
+                aria-pressed={viewMode === "list"}
+                onClick={() => setViewMode("list")}
+                className={cn(
+                  "rounded-button p-1.5 transition-colors",
+                  viewMode === "list"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-text-secondary hover:text-text",
+                )}
+              >
                 <List size={16} strokeWidth={1.5} />
               </button>
-              <button type="button" aria-label="Kanban view" aria-pressed={viewMode === "kanban"} onClick={() => setViewMode("kanban")}
-                className={cn("rounded-button p-1.5 transition-colors", viewMode === "kanban" ? "bg-accent text-accent-foreground" : "text-text-secondary hover:text-text")}>
+              <button
+                type="button"
+                aria-label="Kanban view"
+                aria-pressed={viewMode === "kanban"}
+                onClick={() => setViewMode("kanban")}
+                className={cn(
+                  "rounded-button p-1.5 transition-colors",
+                  viewMode === "kanban"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-text-secondary hover:text-text",
+                )}
+              >
                 <Columns3 size={16} strokeWidth={1.5} />
               </button>
             </div>
@@ -148,7 +203,14 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
         }
       />
 
-      <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>Add Task to Project</Button>
+      <Button
+        onClick={() => {
+          setEditingTask(null);
+          setShowForm(true);
+        }}
+      >
+        Add Task to Project
+      </Button>
 
       {showForm && (
         <Card variant="elevated" className="motion-inline-form-enter">
@@ -158,8 +220,15 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
             goals={goals}
             tagSuggestions={tagSuggestions}
             onSave={handleSaveTask}
-            onCancel={() => { setShowForm(false); setEditingTask(null); }}
-            onDelete={editingTask ? () => setTaskPendingDelete(editingTask.id) : () => {}}
+            onCancel={() => {
+              setShowForm(false);
+              setEditingTask(null);
+            }}
+            onDelete={
+              editingTask
+                ? () => setTaskPendingDelete(editingTask.id)
+                : () => {}
+            }
           />
         </Card>
       )}
@@ -177,7 +246,10 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
           <TaskList
             tasks={tasks}
             onToggleComplete={handleToggleComplete}
-            onClick={(t) => { setEditingTask(t); setShowForm(true); }}
+            onClick={(t) => {
+              setEditingTask(t);
+              setShowForm(true);
+            }}
             onReorder={handleReorder}
           />
         </Card>
@@ -185,7 +257,10 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
         <KanbanBoard
           tasks={tasks}
           onMoveTask={handleMoveTask}
-          onTaskClick={(t) => { setEditingTask(t); setShowForm(true); }}
+          onTaskClick={(t) => {
+            setEditingTask(t);
+            setShowForm(true);
+          }}
         />
       )}
 
@@ -194,12 +269,25 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
           <h3 className="mb-3 text-lg font-semibold text-text">Linked Notes</h3>
           <div className="space-y-2">
             {notes.map((note) => (
-              <Card key={note.id} variant="panel" padding="compact" className="flex items-center justify-between gap-3">
+              <Card
+                key={note.id}
+                variant="panel"
+                padding="compact"
+                className="flex items-center justify-between gap-3"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-text">{note.title}</p>
-                  <p className="truncate text-xs text-text-tertiary">{note.content_markdown}</p>
+                  <p className="truncate text-sm font-medium text-text">
+                    {note.title}
+                  </p>
+                  <p className="truncate text-xs text-text-tertiary">
+                    {note.content_markdown}
+                  </p>
                 </div>
-                <Button variant="ghost" aria-label={`Open note ${note.title}`} onClick={() => onOpenNote(note.id)}>
+                <Button
+                  variant="ghost"
+                  aria-label={`Open note ${note.title}`}
+                  onClick={() => onOpenNote(note.id)}
+                >
                   <StickyNote size={14} strokeWidth={1.5} />
                 </Button>
               </Card>
@@ -208,17 +296,23 @@ export function ProjectDetail({ project, onBack, onEdit, onDelete, onOpenNote, g
         </section>
       )}
 
-      {actionError && (
-        <Notice role="alert">{actionError}</Notice>
-      )}
+      {actionError && <Notice role="alert">{actionError}</Notice>}
 
       <ConfirmDialog
         open={taskPendingDelete !== null}
         title="Delete task"
         message="This permanently removes the task. This cannot be undone."
         confirmLabel="Delete task permanently"
-        onConfirm={taskPendingDelete !== null ? () => { void handleDeleteTask(taskPendingDelete); } : () => {}}
-        onCancel={() => { setTaskPendingDelete(null); }}
+        onConfirm={
+          taskPendingDelete !== null
+            ? () => {
+                void handleDeleteTask(taskPendingDelete);
+              }
+            : () => {}
+        }
+        onCancel={() => {
+          setTaskPendingDelete(null);
+        }}
         busy={deleteBusy}
       />
     </PageContainer>

@@ -12,7 +12,9 @@ export async function createNote(input: NoteInput): Promise<number> {
 
 export async function getNoteById(id: number): Promise<Note | null> {
   const db = await getDb();
-  const rows = await db.select<Note[]>("SELECT * FROM notes WHERE id = $1", [id]);
+  const rows = await db.select<Note[]>("SELECT * FROM notes WHERE id = $1", [
+    id,
+  ]);
   return rows[0] ?? null;
 }
 
@@ -21,7 +23,10 @@ export async function getAllNotes(): Promise<Note[]> {
   return db.select<Note[]>("SELECT * FROM notes ORDER BY updated_at DESC");
 }
 
-export async function getNoteList(limit = 100, offset = 0): Promise<NoteListRow[]> {
+export async function getNoteList(
+  limit = 100,
+  offset = 0,
+): Promise<NoteListRow[]> {
   const db = await getDb();
   return db.select<NoteListRow[]>(
     "SELECT id, title, project_id, updated_at, substr(content_markdown, 1, 240) AS preview FROM notes ORDER BY updated_at DESC, id DESC LIMIT $1 OFFSET $2",
@@ -29,9 +34,12 @@ export async function getNoteList(limit = 100, offset = 0): Promise<NoteListRow[
   );
 }
 
-export async function getRecentNotes(limit: number = 3): Promise<Note[]> {
+export async function getRecentNotes(limit = 3): Promise<Note[]> {
   const db = await getDb();
-  return db.select<Note[]>("SELECT * FROM notes ORDER BY updated_at DESC LIMIT $1", [limit]);
+  return db.select<Note[]>(
+    "SELECT * FROM notes ORDER BY updated_at DESC LIMIT $1",
+    [limit],
+  );
 }
 
 export async function getNotesByProject(projectId: number): Promise<Note[]> {
@@ -42,7 +50,10 @@ export async function getNotesByProject(projectId: number): Promise<Note[]> {
   );
 }
 
-export async function updateNote(id: number, fields: NoteUpdate): Promise<void> {
+export async function updateNote(
+  id: number,
+  fields: NoteUpdate,
+): Promise<void> {
   const db = await getDb();
   const entries = Object.entries(fields);
   if (entries.length === 0) return;

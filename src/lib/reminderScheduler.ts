@@ -1,4 +1,8 @@
-import { getDueReminders, claimDueReminder, resetReminderClaim } from "../db/repositories/tasks";
+import {
+  claimDueReminder,
+  getDueReminders,
+  resetReminderClaim,
+} from "../db/repositories/tasks";
 import { sendTaskReminder } from "./notifications";
 
 let inFlight: Promise<void> | null = null;
@@ -20,7 +24,9 @@ async function checkOnce(): Promise<void> {
 
 export function checkAndSendReminders(): Promise<void> {
   if (inFlight) return inFlight;
-  inFlight = checkOnce().finally(() => { inFlight = null; });
+  inFlight = checkOnce().finally(() => {
+    inFlight = null;
+  });
   return inFlight;
 }
 

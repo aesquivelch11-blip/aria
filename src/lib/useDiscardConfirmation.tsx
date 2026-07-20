@@ -1,6 +1,6 @@
-import { useState, useCallback } from "react";
-import { useEscapeKey } from "./useEscapeKey";
+import { useCallback, useState } from "react";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { useEscapeKey } from "./useEscapeKey";
 
 interface UseDiscardConfirmationOptions {
   dirty: boolean;

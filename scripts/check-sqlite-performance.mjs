@@ -33,7 +33,10 @@ writeFileSync(
   join(outDir, "sqlite.json"),
   JSON.stringify(
     {
-      gates: ["bounded_task_read_uses_index", "seeded_bounded_task_read_meets_latency_budget"],
+      gates: [
+        "bounded_task_read_uses_index",
+        "seeded_bounded_task_read_meets_latency_budget",
+      ],
       p95BudgetMs: 100,
       status: "pass",
     },
@@ -41,4 +44,6 @@ writeFileSync(
     2,
   ),
 );
-console.log("SQLITE PERF GREEN: bounded read uses index and meets p95 latency budget.");
+console.log(
+  "SQLITE PERF GREEN: bounded read uses index and meets p95 latency budget.",
+);

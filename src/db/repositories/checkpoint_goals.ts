@@ -1,37 +1,52 @@
 import { getDb } from "../index";
 import type { CheckpointGoal, CheckpointGoalInput } from "../types";
 
-export async function createCheckpoint(input: CheckpointGoalInput): Promise<number> {
+export async function createCheckpoint(
+  input: CheckpointGoalInput,
+): Promise<number> {
   const db = await getDb();
   const result = await db.execute(
     "INSERT INTO checkpoint_goals (big_goal_id, title, description, sort_order) VALUES ($1, $2, $3, $4)",
-    [input.big_goal_id, input.title, input.description, input.sort_order ?? 0]
+    [input.big_goal_id, input.title, input.description, input.sort_order ?? 0],
   );
   return (result as any).lastInsertId;
 }
 
-export async function getCheckpointById(id: number): Promise<CheckpointGoal | null> {
+export async function getCheckpointById(
+  id: number,
+): Promise<CheckpointGoal | null> {
   const db = await getDb();
-  const rows = await db.select<CheckpointGoal[]>("SELECT * FROM checkpoint_goals WHERE id = $1", [id]);
+  const rows = await db.select<CheckpointGoal[]>(
+    "SELECT * FROM checkpoint_goals WHERE id = $1",
+    [id],
+  );
   return rows.length > 0 ? rows[0] : null;
 }
 
-export async function getCheckpointsByBigGoal(bigGoalId: number): Promise<CheckpointGoal[]> {
+export async function getCheckpointsByBigGoal(
+  bigGoalId: number,
+): Promise<CheckpointGoal[]> {
   const db = await getDb();
   return db.select<CheckpointGoal[]>(
     "SELECT * FROM checkpoint_goals WHERE big_goal_id = $1 ORDER BY sort_order, created_at",
-    [bigGoalId]
+    [bigGoalId],
   );
 }
 
 export async function markCheckpointComplete(id: number): Promise<void> {
   const db = await getDb();
-  await db.execute("UPDATE checkpoint_goals SET completed = 1, completed_at = datetime('now') WHERE id = $1", [id]);
+  await db.execute(
+    "UPDATE checkpoint_goals SET completed = 1, completed_at = datetime('now') WHERE id = $1",
+    [id],
+  );
 }
 
 export async function markCheckpointIncomplete(id: number): Promise<void> {
   const db = await getDb();
-  await db.execute("UPDATE checkpoint_goals SET completed = 0, completed_at = NULL WHERE id = $1", [id]);
+  await db.execute(
+    "UPDATE checkpoint_goals SET completed = 0, completed_at = NULL WHERE id = $1",
+    [id],
+  );
 }
 
 export async function deleteCheckpoint(id: number): Promise<void> {
@@ -39,11 +54,13 @@ export async function deleteCheckpoint(id: number): Promise<void> {
   await db.execute("DELETE FROM checkpoint_goals WHERE id = $1", [id]);
 }
 
-export async function getNextIncompleteCheckpoint(bigGoalId: number): Promise<CheckpointGoal | null> {
+export async function getNextIncompleteCheckpoint(
+  bigGoalId: number,
+): Promise<CheckpointGoal | null> {
   const db = await getDb();
   const rows = await db.select<CheckpointGoal[]>(
     "SELECT * FROM checkpoint_goals WHERE big_goal_id = $1 AND completed = 0 ORDER BY sort_order LIMIT 1",
-    [bigGoalId]
+    [bigGoalId],
   );
   return rows.length > 0 ? rows[0] : null;
 }

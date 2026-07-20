@@ -55,7 +55,9 @@ vi.mock("../components/goals/BigGoalCard", () => ({
   }) => (
     <div>
       <span>{goal.title}</span>
-      <button type="button" onClick={onEdit}>Edit goal: {goal.title}</button>
+      <button type="button" onClick={onEdit}>
+        Edit goal: {goal.title}
+      </button>
       <button
         type="button"
         aria-expanded={expanded}
@@ -77,13 +79,19 @@ vi.mock("../components/goals/MissionForm", () => ({
     onSave,
   }: {
     initial?: { title: string } | null;
-    onSave: (data: { title: string; description: string; category: string }) => void;
+    onSave: (data: {
+      title: string;
+      description: string;
+      category: string;
+    }) => void;
   }) => (
     <div>
       <p>Mission form: {initial ? `editing ${initial.title}` : "new"}</p>
       <button
         type="button"
-        onClick={() => onSave({ title: "Renamed", description: "", category: "Health" })}
+        onClick={() =>
+          onSave({ title: "Renamed", description: "", category: "Health" })
+        }
       >
         Save mission form
       </button>
@@ -109,12 +117,14 @@ vi.mock("../components/goals/BigGoalForm", () => ({
       Goal form: {initial?.title ?? "new"}
       <button
         type="button"
-        onClick={() => onSave({
-          title: initial?.title ?? "New goal",
-          description: "",
-          who_does_this_serve: "",
-          mission_id: initial ? 2 : defaultMissionId,
-        })}
+        onClick={() =>
+          onSave({
+            title: initial?.title ?? "New goal",
+            description: "",
+            who_does_this_serve: "",
+            mission_id: initial ? 2 : defaultMissionId,
+          })
+        }
       >
         Save goal form
       </button>
@@ -163,83 +173,168 @@ describe("GoalsView responsive layout", () => {
     const desktopRail = screen.getByRole("group", { name: "Mission selector" });
 
     expect(compactSwitcher.parentElement).toHaveClass("desk:hidden");
-    expect(desktopRail).toHaveClass("hidden", "desk:flex", "desk:w-[var(--layout-rail-compact)]", "desk:flex-col");
+    expect(desktopRail).toHaveClass(
+      "hidden",
+      "desk:flex",
+      "desk:w-[var(--layout-rail-compact)]",
+      "desk:flex-col",
+    );
     expect(desktopRail).not.toHaveClass("overflow-x-auto");
   });
 
   it("switches mission context through the compact selector", async () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
-      { id: 1, title: "Health", description: "", category: "Health", created_at: "2026-07-17T00:00:00Z", goal_count: 0 },
-      { id: 2, title: "Craft", description: "", category: "Professional", created_at: "2026-07-17T00:00:01Z", goal_count: 0 },
+      {
+        id: 1,
+        title: "Health",
+        description: "",
+        category: "Health",
+        created_at: "2026-07-17T00:00:00Z",
+        goal_count: 0,
+      },
+      {
+        id: 2,
+        title: "Craft",
+        description: "",
+        category: "Professional",
+        created_at: "2026-07-17T00:00:01Z",
+        goal_count: 0,
+      },
     ]);
     render(<GoalsView />);
 
     await screen.findByRole("heading", { name: "Health" });
-    fireEvent.change(screen.getByLabelText("Mission"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Mission"), {
+      target: { value: "2" },
+    });
 
-    expect(await screen.findByRole("heading", { name: "Craft" })).toBeInTheDocument();
-    expect(screen.getByText("Showing goals for Craft.")).toHaveAttribute("role", "status");
+    expect(
+      await screen.findByRole("heading", { name: "Craft" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Showing goals for Craft.")).toHaveAttribute(
+      "role",
+      "status",
+    );
   });
 
   it("selects the mission for a mission deep link", async () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
-      { id: 1, title: "Health", description: "", category: "Health", created_at: "2026-07-14T08:00:00Z", goal_count: 0 },
-      { id: 2, title: "Craft", description: "", category: "Career", created_at: "2026-07-14T08:00:00Z", goal_count: 0 },
+      {
+        id: 1,
+        title: "Health",
+        description: "",
+        category: "Health",
+        created_at: "2026-07-14T08:00:00Z",
+        goal_count: 0,
+      },
+      {
+        id: 2,
+        title: "Craft",
+        description: "",
+        category: "Career",
+        created_at: "2026-07-14T08:00:00Z",
+        goal_count: 0,
+      },
     ]);
     const onHandled = vi.fn();
 
-    render(<GoalsView initialTarget={{ type: "mission", id: 2 }} onInitialTargetHandled={onHandled} />);
+    render(
+      <GoalsView
+        initialTarget={{ type: "mission", id: 2 }}
+        onInitialTargetHandled={onHandled}
+      />,
+    );
 
-    expect(await screen.findByRole("heading", { name: "Craft" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Craft" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(onHandled).toHaveBeenCalledTimes(1));
   });
 
   it("expands the owning goal for a checkpoint deep link", async () => {
     vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
-      { id: 9, mission_id: 1, title: "Run a marathon", description: "", who_does_this_serve: "", created_at: "2026-07-14T08:00:00Z", checkpoint_count: 0, anti_goal_count: 0, next_checkpoint_title: null },
+      {
+        id: 9,
+        mission_id: 1,
+        title: "Run a marathon",
+        description: "",
+        who_does_this_serve: "",
+        created_at: "2026-07-14T08:00:00Z",
+        checkpoint_count: 0,
+        anti_goal_count: 0,
+        next_checkpoint_title: null,
+      },
     ]);
     vi.mocked(checkpointsRepo.getCheckpointById).mockResolvedValue({
-      id: 33, big_goal_id: 9, title: "Run 10k", description: "", completed: 0,
-      completed_at: null, sort_order: 0, created_at: "2026-07-14T08:00:00Z",
+      id: 33,
+      big_goal_id: 9,
+      title: "Run 10k",
+      description: "",
+      completed: 0,
+      completed_at: null,
+      sort_order: 0,
+      created_at: "2026-07-14T08:00:00Z",
     });
     vi.mocked(bigGoalsRepo.getBigGoalById).mockResolvedValue({
-      id: 9, mission_id: 1, title: "Run a marathon", description: "", who_does_this_serve: "", created_at: "2026-07-14T08:00:00Z",
+      id: 9,
+      mission_id: 1,
+      title: "Run a marathon",
+      description: "",
+      who_does_this_serve: "",
+      created_at: "2026-07-14T08:00:00Z",
     });
     const onHandled = vi.fn();
 
-    render(<GoalsView initialTarget={{ type: "checkpoint", id: 33 }} onInitialTargetHandled={onHandled} />);
+    render(
+      <GoalsView
+        initialTarget={{ type: "checkpoint", id: 33 }}
+        onInitialTargetHandled={onHandled}
+      />,
+    );
 
     // The expanded goal renders the (mocked) CheckpointList plus the section heading.
     await waitFor(async () => {
-      expect((await screen.findAllByText("Checkpoints")).length).toBeGreaterThan(0);
+      expect(
+        (await screen.findAllByText("Checkpoints")).length,
+      ).toBeGreaterThan(0);
     });
     await waitFor(() => expect(onHandled).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(checkpointsRepo.getCheckpointById)).toHaveBeenCalledWith(33);
+    expect(vi.mocked(checkpointsRepo.getCheckpointById)).toHaveBeenCalledWith(
+      33,
+    );
   });
 
   it("edits the selected mission through the mission form", async () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount)
-      .mockResolvedValueOnce([{
-        id: 1,
-        title: "Health",
-        description: "Protect energy",
-        category: "Health",
-        created_at: "2026-07-14T08:00:00Z",
-        goal_count: 0,
-      }])
-      .mockResolvedValueOnce([{
-        id: 1,
-        title: "Renamed",
-        description: "",
-        category: "Health",
-        created_at: "2026-07-14T08:00:00Z",
-        goal_count: 0,
-      }]);
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          title: "Health",
+          description: "Protect energy",
+          category: "Health",
+          created_at: "2026-07-14T08:00:00Z",
+          goal_count: 0,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          title: "Renamed",
+          description: "",
+          category: "Health",
+          created_at: "2026-07-14T08:00:00Z",
+          goal_count: 0,
+        },
+      ]);
     render(<GoalsView />);
     await screen.findByRole("heading", { name: "Health" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit mission: Health" }));
-    expect(screen.getByText("Mission form: editing Health")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit mission: Health" }),
+    );
+    expect(
+      screen.getByText("Mission form: editing Health"),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save mission form" }));
 
@@ -251,7 +346,9 @@ describe("GoalsView responsive layout", () => {
       }),
     );
     expect(vi.mocked(missionsRepo.createMission)).not.toHaveBeenCalled();
-    expect(await screen.findByRole("heading", { name: "Renamed" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Renamed" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps New Mission in create mode", async () => {
@@ -263,7 +360,9 @@ describe("GoalsView responsive layout", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save mission form" }));
 
-    await waitFor(() => expect(vi.mocked(missionsRepo.createMission)).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(vi.mocked(missionsRepo.createMission)).toHaveBeenCalledTimes(1),
+    );
     expect(vi.mocked(missionsRepo.updateMission)).not.toHaveBeenCalled();
   });
 });
@@ -274,32 +373,56 @@ describe("GoalsView error handling", () => {
   });
 
   it("shows Couldn't load goals on mission load rejection with Retry and no empty state", async () => {
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockRejectedValueOnce(new Error("fail"));
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockRejectedValueOnce(
+      new Error("fail"),
+    );
 
     render(<GoalsView />);
 
     expect(await screen.findByText("Couldn't load goals.")).toBeInTheDocument();
-    expect(screen.queryByText(/Define your directions/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Define your directions/),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("shows Couldn't load goals for this mission on big-goal load rejection with Retry", async () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
-      { id: 1, title: "Health", description: "", category: "Health", created_at: "2026-01-01T00:00:00Z", goal_count: 0 },
+      {
+        id: 1,
+        title: "Health",
+        description: "",
+        category: "Health",
+        created_at: "2026-01-01T00:00:00Z",
+        goal_count: 0,
+      },
     ]);
-    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockRejectedValueOnce(new Error("fail"));
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockRejectedValueOnce(
+      new Error("fail"),
+    );
 
     render(<GoalsView />);
 
-    expect(await screen.findByText("Couldn't load goals for Health.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn't load goals for Health."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("shows Couldn't save the mission and keeps the form open on save rejection", async () => {
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
-      { id: 1, title: "Health", description: "", category: "Health", created_at: "2026-01-01T00:00:00Z", goal_count: 0 },
+      {
+        id: 1,
+        title: "Health",
+        description: "",
+        category: "Health",
+        created_at: "2026-01-01T00:00:00Z",
+        goal_count: 0,
+      },
     ]);
-    vi.mocked(missionsRepo.createMission).mockRejectedValueOnce(new Error("fail"));
+    vi.mocked(missionsRepo.createMission).mockRejectedValueOnce(
+      new Error("fail"),
+    );
 
     render(<GoalsView />);
     await screen.findByRole("button", { name: "Health" });
@@ -307,7 +430,11 @@ describe("GoalsView error handling", () => {
     fireEvent.click(screen.getByRole("button", { name: /New Mission/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save mission form" }));
 
-    expect(await screen.findByText("Couldn't save Renamed. Your changes are still here.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Couldn't save Renamed. Your changes are still here.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("Mission form: new")).toBeInTheDocument();
   });
 });
@@ -327,7 +454,9 @@ describe("GoalsView mission deletion", () => {
     vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
     render(<GoalsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit mission: Health" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Delete mission" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -351,11 +480,17 @@ describe("GoalsView mission deletion", () => {
     vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
     render(<GoalsView />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit mission: Health" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Delete mission" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete mission permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete mission permanently" }),
+    );
 
-    await waitFor(() => expect(missionsRepo.deleteMission).toHaveBeenCalledWith(1));
+    await waitFor(() =>
+      expect(missionsRepo.deleteMission).toHaveBeenCalledWith(1),
+    );
   });
 });
 
@@ -376,15 +511,23 @@ it("explains and confirms big-goal cascade behavior", async () => {
   vi.mocked(bigGoalsRepo.deleteBigGoal).mockResolvedValue(undefined);
   render(<GoalsView />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Edit goal: Run a marathon" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Edit goal: Run a marathon" }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Delete goal" }));
 
-  expect(screen.getByText(
-    "This deletes 1 checkpoint and 1 guardrail, including their daily systems and logs. Tasks and projects are kept and become unlinked.",
-  )).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "This deletes 1 checkpoint and 1 guardrail, including their daily systems and logs. Tasks and projects are kept and become unlinked.",
+    ),
+  ).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete goal permanently" }));
-  await waitFor(() => expect(bigGoalsRepo.deleteBigGoal).toHaveBeenCalledWith(9));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete goal permanently" }),
+  );
+  await waitFor(() =>
+    expect(bigGoalsRepo.deleteBigGoal).toHaveBeenCalledWith(9),
+  );
 });
 
 describe("GoalsView disclosure motion", () => {
@@ -429,11 +572,12 @@ describe("GoalsView disclosure motion", () => {
 
     const closeToggle = screen.getByRole("button", { name: "Hide plan" });
     expect(closeToggle).toHaveAttribute("aria-expanded", "true");
-    expect(document.getElementById("goal-details-9")).toHaveClass("motion-disclosure-enter");
-    expect(closeToggle.querySelector(".motion-disclosure-icon")).toHaveAttribute(
-      "data-open",
-      "true",
+    expect(document.getElementById("goal-details-9")).toHaveClass(
+      "motion-disclosure-enter",
     );
+    expect(
+      closeToggle.querySelector(".motion-disclosure-icon"),
+    ).toHaveAttribute("data-open", "true");
   });
 });
 
@@ -472,46 +616,56 @@ describe("GoalsView mission context integrity", () => {
     fireEvent.click(screen.getByRole("button", { name: /New Mission/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save mission form" }));
 
-    expect(await screen.findByRole("heading", { name: "Craft" })).toBeInTheDocument();
-    expect(screen.getByText("Mission created — now planning Craft.")).toHaveAttribute(
-      "role",
-      "status",
-    );
+    expect(
+      await screen.findByRole("heading", { name: "Craft" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Mission created — now planning Craft."),
+    ).toHaveAttribute("role", "status");
   });
 
   it("never renders a stale mission response under the new mission", async () => {
     const healthGoals = deferred<any[]>();
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([health, craft]);
-    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockImplementation((missionId) => {
-      if (missionId === 1) return healthGoals.promise;
-      return Promise.resolve([{
-        id: 22,
-        mission_id: 2,
-        title: "Publish a collection",
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      health,
+      craft,
+    ]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockImplementation(
+      (missionId) => {
+        if (missionId === 1) return healthGoals.promise;
+        return Promise.resolve([
+          {
+            id: 22,
+            mission_id: 2,
+            title: "Publish a collection",
+            description: "",
+            who_does_this_serve: "",
+            created_at: "2026-07-17T00:00:00Z",
+            checkpoint_count: 0,
+            anti_goal_count: 0,
+            next_checkpoint_title: null,
+          },
+        ]);
+      },
+    );
+
+    render(<GoalsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Craft" }));
+    expect(await screen.findByText("Publish a collection")).toBeInTheDocument();
+
+    healthGoals.resolve([
+      {
+        id: 11,
+        mission_id: 1,
+        title: "Run a marathon",
         description: "",
         who_does_this_serve: "",
         created_at: "2026-07-17T00:00:00Z",
         checkpoint_count: 0,
         anti_goal_count: 0,
         next_checkpoint_title: null,
-      }]);
-    });
-
-    render(<GoalsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Craft" }));
-    expect(await screen.findByText("Publish a collection")).toBeInTheDocument();
-
-    healthGoals.resolve([{
-      id: 11,
-      mission_id: 1,
-      title: "Run a marathon",
-      description: "",
-      who_does_this_serve: "",
-      created_at: "2026-07-17T00:00:00Z",
-      checkpoint_count: 0,
-      anti_goal_count: 0,
-      next_checkpoint_title: null,
-    }]);
+      },
+    ]);
 
     await waitFor(() => {
       expect(screen.queryByText("Run a marathon")).not.toBeInTheDocument();
@@ -521,108 +675,155 @@ describe("GoalsView mission context integrity", () => {
 
   it("shows mission-specific loading instead of previous goals", async () => {
     const craftGoals = deferred<any[]>();
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([health, craft]);
-    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockImplementation((missionId) => {
-      if (missionId === 1) {
-        return Promise.resolve([{
-          id: 11,
-          mission_id: 1,
-          title: "Run a marathon",
-          description: "",
-          who_does_this_serve: "",
-          created_at: "2026-07-17T00:00:00Z",
-          checkpoint_count: 0,
-          anti_goal_count: 0,
-          next_checkpoint_title: null,
-        }]);
-      }
-      return craftGoals.promise;
-    });
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      health,
+      craft,
+    ]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockImplementation(
+      (missionId) => {
+        if (missionId === 1) {
+          return Promise.resolve([
+            {
+              id: 11,
+              mission_id: 1,
+              title: "Run a marathon",
+              description: "",
+              who_does_this_serve: "",
+              created_at: "2026-07-17T00:00:00Z",
+              checkpoint_count: 0,
+              anti_goal_count: 0,
+              next_checkpoint_title: null,
+            },
+          ]);
+        }
+        return craftGoals.promise;
+      },
+    );
 
     render(<GoalsView />);
     expect(await screen.findByText("Run a marathon")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Craft" }));
 
-    expect(screen.getByRole("status", { name: "Loading goals for Craft" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading goals for Craft" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Run a marathon")).not.toBeInTheDocument();
 
     craftGoals.resolve([]);
-    expect(await screen.findByText("No goals yet for this mission. Add one to get started.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "No goals yet for this mission. Add one to get started.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("moves an edited goal and confirms its destination", async () => {
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([health, craft]);
-    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([{
-      id: 11,
-      mission_id: 1,
-      title: "Run a marathon",
-      description: "",
-      who_does_this_serve: "",
-      created_at: "2026-07-17T00:00:00Z",
-      checkpoint_count: 0,
-      anti_goal_count: 0,
-      next_checkpoint_title: null,
-    }]);
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      health,
+      craft,
+    ]);
+    vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
+      {
+        id: 11,
+        mission_id: 1,
+        title: "Run a marathon",
+        description: "",
+        who_does_this_serve: "",
+        created_at: "2026-07-17T00:00:00Z",
+        checkpoint_count: 0,
+        anti_goal_count: 0,
+        next_checkpoint_title: null,
+      },
+    ]);
     vi.mocked(bigGoalsRepo.updateBigGoal).mockResolvedValue(undefined);
 
     render(<GoalsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit goal: Run a marathon" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit goal: Run a marathon" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save goal form" }));
 
-    await waitFor(() => expect(bigGoalsRepo.updateBigGoal).toHaveBeenCalledWith(11, {
-      title: "Run a marathon",
-      description: "",
-      who_does_this_serve: "",
-      mission_id: 2,
-    }));
-    expect(screen.getByText("Goal moved to Craft.")).toHaveAttribute("role", "status");
+    await waitFor(() =>
+      expect(bigGoalsRepo.updateBigGoal).toHaveBeenCalledWith(11, {
+        title: "Run a marathon",
+        description: "",
+        who_does_this_serve: "",
+        mission_id: 2,
+      }),
+    );
+    expect(screen.getByText("Goal moved to Craft.")).toHaveAttribute(
+      "role",
+      "status",
+    );
   });
 });
 
 describe("GoalsView selected mission hierarchy", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([{
-      id: 1,
-      title: "Health",
-      description: "Protect energy and build durable strength.",
-      category: "Health",
-      created_at: "2026-07-17T00:00:00Z",
-      goal_count: 0,
-    }]);
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      {
+        id: 1,
+        title: "Health",
+        description: "Protect energy and build durable strength.",
+        category: "Health",
+        created_at: "2026-07-17T00:00:00Z",
+        goal_count: 0,
+      },
+    ]);
     vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
   });
 
   it("centers mission meaning and keeps maintenance secondary", async () => {
     render(<GoalsView />);
 
-    expect(await screen.findByRole("heading", { name: "Health" })).toBeInTheDocument();
-    expect(screen.getByText("Protect energy and build durable strength.")).toBeInTheDocument();
-    expect(screen.getByText("Health", { selector: "span" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New Goal" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit mission: Health" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete mission" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Health" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Protect energy and build durable strength."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Health", { selector: "span" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "New Goal" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit mission: Health" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete mission" }),
+    ).not.toBeInTheDocument();
   });
 
   it("places mission deletion inside the edit surface", async () => {
     render(<GoalsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit mission: Health" }));
-    expect(screen.getByText("Mission form: editing Health")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete mission" })).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit mission: Health" }),
+    );
+    expect(
+      screen.getByText("Mission form: editing Health"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Delete mission" }),
+    ).toBeInTheDocument();
   });
 });
 
 describe("GoalsView rail width", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([{
-      id: 1,
-      title: "Health",
-      description: "Protect energy and build durable strength.",
-      category: "Health",
-      created_at: "2026-07-17T00:00:00Z",
-      goal_count: 0,
-    }]);
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      {
+        id: 1,
+        title: "Health",
+        description: "Protect energy and build durable strength.",
+        category: "Health",
+        created_at: "2026-07-17T00:00:00Z",
+        goal_count: 0,
+      },
+    ]);
     vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([]);
   });
 
@@ -637,13 +838,28 @@ describe("GoalsView rail width", () => {
 describe("GoalsView N+1 prevention", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([{
-      id: 1, title: "Health", description: "", category: "Health",
-      created_at: "2026-07-17T00:00:00Z", goal_count: 1,
-    }]);
+    vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
+      {
+        id: 1,
+        title: "Health",
+        description: "",
+        category: "Health",
+        created_at: "2026-07-17T00:00:00Z",
+        goal_count: 1,
+      },
+    ]);
     vi.mocked(bigGoalsRepo.getGoalScreenRows).mockResolvedValue([
-      { id: 9, mission_id: 1, title: "Run", description: "", who_does_this_serve: "",
-        created_at: "", checkpoint_count: 2, anti_goal_count: 1, next_checkpoint_title: "Ship" },
+      {
+        id: 9,
+        mission_id: 1,
+        title: "Run",
+        description: "",
+        who_does_this_serve: "",
+        created_at: "",
+        checkpoint_count: 2,
+        anti_goal_count: 1,
+        next_checkpoint_title: "Ship",
+      },
     ]);
   });
 

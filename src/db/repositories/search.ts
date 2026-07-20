@@ -23,6 +23,6 @@ export async function search(query: string): Promise<SearchResult[]> {
      WHERE search_index MATCH $1
      ORDER BY rank
      LIMIT 50`,
-    [escapedQuery]
+    [escapedQuery],
   );
 }

@@ -17,7 +17,7 @@ describe("Button", () => {
 
   it("renders a trailing icon inside a nested circular island", () => {
     render(
-      <Button trailingIcon={<span data-testid="arrow">→</span>}>Go</Button>
+      <Button trailingIcon={<span data-testid="arrow">→</span>}>Go</Button>,
     );
     const btn = screen.getByRole("button", { name: "Go →" });
     expect(btn).toHaveClass("group");
@@ -35,7 +35,9 @@ describe("Button", () => {
 
   it("does not invent a control-specific drop shadow", () => {
     render(<Button>Save</Button>);
-    expect(screen.getByRole("button", { name: "Save" }).className).not.toMatch(/shadow-/);
+    expect(screen.getByRole("button", { name: "Save" }).className).not.toMatch(
+      /shadow-/,
+    );
   });
 
   it("does not include focus-visible:ring-* classes (relies on global focus)", () => {

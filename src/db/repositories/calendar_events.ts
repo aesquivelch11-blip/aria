@@ -1,7 +1,9 @@
-import { getDb } from "../index";
+import { getDb, withTransaction } from "../index";
 import type { CalendarEventCache, CalendarSyncState } from "../types";
 
-export async function getCachedEventsForDate(date: string): Promise<CalendarEventCache[]> {
+export async function getCachedEventsForDate(
+  date: string,
+): Promise<CalendarEventCache[]> {
   const db = await getDb();
   return db.select<CalendarEventCache[]>(
     "SELECT * FROM calendar_events_cache WHERE date_key = $1 ORDER BY start_time",
@@ -25,10 +27,10 @@ export async function replaceCacheForDate(
   events: Omit<CalendarEventCache, "id" | "updated_at">[],
   syncedAt: string,
 ): Promise<void> {
-  const db = await getDb();
-  await db.execute("BEGIN IMMEDIATE");
-  try {
-    await db.execute("DELETE FROM calendar_events_cache WHERE date_key = $1", [date]);
+  await withTransaction(async (db) => {
+    await db.execute("DELETE FROM calendar_events_cache WHERE date_key = $1", [
+      date,
+    ]);
     for (const event of events) {
       await db.execute(
         `INSERT INTO calendar_events_cache
@@ -53,9 +55,5 @@ export async function replaceCacheForDate(
          ON CONFLICT(date_key) DO UPDATE SET synced_at = excluded.synced_at`,
       [date, syncedAt],
     );
-    await db.execute("COMMIT");
-  } catch (error) {
-    await db.execute("ROLLBACK");
-    throw error;
-  }
+  });
 }

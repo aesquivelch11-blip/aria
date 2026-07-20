@@ -5,7 +5,10 @@ import { DialogBackdrop, DialogSurface } from "./DialogSurface";
 describe("dialog surfaces", () => {
   it("uses the semantic scrim", () => {
     render(<DialogBackdrop data-testid="backdrop" />);
-    expect(screen.getByTestId("backdrop")).toHaveClass("motion-overlay-enter", "bg-scrim");
+    expect(screen.getByTestId("backdrop")).toHaveClass(
+      "motion-overlay-enter",
+      "bg-scrim",
+    );
   });
 
   it("uses the canonical elevated surface", () => {

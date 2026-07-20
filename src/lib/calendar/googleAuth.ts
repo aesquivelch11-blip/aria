@@ -16,7 +16,9 @@ export async function startAuthFlow(): Promise<boolean> {
     throw new Error("Google Calendar client ID is not configured");
   }
   if (authInFlight) return authInFlight;
-  const promise = invoke<boolean>("connect_google_calendar", { clientId: getClientId() });
+  const promise = invoke<boolean>("connect_google_calendar", {
+    clientId: getClientId(),
+  });
   authInFlight = promise;
   try {
     return await promise;

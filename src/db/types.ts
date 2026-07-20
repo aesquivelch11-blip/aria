@@ -72,7 +72,7 @@ export interface DailySystemLog {
   id: number;
   daily_system_id: number;
   log_date: string;
-  level_hit: 'A' | 'B' | 'C' | null;
+  level_hit: "A" | "B" | "C" | null;
   created_at: string;
 }
 
@@ -92,7 +92,10 @@ export interface Note {
   updated_at: string;
 }
 
-export type NoteListRow = Pick<Note, "id" | "title" | "project_id" | "updated_at"> & {
+export type NoteListRow = Pick<
+  Note,
+  "id" | "title" | "project_id" | "updated_at"
+> & {
   preview: string;
 };
 
@@ -104,7 +107,7 @@ export interface NoteTag {
 
 export interface CheckIn {
   id: number;
-  type: 'monthly' | 'annual' | 'wants_review';
+  type: "monthly" | "annual" | "wants_review";
   date: string;
   content_markdown: string;
   created_at: string;
@@ -126,11 +129,36 @@ export interface CalendarSyncState {
   synced_at: string;
 }
 
-export type TaskPatch = Pick<Partial<Task>, "title" | "notes" | "due_date" | "due_time" | "project_id" | "goal_id" | "reminder_at" | "recurrence_rule" | "tags" | "sort_order" | "kanban_status">;
-export type ProjectPatch = Pick<Partial<Project>, "name" | "description" | "goal_id">;
-export type MissionPatch = Pick<Partial<Mission>, "title" | "description" | "category">;
-export type BigGoalPatch = Pick<Partial<BigGoal>, "mission_id" | "title" | "description" | "who_does_this_serve">;
-export type DailySystemPatch = Pick<Partial<DailySystem>, "checkpoint_goal_id" | "title" | "level_a" | "level_b" | "level_c" | "active">;
+export type TaskPatch = Pick<
+  Partial<Task>,
+  | "title"
+  | "notes"
+  | "due_date"
+  | "due_time"
+  | "project_id"
+  | "goal_id"
+  | "reminder_at"
+  | "recurrence_rule"
+  | "tags"
+  | "sort_order"
+  | "kanban_status"
+>;
+export type ProjectPatch = Pick<
+  Partial<Project>,
+  "name" | "description" | "goal_id"
+>;
+export type MissionPatch = Pick<
+  Partial<Mission>,
+  "title" | "description" | "category"
+>;
+export type BigGoalPatch = Pick<
+  Partial<BigGoal>,
+  "mission_id" | "title" | "description" | "who_does_this_serve"
+>;
+export type DailySystemPatch = Pick<
+  Partial<DailySystem>,
+  "checkpoint_goal_id" | "title" | "level_a" | "level_b" | "level_c" | "active"
+>;
 
 export type TaskInput = Omit<
   Task,
@@ -145,12 +173,18 @@ export type TaskInput = Omit<
 > & {
   recurrence_source_task_id?: number | null;
 };
-export type ProjectInput = Omit<Project, 'id' | 'created_at'>;
-export type MissionInput = Omit<Mission, 'id' | 'created_at'>;
-export type BigGoalInput = Omit<BigGoal, 'id' | 'created_at'>;
-export type CheckpointGoalInput = Omit<CheckpointGoal, 'id' | 'completed' | 'completed_at' | 'created_at'>;
-export type DailySystemInput = Omit<DailySystem, 'id' | 'active' | 'created_at'>;
-export type AntiGoalInput = Omit<AntiGoal, 'id' | 'created_at'>;
+export type ProjectInput = Omit<Project, "id" | "created_at">;
+export type MissionInput = Omit<Mission, "id" | "created_at">;
+export type BigGoalInput = Omit<BigGoal, "id" | "created_at">;
+export type CheckpointGoalInput = Omit<
+  CheckpointGoal,
+  "id" | "completed" | "completed_at" | "created_at"
+>;
+export type DailySystemInput = Omit<
+  DailySystem,
+  "id" | "active" | "created_at"
+>;
+export type AntiGoalInput = Omit<AntiGoal, "id" | "created_at">;
 export type NoteInput = Pick<Note, "title" | "content_markdown"> & {
   project_id?: number | null;
 };
@@ -158,14 +192,24 @@ export type NoteInput = Pick<Note, "title" | "content_markdown"> & {
 export type NoteUpdate = Partial<
   Pick<Note, "title" | "content_markdown" | "project_id">
 >;
-export type CheckInInput = Pick<CheckIn, 'type' | 'date' | 'content_markdown'>;
+export type CheckInInput = Pick<CheckIn, "type" | "date" | "content_markdown">;
 
 export type BackupTableName =
-  | "_meta" | "missions" | "big_goals" | "checkpoint_goals"
-  | "daily_systems" | "daily_system_logs" | "anti_goals" | "projects"
-  | "notes" | "check_ins" | "tasks";
+  | "_meta"
+  | "missions"
+  | "big_goals"
+  | "checkpoint_goals"
+  | "daily_systems"
+  | "daily_system_logs"
+  | "anti_goals"
+  | "projects"
+  | "notes"
+  | "check_ins"
+  | "tasks";
 
-export type BackupData = Partial<{ [K in BackupTableName]: BackupRowByTable[K][] }>;
+export type BackupData = Partial<{
+  [K in BackupTableName]: BackupRowByTable[K][];
+}>;
 
 export type BackupRowByTable = {
   _meta: { key: string; value: string };

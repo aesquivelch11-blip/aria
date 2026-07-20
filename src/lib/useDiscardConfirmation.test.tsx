@@ -1,12 +1,20 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useDiscardConfirmation } from "./useDiscardConfirmation";
 
-function TestHarness({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) {
-  const { requestDiscard, discardDialog } = useDiscardConfirmation({ dirty, onDiscard });
+function TestHarness({
+  dirty,
+  onDiscard,
+}: { dirty: boolean; onDiscard: () => void }) {
+  const { requestDiscard, discardDialog } = useDiscardConfirmation({
+    dirty,
+    onDiscard,
+  });
   return (
     <div>
-      <button type="button" onClick={requestDiscard}>Discard</button>
+      <button type="button" onClick={requestDiscard}>
+        Discard
+      </button>
       {discardDialog}
     </div>
   );

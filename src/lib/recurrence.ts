@@ -11,11 +11,15 @@ export function parseRecurrenceRule(raw: string | null): RecurrenceRule | null {
   try {
     const parsed = JSON.parse(raw) as Partial<RecurrenceRule>;
     if (
-      (parsed.type === "daily" || parsed.type === "weekly" || parsed.type === "monthly") &&
+      (parsed.type === "daily" ||
+        parsed.type === "weekly" ||
+        parsed.type === "monthly") &&
       Number.isInteger(parsed.interval) &&
       Number(parsed.interval) > 0 &&
       (parsed.anchorDay === undefined ||
-        (Number.isInteger(parsed.anchorDay) && Number(parsed.anchorDay) >= 1 && Number(parsed.anchorDay) <= 31))
+        (Number.isInteger(parsed.anchorDay) &&
+          Number(parsed.anchorDay) >= 1 &&
+          Number(parsed.anchorDay) <= 31))
     ) {
       return parsed as RecurrenceRule;
     }
@@ -25,7 +29,10 @@ export function parseRecurrenceRule(raw: string | null): RecurrenceRule | null {
   return null;
 }
 
-export function getNextOccurrence(rule: RecurrenceRule | null, fromDate: string): string | null {
+export function getNextOccurrence(
+  rule: RecurrenceRule | null,
+  fromDate: string,
+): string | null {
   if (!rule) return null;
   const [year, month, day] = fromDate.split("-").map(Number);
   const date = new Date(year, month - 1, day, 12);
@@ -35,7 +42,12 @@ export function getNextOccurrence(rule: RecurrenceRule | null, fromDate: string)
   if (rule.type === "monthly") {
     const anchorDay = rule.anchorDay ?? day;
     const target = new Date(year, month - 1 + rule.interval, 1, 12);
-    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0, 12).getDate();
+    const lastDay = new Date(
+      target.getFullYear(),
+      target.getMonth() + 1,
+      0,
+      12,
+    ).getDate();
     target.setDate(Math.min(anchorDay, lastDay));
     return formatLocalDateKey(target);
   }

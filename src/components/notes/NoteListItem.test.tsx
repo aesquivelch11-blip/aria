@@ -13,12 +13,16 @@ const defaultProps = {
 
 describe("NoteListItem preview", () => {
   it("preserves hyphens inside words", () => {
-    render(<NoteListItem {...defaultProps} preview="note-taking is important" />);
+    render(
+      <NoteListItem {...defaultProps} preview="note-taking is important" />,
+    );
     expect(screen.getByText(/note-taking is important/)).toBeInTheDocument();
   });
 
   it("strips markdown emphasis without leaving artifacts", () => {
-    render(<NoteListItem {...defaultProps} preview="**bold** and *italic* text" />);
+    render(
+      <NoteListItem {...defaultProps} preview="**bold** and *italic* text" />,
+    );
     expect(screen.getByText(/bold and italic text/)).toBeInTheDocument();
   });
 
@@ -74,7 +78,9 @@ describe("NoteListItem title semantics", () => {
 
 describe("NoteListItem project tag", () => {
   it("uses the canonical caption size for the project tag", () => {
-    render(<NoteListItem {...defaultProps} preview="test" projectName="Aria" />);
+    render(
+      <NoteListItem {...defaultProps} preview="test" projectName="Aria" />,
+    );
     const projectTag = screen.getByText("Aria");
     expect(projectTag).toHaveClass("text-xs");
     expect(projectTag.className).not.toContain("text-[11px]");
@@ -85,7 +91,15 @@ describe("NoteListItem memo and primitive props", () => {
   it("receives primitive isActive and projectName props with a stable onSelect callback", () => {
     const stableOnSelect = vi.fn();
     const { container } = render(
-      <NoteListItem id={5} title="Test" preview="Content" updatedAt="2026-07-14T08:00:00Z" isActive={true} onSelect={stableOnSelect} projectName="Project" />,
+      <NoteListItem
+        id={5}
+        title="Test"
+        preview="Content"
+        updatedAt="2026-07-14T08:00:00Z"
+        isActive={true}
+        onSelect={stableOnSelect}
+        projectName="Project"
+      />,
     );
     expect(container.querySelector("button")).toBeInTheDocument();
     expect(screen.getByText("Test")).toBeInTheDocument();

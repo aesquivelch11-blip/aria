@@ -10,14 +10,17 @@ const turndownService = new TurndownService({
 
 turndownService.addRule("taskListItem", {
   filter(node) {
-    return node.nodeName === "LI" && (
-      node.getAttribute("data-checked") !== null ||
-      node.parentElement?.dataset.type === "taskList" ||
-      node.querySelector('input[type="checkbox"]') !== null
+    return (
+      node.nodeName === "LI" &&
+      (node.getAttribute("data-checked") !== null ||
+        node.parentElement?.dataset.type === "taskList" ||
+        node.querySelector('input[type="checkbox"]') !== null)
     );
   },
   replacement(content, node) {
-    const checkbox = node.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const checkbox = node.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
     const checked =
       node.getAttribute("data-checked") === "true" ||
       checkbox?.hasAttribute("checked") === true;
@@ -25,26 +28,63 @@ turndownService.addRule("taskListItem", {
   },
 });
 
-const ALLOWED_TAGS = new Set(["P", "BR", "H1", "H2", "H3", "STRONG", "EM", "S", "BLOCKQUOTE", "CODE", "PRE", "UL", "OL", "LI", "HR", "A", "LABEL", "INPUT", "SPAN", "DIV"]);
+const ALLOWED_TAGS = new Set([
+  "P",
+  "BR",
+  "H1",
+  "H2",
+  "H3",
+  "STRONG",
+  "EM",
+  "S",
+  "BLOCKQUOTE",
+  "CODE",
+  "PRE",
+  "UL",
+  "OL",
+  "LI",
+  "HR",
+  "A",
+  "LABEL",
+  "INPUT",
+  "SPAN",
+  "DIV",
+]);
 
 export function isAllowedNoteUrl(value: string): boolean {
   if (!value || /[\u0000-\u001F\u007F\s]/.test(value)) return false;
   if (value.startsWith("#")) return true;
-  try { return ["https:", "http:", "mailto:"].includes(new URL(value).protocol); } catch { return false; }
+  try {
+    return ["https:", "http:", "mailto:"].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
 }
 
 function sanitizeNoteHtml(html: string): string {
   const document = new DOMParser().parseFromString(html, "text/html");
   document.body.querySelectorAll("*").forEach((element) => {
-    if (!ALLOWED_TAGS.has(element.tagName)) { element.replaceWith(...Array.from(element.childNodes)); return; }
-    const href = element instanceof HTMLAnchorElement ? element.getAttribute("href") ?? "" : "";
-    const checkbox = element instanceof HTMLInputElement && element.type === "checkbox";
+    if (!ALLOWED_TAGS.has(element.tagName)) {
+      element.replaceWith(...Array.from(element.childNodes));
+      return;
+    }
+    const href =
+      element instanceof HTMLAnchorElement
+        ? (element.getAttribute("href") ?? "")
+        : "";
+    const checkbox =
+      element instanceof HTMLInputElement && element.type === "checkbox";
     const checked = checkbox && element.checked;
     const dataType = element.getAttribute("data-type");
     const dataChecked = element.getAttribute("data-checked");
-    for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
-    if (element instanceof HTMLAnchorElement && isAllowedNoteUrl(href)) element.setAttribute("href", href);
-    if (element instanceof HTMLInputElement && checkbox) { element.setAttribute("type", "checkbox"); if (checked) element.setAttribute("checked", ""); }
+    for (const attribute of Array.from(element.attributes))
+      element.removeAttribute(attribute.name);
+    if (element instanceof HTMLAnchorElement && isAllowedNoteUrl(href))
+      element.setAttribute("href", href);
+    if (element instanceof HTMLInputElement && checkbox) {
+      element.setAttribute("type", "checkbox");
+      if (checked) element.setAttribute("checked", "");
+    }
     if (dataType) element.setAttribute("data-type", dataType);
     if (dataChecked) element.setAttribute("data-checked", dataChecked);
   });
@@ -59,7 +99,9 @@ function upgradeTaskLists(html: string): string {
   doc.querySelectorAll("ul").forEach((ul) => {
     const items = Array.from(ul.children).filter((el) => el.tagName === "LI");
     if (items.length === 0) return;
-    const allTasks = items.every((li) => li.querySelector('input[type="checkbox"]'));
+    const allTasks = items.every((li) =>
+      li.querySelector('input[type="checkbox"]'),
+    );
     if (!allTasks) return;
     ul.setAttribute("data-type", "taskList");
     items.forEach((li) => {
@@ -71,15 +113,20 @@ function upgradeTaskLists(html: string): string {
       li.setAttribute("data-checked", checked ? "true" : "false");
       // ponytail: body is trusted — it was in marked's output already. Raw HTML in
       // markdown is a pre-existing design decision, not a new vector here.
-      li.innerHTML =
-        `<label><input type="checkbox"${checked ? " checked" : ""}><span></span></label><div>${body}</div>`;
+      li.innerHTML = `<label><input type="checkbox"${checked ? " checked" : ""}><span></span></label><div>${body}</div>`;
     });
   });
   return doc.body.innerHTML;
 }
 
 export function markdownToHtml(markdown: string): string {
-  return upgradeTaskLists(sanitizeNoteHtml(markdown ? marked.parse(markdown, { async: false }) as string : "<p></p>"));
+  return upgradeTaskLists(
+    sanitizeNoteHtml(
+      markdown
+        ? (marked.parse(markdown, { async: false }) as string)
+        : "<p></p>",
+    ),
+  );
 }
 
 export function htmlToMarkdown(html: string): string {

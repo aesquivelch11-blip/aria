@@ -34,10 +34,17 @@ const MAX_RECORDS = 100;
 
 export function classifyOperationError(error: unknown): OperationCode {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
-  if (message.includes("locked") || message.includes("busy")) return "DB_LOCKED";
-  if (message.includes("network") || message.includes("fetch")) return "NETWORK";
-  if (message.includes("timeout") || message.includes("abort")) return "TIMEOUT";
-  if (message.includes("401") || message.includes("403") || message.includes("auth"))
+  if (message.includes("locked") || message.includes("busy"))
+    return "DB_LOCKED";
+  if (message.includes("network") || message.includes("fetch"))
+    return "NETWORK";
+  if (message.includes("timeout") || message.includes("abort"))
+    return "TIMEOUT";
+  if (
+    message.includes("401") ||
+    message.includes("403") ||
+    message.includes("auth")
+  )
     return "AUTH";
   return "UNKNOWN";
 }
@@ -48,7 +55,10 @@ export async function recordOperation(record: OperationRecord): Promise<void> {
     const rows = JSON.parse(
       (await getMeta(LOG_KEY)) ?? "[]",
     ) as OperationRecord[];
-    await setMeta(LOG_KEY, JSON.stringify([...rows, record].slice(-MAX_RECORDS)));
+    await setMeta(
+      LOG_KEY,
+      JSON.stringify([...rows, record].slice(-MAX_RECORDS)),
+    );
   } catch {
     // Logging must never surface its own persistence failure.
   }

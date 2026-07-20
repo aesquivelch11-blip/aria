@@ -2,7 +2,7 @@ import { Calendar, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   authenticateGoogleCalendar,
-  getGoogleCalendarEventsForDate,
+  getEventsForDate,
 } from "../../lib/calendar/googleCalendar";
 import type { CalendarDayResult } from "../../lib/calendar/googleCalendar";
 import { Button } from "../ui/Button";
@@ -34,7 +34,7 @@ export function CalendarEventList({
       setLoading(true);
       setError(null);
       try {
-        const res = await getGoogleCalendarEventsForDate(date, { signal });
+        const res = await getEventsForDate(date, { signal });
         if (gen !== generationRef.current) return;
         setResult(res);
       } catch (error) {

@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
-import { Shield, Plus, X } from "lucide-react";
-import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { LoadErrorNotice } from "../ui/LoadErrorNotice";
-import type { AntiGoal } from "../../db/types";
+import { Plus, Shield, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import * as antiGoalsRepo from "../../db/repositories/anti_goals";
+import type { AntiGoal } from "../../db/types";
+import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { IconButton } from "../ui/IconButton";
+import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 
 interface AntiGoalListProps {
   bigGoalId: number;
@@ -28,11 +28,16 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
     }
   };
 
-  useEffect(() => { load(); }, [bigGoalId]);
+  useEffect(() => {
+    load();
+  }, [bigGoalId]);
 
   const handleAdd = async () => {
     if (!title.trim()) return;
-    await antiGoalsRepo.createAntiGoal({ big_goal_id: bigGoalId, title: title.trim() });
+    await antiGoalsRepo.createAntiGoal({
+      big_goal_id: bigGoalId,
+      title: title.trim(),
+    });
     setTitle("");
     setShowForm(false);
     load();
@@ -64,8 +69,14 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
   return (
     <div className="space-y-2">
       <p className="flex items-start gap-1.5 text-xs text-text-secondary">
-        <Shield aria-hidden="true" size={13} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-accent" />
-        Guardrails name what you will not sacrifice. Example: “Never travel more than 10 nights per month.”
+        <Shield
+          aria-hidden="true"
+          size={13}
+          strokeWidth={1.5}
+          className="mt-0.5 flex-shrink-0 text-accent"
+        />
+        Guardrails name what you will not sacrifice. Example: “Never travel more
+        than 10 nights per month.”
       </p>
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
 
@@ -76,9 +87,20 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
           className="divide-y divide-border overflow-hidden rounded-card border border-border"
         >
           {antiGoals.map((antiGoal) => (
-            <div key={antiGoal.id} role="listitem" className="flex items-center gap-2 px-4 py-3">
-              <Shield aria-hidden="true" size={14} strokeWidth={1.5} className="text-accent" />
-              <span className="min-w-0 flex-1 text-sm text-text">{antiGoal.title}</span>
+            <div
+              key={antiGoal.id}
+              role="listitem"
+              className="flex items-center gap-2 px-4 py-3"
+            >
+              <Shield
+                aria-hidden="true"
+                size={14}
+                strokeWidth={1.5}
+                className="text-accent"
+              />
+              <span className="min-w-0 flex-1 text-sm text-text">
+                {antiGoal.title}
+              </span>
               <IconButton
                 variant="danger"
                 label={`Delete guardrail: ${antiGoal.title}`}
@@ -97,12 +119,23 @@ export function AntiGoalList({ bigGoalId }: AntiGoalListProps) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="What don't you want to sacrifice?"
-            autoFocus
             className="flex-1 rounded-input border border-border bg-surface px-3 py-1.5 text-sm text-text placeholder:text-text-tertiary focus:border-accent focus:outline-none"
-            onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleAdd();
+            }}
           />
-          <Button onClick={handleAdd} disabled={!title.trim()}>Add</Button>
-          <Button variant="ghost" onClick={() => { setShowForm(false); setTitle(""); }}>Cancel</Button>
+          <Button onClick={handleAdd} disabled={!title.trim()}>
+            Add
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setShowForm(false);
+              setTitle("");
+            }}
+          >
+            Cancel
+          </Button>
         </div>
       ) : (
         <Button variant="ghost" onClick={() => setShowForm(true)}>

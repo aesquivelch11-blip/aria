@@ -1,6 +1,6 @@
-import { render, screen, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider, useTheme } from "../../../stores/theme";
 import { ThemeStep } from "./ThemeStep";
@@ -58,7 +58,9 @@ describe("ThemeStep ARIA", () => {
   it("renders both previews from scoped semantic tokens", () => {
     const { container } = renderWithTheme();
     const darkPreview = container.querySelector('[data-theme-preview="dark"]');
-    const lightPreview = container.querySelector('[data-theme-preview="light"]');
+    const lightPreview = container.querySelector(
+      '[data-theme-preview="light"]',
+    );
 
     expect(darkPreview).toHaveClass("bg-bg");
     expect(lightPreview).toHaveClass("bg-bg");

@@ -11,13 +11,24 @@ export function HighlightedSnippet({ snippet }: { snippet: string }) {
       nodes.push(<Fragment key={index++}>{snippet.slice(cursor)}</Fragment>);
       break;
     }
-    if (start > cursor) nodes.push(<Fragment key={index++}>{snippet.slice(cursor, start)}</Fragment>);
+    if (start > cursor)
+      nodes.push(
+        <Fragment key={index++}>{snippet.slice(cursor, start)}</Fragment>,
+      );
     const end = snippet.indexOf(HIGHLIGHT_END, start + HIGHLIGHT_START.length);
     if (end === -1) {
-      nodes.push(<Fragment key={index++}>{snippet.slice(start + HIGHLIGHT_START.length)}</Fragment>);
+      nodes.push(
+        <Fragment key={index++}>
+          {snippet.slice(start + HIGHLIGHT_START.length)}
+        </Fragment>,
+      );
       break;
     }
-    nodes.push(<mark key={index++} className="bg-transparent font-semibold text-text">{snippet.slice(start + HIGHLIGHT_START.length, end)}</mark>);
+    nodes.push(
+      <mark key={index++} className="bg-transparent font-semibold text-text">
+        {snippet.slice(start + HIGHLIGHT_START.length, end)}
+      </mark>,
+    );
     cursor = end + HIGHLIGHT_END.length;
   }
   return <>{nodes}</>;

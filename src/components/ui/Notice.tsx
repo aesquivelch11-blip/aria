@@ -16,7 +16,11 @@ interface NoticeProps extends HTMLAttributes<HTMLDivElement> {
 export function Notice({ tone = "danger", className, ...props }: NoticeProps) {
   return (
     <div
-      className={cn("rounded-md border px-4 py-3 text-sm", TONES[tone], className)}
+      className={cn(
+        "rounded-md border px-4 py-3 text-sm",
+        TONES[tone],
+        className,
+      )}
       {...props}
     />
   );

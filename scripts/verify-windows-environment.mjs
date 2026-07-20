@@ -27,12 +27,14 @@ export function classifyWindowsFailure(message) {
   if (/clippy|rustfmt|component/i.test(message)) {
     return {
       code: 4,
-      remediation: "Run rustup component add clippy rustfmt, then rerun npm run verify.",
+      remediation:
+        "Run rustup component add clippy rustfmt, then rerun npm run verify.",
     };
   }
   return {
     code: 4,
-    remediation: "Resolve the missing tool or component, then rerun npm run verify.",
+    remediation:
+      "Resolve the missing tool or component, then rerun npm run verify.",
   };
 }
 
@@ -83,7 +85,11 @@ export async function verifyWindowsEnvironment() {
 
   const locked = await canOpenExclusive("src-tauri/target/debug/aria.exe");
   if (!locked.ok) {
-    fail(2, "ARIA_EXE_LOCKED", "Stop Aria.exe in Task Manager, then rerun npm run tauri build.");
+    fail(
+      2,
+      "ARIA_EXE_LOCKED",
+      "Stop Aria.exe in Task Manager, then rerun npm run tauri build.",
+    );
   }
 
   if (!(await hasWebView2Runtime())) {
@@ -105,7 +111,9 @@ export async function verifyWindowsEnvironment() {
     );
   }
 
-  console.log("WINDOWS ENV READY: aria.exe free, WebView2 present, Rust components installed.");
+  console.log(
+    "WINDOWS ENV READY: aria.exe free, WebView2 present, Rust components installed.",
+  );
   return { ready: true };
 }
 

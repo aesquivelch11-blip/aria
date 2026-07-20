@@ -9,7 +9,8 @@ test("labels a sharing violation as a locked executable", () => {
     ),
     {
       code: 2,
-      remediation: "Stop Aria.exe in Task Manager, then rerun npm run tauri build.",
+      remediation:
+        "Stop Aria.exe in Task Manager, then rerun npm run tauri build.",
     },
   );
 });
@@ -25,6 +26,7 @@ test("labels a WebView2 absence", () => {
 test("labels a missing Rust component", () => {
   assert.deepEqual(classifyWindowsFailure("clippy component not installed"), {
     code: 4,
-    remediation: "Run rustup component add clippy rustfmt, then rerun npm run verify.",
+    remediation:
+      "Run rustup component add clippy rustfmt, then rerun npm run verify.",
   });
 });

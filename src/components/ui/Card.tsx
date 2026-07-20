@@ -22,9 +22,23 @@ const CARD_PADDING: Record<CardPadding, string> = {
   none: "p-0",
 };
 
-export function Card({ children, className, variant = "panel", padding = "md", ...props }: CardProps) {
+export function Card({
+  children,
+  className,
+  variant = "panel",
+  padding = "md",
+  ...props
+}: CardProps) {
   return (
-    <div className={cn("rounded-card", CARD_PADDING[padding], CARD_VARIANTS[variant], className)} {...props}>
+    <div
+      className={cn(
+        "rounded-card",
+        CARD_PADDING[padding],
+        CARD_VARIANTS[variant],
+        className,
+      )}
+      {...props}
+    >
       {children}
     </div>
   );
@@ -37,7 +51,10 @@ interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 export function CardTitle({ children, className, ...props }: CardTitleProps) {
   return (
     <h3
-      className={cn("mb-4 font-sans text-lg font-semibold text-text", className)}
+      className={cn(
+        "mb-4 font-sans text-lg font-semibold text-text",
+        className,
+      )}
       {...props}
     >
       {children}

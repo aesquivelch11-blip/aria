@@ -1,36 +1,45 @@
-import { useCallback, useEffect, useState, lazy, Suspense } from "react";
-import { requestNotificationPermission } from "./lib/notifications";
-import { startReminderScheduler } from "./lib/reminderScheduler";
-import { applySavedHotkey } from "./lib/hotkey";
-import * as tasksRepo from "./db/repositories/tasks";
-import { ThemeProvider } from "./stores/theme";
-import { AmbienceProvider } from "./stores/ambience";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { AppShell } from "./components/layout/AppShell";
-import { Sidebar, ViewId } from "./components/layout/Sidebar";
 import { RouteSkeleton } from "./components/layout/RouteSkeleton";
-import { HomeView } from "./views/HomeView";
-import { ProjectsView } from "./views/ProjectsView";
-import { TasksView } from "./views/TasksView";
-import { SettingsView } from "./views/SettingsView";
+import { Sidebar, type ViewId } from "./components/layout/Sidebar";
 import { OnboardingWizard } from "./components/onboarding/OnboardingWizard";
 import { SearchPalette } from "./components/search/SearchPalette";
 import type { SearchResult } from "./db/repositories/search";
+import * as tasksRepo from "./db/repositories/tasks";
+import { applySavedHotkey } from "./lib/hotkey";
+import { requestNotificationPermission } from "./lib/notifications";
+import { startReminderScheduler } from "./lib/reminderScheduler";
+import { AmbienceProvider } from "./stores/ambience";
+import { ThemeProvider } from "./stores/theme";
 import type { GoalSearchTarget } from "./views/GoalsView";
+import { HomeView } from "./views/HomeView";
+import { ProjectsView } from "./views/ProjectsView";
+import { SettingsView } from "./views/SettingsView";
+import { TasksView } from "./views/TasksView";
 
-const NotesView = lazy(() => import("./views/NotesView").then((m) => ({ default: m.NotesView })));
-const GoalsView = lazy(() => import("./views/GoalsView").then((m) => ({ default: m.GoalsView })));
-const CalendarView = lazy(() => import("./views/CalendarView").then((m) => ({ default: m.CalendarView })));
+const NotesView = lazy(() =>
+  import("./views/NotesView").then((m) => ({ default: m.NotesView })),
+);
+const GoalsView = lazy(() =>
+  import("./views/GoalsView").then((m) => ({ default: m.GoalsView })),
+);
+const CalendarView = lazy(() =>
+  import("./views/CalendarView").then((m) => ({ default: m.CalendarView })),
+);
 
 const preloadNotesView = () => void import("./views/NotesView");
 
 export default function App() {
   const [activeView, setActiveView] = useState<ViewId>("home");
-  const [onboarded, setOnboarded] = useState(() => localStorage.getItem("aria-onboarded") === "true");
+  const [onboarded, setOnboarded] = useState(
+    () => localStorage.getItem("aria-onboarded") === "true",
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [pendingNoteId, setPendingNoteId] = useState<number | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<number | null>(null);
   const [pendingProjectId, setPendingProjectId] = useState<number | null>(null);
-  const [pendingGoalTarget, setPendingGoalTarget] = useState<GoalSearchTarget | null>(null);
+  const [pendingGoalTarget, setPendingGoalTarget] =
+    useState<GoalSearchTarget | null>(null);
 
   useEffect(() => {
     if (!onboarded) return;
@@ -79,13 +88,24 @@ export default function App() {
   }, []);
 
   const onInitialTaskHandled = useCallback(() => setPendingTaskId(null), []);
-  const onInitialProjectHandled = useCallback(() => setPendingProjectId(null), []);
-  const onInitialGoalTargetHandled = useCallback(() => setPendingGoalTarget(null), []);
+  const onInitialProjectHandled = useCallback(
+    () => setPendingProjectId(null),
+    [],
+  );
+  const onInitialGoalTargetHandled = useCallback(
+    () => setPendingGoalTarget(null),
+    [],
+  );
 
   if (!onboarded) {
     return (
       <ThemeProvider>
-        <OnboardingWizard onComplete={() => { localStorage.setItem("aria-onboarded", "true"); setOnboarded(true); }} />
+        <OnboardingWizard
+          onComplete={() => {
+            localStorage.setItem("aria-onboarded", "true");
+            setOnboarded(true);
+          }}
+        />
       </ThemeProvider>
     );
   }
@@ -101,14 +121,31 @@ export default function App() {
     ),
     goals: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
-        <GoalsView initialTarget={pendingGoalTarget} onInitialTargetHandled={onInitialGoalTargetHandled} />
+        <GoalsView
+          initialTarget={pendingGoalTarget}
+          onInitialTargetHandled={onInitialGoalTargetHandled}
+        />
       </Suspense>
     ),
-    projects: <ProjectsView initialProjectId={pendingProjectId} onInitialProjectHandled={onInitialProjectHandled} onOpenNote={onOpenNote} />,
-    tasks: <TasksView initialTaskId={pendingTaskId} onInitialTaskHandled={onInitialTaskHandled} />,
+    projects: (
+      <ProjectsView
+        initialProjectId={pendingProjectId}
+        onInitialProjectHandled={onInitialProjectHandled}
+        onOpenNote={onOpenNote}
+      />
+    ),
+    tasks: (
+      <TasksView
+        initialTaskId={pendingTaskId}
+        onInitialTaskHandled={onInitialTaskHandled}
+      />
+    ),
     notes: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
-        <NotesView initialNoteId={pendingNoteId} onInitialNoteHandled={onInitialNoteHandled} />
+        <NotesView
+          initialNoteId={pendingNoteId}
+          onInitialNoteHandled={onInitialNoteHandled}
+        />
       </Suspense>
     ),
     calendar: (
@@ -122,7 +159,15 @@ export default function App() {
   return (
     <ThemeProvider>
       <AmbienceProvider>
-        <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} onPreloadNotes={preloadNotesView} />}>
+        <AppShell
+          sidebar={
+            <Sidebar
+              activeView={activeView}
+              onNavigate={setActiveView}
+              onPreloadNotes={preloadNotesView}
+            />
+          }
+        >
           <div key={activeView} className="motion-route-enter">
             {views[activeView]}
           </div>
@@ -145,7 +190,10 @@ export default function App() {
               result.entity_type === "checkpoint" ||
               result.entity_type === "mission"
             ) {
-              setPendingGoalTarget({ type: result.entity_type as GoalSearchTarget["type"], id: result.entity_id });
+              setPendingGoalTarget({
+                type: result.entity_type as GoalSearchTarget["type"],
+                id: result.entity_id,
+              });
               setActiveView("goals");
             }
           }}

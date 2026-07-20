@@ -1,0 +1,95 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 7cca31b..653aeb1 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -107,7 +107,9 @@ export default function App() {
+     <ThemeProvider>
+       <AmbienceProvider>
+         <AppShell sidebar={<Sidebar activeView={activeView} onNavigate={setActiveView} />}>
+-          {views[activeView]}
++          <div key={activeView} className="motion-route-enter">
++            {views[activeView]}
++          </div>
+         </AppShell>
+         <SearchPalette
+           open={searchOpen}
+diff --git a/src/components/goals/rituals/AnnualReview.tsx b/src/components/goals/rituals/AnnualReview.tsx
+index 70507b7..8a9e5ee 100644
+--- a/src/components/goals/rituals/AnnualReview.tsx
++++ b/src/components/goals/rituals/AnnualReview.tsx
+@@ -33,7 +33,7 @@ export function AnnualReview({ onComplete, onCancel }: AnnualReviewProps) {
+   const progress = `${step + 1} / ${ANNUAL_REVIEW_QUESTIONS.length}`;
+ 
+   return (
+-    <PageContainer className="motion-view-enter">
++    <PageContainer>
+       {discardDialog}
+       <div className="flex items-center justify-between">
+         <div>
+diff --git a/src/components/goals/rituals/MonthlyCheckIn.tsx b/src/components/goals/rituals/MonthlyCheckIn.tsx
+index 288793e..ab29206 100644
+--- a/src/components/goals/rituals/MonthlyCheckIn.tsx
++++ b/src/components/goals/rituals/MonthlyCheckIn.tsx
+@@ -45,7 +45,7 @@ export function MonthlyCheckIn({ onComplete, onCancel }: MonthlyCheckInProps) {
+   const progress = `${step + 1} / ${MONTHLY_CHECKIN_QUESTIONS.length}`;
+ 
+   return (
+-    <PageContainer className="motion-view-enter">
++    <PageContainer>
+       {discardDialog}
+       <div className="flex items-center justify-between">
+         <div>
+diff --git a/src/components/goals/rituals/WantsReview.tsx b/src/components/goals/rituals/WantsReview.tsx
+index d5f4e30..2c38d53 100644
+--- a/src/components/goals/rituals/WantsReview.tsx
++++ b/src/components/goals/rituals/WantsReview.tsx
+@@ -48,7 +48,7 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
+   };
+ 
+   return (
+-    <PageContainer className="motion-view-enter">
++    <PageContainer>
+       {discardDialog}
+       <div className="flex items-center justify-between">
+         <h2 className="font-serif text-2xl text-text">Wants Review</h2>
+diff --git a/src/components/onboarding/OnboardingWizard.tsx b/src/components/onboarding/OnboardingWizard.tsx
+index 74e0a8b..c700624 100644
+--- a/src/components/onboarding/OnboardingWizard.tsx
++++ b/src/components/onboarding/OnboardingWizard.tsx
+@@ -33,7 +33,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
+           </div>
+ 
+           <div className="rounded-card border border-border bg-surface p-8 shadow-lift">
+-            <div key={step} className="motion-view-enter">
++            <div key={step}>
+               {step === 0 && <WelcomeStep onNext={next} />}
+               {step === 1 && <ThemeStep onNext={next} />}
+               {step === 2 && <MissionsStep onNext={next} />}
+diff --git a/src/index.css b/src/index.css
+index 896fb3b..685293f 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -325,6 +325,15 @@ textarea:focus-visible,
+   transform: scale(0.98);
+ }
+ 
++@keyframes aria-route-enter {
++  from { opacity: 0; transform: translateY(8px); }
++  to { opacity: 1; transform: translateY(0); }
++}
++
++.motion-route-enter {
++  animation: aria-route-enter var(--motion-duration-base) var(--motion-ease-standard) both;
++}
++
+ @media (prefers-reduced-motion: reduce) {
+   .animate-fade-in,
+   .motion-overlay-enter,
+@@ -334,6 +343,7 @@ textarea:focus-visible,
+   .motion-disclosure-enter,
+   .motion-task-check-enter,
+   .motion-view-enter,
++  .motion-route-enter,
+   .motion-icon-swap {
+     animation: aria-fade-in 80ms linear both !important;
+     transform: none !important;

@@ -1,5 +1,5 @@
-import { memo } from "react";
 import { StickyNote } from "lucide-react";
+import { memo } from "react";
 
 interface NoteListItemProps {
   id: number;
@@ -37,7 +37,10 @@ export const NoteListItem = memo(function NoteListItem({
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 60) || "Empty note";
-  const date = new Date(updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const date = new Date(updatedAt).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
 
   return (
     <button
@@ -49,7 +52,12 @@ export const NoteListItem = memo(function NoteListItem({
       }`}
     >
       <div className="flex items-center gap-2">
-        <StickyNote size={14} strokeWidth={1.5} className="text-accent flex-shrink-0" aria-hidden="true" />
+        <StickyNote
+          size={14}
+          strokeWidth={1.5}
+          className="text-accent flex-shrink-0"
+          aria-hidden="true"
+        />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
           {title || "Untitled"}
         </span>

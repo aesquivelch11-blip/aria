@@ -9,11 +9,15 @@ import {
 
 describe("dateTime", () => {
   it("formats the local calendar day instead of the UTC day", () => {
-    expect(formatLocalDateKey(new Date(2026, 6, 15, 23, 30))).toBe("2026-07-15");
+    expect(formatLocalDateKey(new Date(2026, 6, 15, 23, 30))).toBe(
+      "2026-07-15",
+    );
   });
 
   it("adds local calendar days across month boundaries", () => {
-    expect(formatLocalDateKey(addLocalDays(new Date(2026, 0, 31, 12), 1))).toBe("2026-02-01");
+    expect(formatLocalDateKey(addLocalDays(new Date(2026, 0, 31, 12), 1))).toBe(
+      "2026-02-01",
+    );
   });
 
   it("converts a local date and time to a UTC ISO instant", () => {
@@ -27,12 +31,19 @@ describe("dateTime", () => {
 
   it("round-trips a UTC instant into local form fields", () => {
     const iso = localDateTimeToUtcIso("2026-07-15", "09:30");
-    expect(utcIsoToLocalFields(iso)).toEqual({ date: "2026-07-15", time: "09:30" });
+    expect(utcIsoToLocalFields(iso)).toEqual({
+      date: "2026-07-15",
+      time: "09:30",
+    });
   });
 
   it("rejects invalid local date and time strings", () => {
-    expect(() => localDateTimeToUtcIso("2026-02-31", "09:00")).toThrow("Invalid local date");
-    expect(() => localDateTimeToUtcIso("2026-02-28", "25:00")).toThrow("Invalid local time");
+    expect(() => localDateTimeToUtcIso("2026-02-31", "09:00")).toThrow(
+      "Invalid local date",
+    );
+    expect(() => localDateTimeToUtcIso("2026-02-28", "25:00")).toThrow(
+      "Invalid local time",
+    );
   });
 
   it("returns an inclusive local-day start and exclusive next-day UTC bound", () => {

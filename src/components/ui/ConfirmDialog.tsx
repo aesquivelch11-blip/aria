@@ -1,4 +1,4 @@
-import { useId, useRef, useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "./Button";
 import { DialogBackdrop, DialogSurface } from "./DialogSurface";
 
@@ -42,9 +42,10 @@ export function ConfirmDialog({
   useEffect(() => {
     if (!open) return;
 
-    prevFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
 
     rafRef.current = requestAnimationFrame(() => {
       cancelRef.current?.focus();
@@ -61,7 +62,8 @@ export function ConfirmDialog({
         return;
       }
       if (e.key === "Tab") {
-        const focusable = dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+        const focusable =
+          dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -105,17 +107,19 @@ export function ConfirmDialog({
         className="bg-surface p-6"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <h2
-          id={titleId}
-          className="mb-2 text-lg font-semibold text-text"
-        >
+        <h2 id={titleId} className="mb-2 text-lg font-semibold text-text">
           {title}
         </h2>
         {message && (
           <p className="mb-4 text-sm text-text-secondary">{message}</p>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" ref={cancelRef} onClick={onCancel} disabled={busy}>
+          <Button
+            variant="ghost"
+            ref={cancelRef}
+            onClick={onCancel}
+            disabled={busy}
+          >
             {cancelLabel}
           </Button>
           <Button variant="danger" onClick={onConfirm} disabled={busy}>

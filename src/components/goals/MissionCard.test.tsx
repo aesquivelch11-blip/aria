@@ -22,34 +22,56 @@ const inactiveMission = {
 
 describe("MissionCard", () => {
   it("uses a single rounded-card surface with no bezel shell", () => {
-    const { container } = render(<MissionCard mission={activeMission} isActive onClick={vi.fn()} />);
+    const { container } = render(
+      <MissionCard mission={activeMission} isActive onClick={vi.fn()} />,
+    );
     const button = container.querySelector("button");
-    expect(button).toHaveClass("rounded-lg", "border", "bg-surface", "p-card-comfortable");
+    expect(button).toHaveClass(
+      "rounded-lg",
+      "border",
+      "bg-surface",
+      "p-card-comfortable",
+    );
     expect(button).not.toHaveClass("bezel-outer");
     expect(button?.querySelector(".bezel-inner")).toBeNull();
   });
 
   it("shows accent border/surface when active", () => {
-    const { container } = render(<MissionCard mission={activeMission} isActive onClick={vi.fn()} />);
+    const { container } = render(
+      <MissionCard mission={activeMission} isActive onClick={vi.fn()} />,
+    );
     const button = container.querySelector("button");
-    expect(button).toHaveClass("border-accent-border-hover", "bg-accent-surface-subtle");
+    expect(button).toHaveClass(
+      "border-accent-border-hover",
+      "bg-accent-surface-subtle",
+    );
   });
 
   it("shows border-border bg-surface when inactive", () => {
-    const { container } = render(<MissionCard mission={inactiveMission} isActive={false} onClick={vi.fn()} />);
+    const { container } = render(
+      <MissionCard
+        mission={inactiveMission}
+        isActive={false}
+        onClick={vi.fn()}
+      />,
+    );
     const button = container.querySelector("button");
     expect(button).toHaveClass("border-border", "bg-surface");
   });
 
   it("uses text-text-secondary for the category label", () => {
-    const { container } = render(<MissionCard mission={activeMission} isActive onClick={vi.fn()} />);
+    const { container } = render(
+      <MissionCard mission={activeMission} isActive onClick={vi.fn()} />,
+    );
     const categorySpan = container.querySelector("span");
     const textSpans = container.querySelectorAll("span.text-text-secondary");
     expect(textSpans.length).toBeGreaterThanOrEqual(1);
   });
 
   it("has a decorative category dot or icon that is aria-hidden", () => {
-    const { container } = render(<MissionCard mission={activeMission} isActive onClick={vi.fn()} />);
+    const { container } = render(
+      <MissionCard mission={activeMission} isActive onClick={vi.fn()} />,
+    );
     const ariaHidden = container.querySelector("[aria-hidden='true']");
     expect(ariaHidden).toBeTruthy();
   });
@@ -58,17 +80,19 @@ describe("MissionCard", () => {
     const { rerender } = render(
       <MissionCard mission={activeMission} isActive onClick={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: /Stay healthy/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: /Stay healthy/ }),
+    ).toHaveAttribute("aria-pressed", "true");
 
     rerender(
-      <MissionCard mission={activeMission} isActive={false} onClick={vi.fn()} />,
+      <MissionCard
+        mission={activeMission}
+        isActive={false}
+        onClick={vi.fn()}
+      />,
     );
-    expect(screen.getByRole("button", { name: /Stay healthy/ })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(
+      screen.getByRole("button", { name: /Stay healthy/ }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 });

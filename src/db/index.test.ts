@@ -38,7 +38,9 @@ describe("getDb", () => {
 
     const { getDb } = await import("./index");
 
-    await expect(getDb()).rejects.toThrow("SQLite foreign keys are not enabled");
+    await expect(getDb()).rejects.toThrow(
+      "SQLite foreign keys are not enabled",
+    );
   });
 
   it("caches one initialized connection in an injectable database context", async () => {
@@ -48,7 +50,10 @@ describe("getDb", () => {
     const load = vi.fn().mockResolvedValue({ execute, select });
     const context = createDatabaseContext(load);
 
-    const [first, second] = await Promise.all([context.getDb(), context.getDb()]);
+    const [first, second] = await Promise.all([
+      context.getDb(),
+      context.getDb(),
+    ]);
 
     expect(first).toBe(second);
     expect(load).toHaveBeenCalledTimes(1);
@@ -83,13 +88,22 @@ describe("getDb", () => {
     const context = createDatabaseContext(load);
 
     let release!: () => void;
-    const restore = context.withRestoreExclusive(async () => new Promise<void>((resolve) => { release = resolve; }));
+    const restore = context.withRestoreExclusive(
+      async () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
     // flush microtask so the restore work begins (serialize is always async)
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     const calendar = context.withTransaction(async () => undefined);
     expect(execute).toHaveBeenCalledWith("BEGIN IMMEDIATE");
-    release(); await restore; await calendar;
-    expect(execute.mock.calls.filter(([sql]) => sql === "BEGIN IMMEDIATE")).toHaveLength(2);
+    release();
+    await restore;
+    await calendar;
+    expect(
+      execute.mock.calls.filter(([sql]) => sql === "BEGIN IMMEDIATE"),
+    ).toHaveLength(2);
   });
 
   it("rolls back a transaction and maps the original failure", async () => {
@@ -100,9 +114,11 @@ describe("getDb", () => {
     const context = createDatabaseContext(load);
     const failure = new Error("constraint violation");
 
-    await expect(context.withTransaction(async () => {
-      throw failure;
-    })).rejects.toMatchObject({
+    await expect(
+      context.withTransaction(async () => {
+        throw failure;
+      }),
+    ).rejects.toMatchObject({
       name: "DatabaseError",
       operation: "transaction",
       cause: failure,

@@ -1,5 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { PROXY_GOAL_CRITERIA, EXAMPLE_GOALS_BY_CATEGORY, MISSION_CATEGORIES, getExampleGoals } from "./goalGuidance";
+import { describe, expect, it } from "vitest";
+import {
+  EXAMPLE_GOALS_BY_CATEGORY,
+  MISSION_CATEGORIES,
+  PROXY_GOAL_CRITERIA,
+  getExampleGoals,
+} from "./goalGuidance";
 
 describe("goalGuidance", () => {
   it("PROXY_GOAL_CRITERIA has 3 criteria with all fields", () => {

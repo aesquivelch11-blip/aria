@@ -52,7 +52,9 @@ export function createNoteAutosaveController(
       pending = snapshot;
       if (failed?.noteId === snapshot.noteId) failed = null;
       clearTimer();
-      timer = setTimeout(() => { void flush().catch(() => undefined); }, delayMs);
+      timer = setTimeout(() => {
+        void flush().catch(() => undefined);
+      }, delayMs);
     },
     flush,
     retry: flush,

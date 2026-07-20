@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { TaskForm } from "./TaskForm";
 import type { Task } from "../../db/types";
+import { TaskForm } from "./TaskForm";
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -48,7 +48,9 @@ describe("TaskForm", () => {
   it("associates every visible form control with a label", () => {
     renderTaskForm();
 
-    expect(screen.getByRole("form", { name: "Create task" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("form", { name: "Create task" }),
+    ).toBeInTheDocument();
     openTaskDetails();
     for (const label of [
       "Task title",
@@ -149,10 +151,14 @@ describe("TaskForm", () => {
     );
 
     const d = new Date(utcTimestamp);
-    expect((screen.getByLabelText("Reminder date") as HTMLInputElement).value).toBe(
+    expect(
+      (screen.getByLabelText("Reminder date") as HTMLInputElement).value,
+    ).toBe(
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
     );
-    expect((screen.getByLabelText("Reminder time") as HTMLInputElement).value).toBe(
+    expect(
+      (screen.getByLabelText("Reminder time") as HTMLInputElement).value,
+    ).toBe(
       `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
     );
   });
@@ -215,7 +221,9 @@ describe("TaskForm", () => {
         onDelete={onDelete}
       />,
     );
-    expect(screen.queryByRole("button", { name: "Delete task" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete task" }),
+    ).not.toBeInTheDocument();
   });
 
   it("resets every controlled field when initialTask changes and when creation starts", () => {
@@ -252,7 +260,9 @@ describe("TaskForm", () => {
     expect(screen.getByLabelText("Due time")).toHaveValue("13:30");
     expect(screen.getByLabelText("Project")).toHaveValue("2");
     expect(screen.getByLabelText("Goal")).toHaveValue("4");
-    expect(screen.getByRole("button", { name: "Remove tag focus" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove tag focus" }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Repeat")).toHaveValue("weekly");
     expect(screen.getByLabelText("Repeat interval")).toHaveValue(2);
 
@@ -262,28 +272,30 @@ describe("TaskForm", () => {
     expect(screen.getByLabelText("Notes")).toHaveValue("Second notes");
     expect(screen.getByLabelText("Due date")).toHaveValue("");
     expect(screen.getByLabelText("Due time")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "More details" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(
+      screen.getByRole("button", { name: "More details" }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Project")).not.toBeInTheDocument();
     openTaskDetails();
     expect(screen.getByLabelText("Project")).toHaveValue("");
     expect(screen.getByLabelText("Goal")).toHaveValue("");
-    expect(screen.queryByRole("button", { name: "Remove tag focus" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remove tag focus" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Reminder date")).toHaveValue("");
     expect(screen.getByLabelText("Reminder time")).toHaveValue("");
     expect(screen.getByLabelText("Repeat")).toHaveValue("none");
     expect(screen.queryByLabelText("Repeat interval")).not.toBeInTheDocument();
 
     rerender(<TaskForm {...props} />);
-    expect(screen.getByRole("form", { name: "Create task" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("form", { name: "Create task" }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Task title")).toHaveValue("");
     expect(screen.getByLabelText("Notes")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "More details" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(
+      screen.getByRole("button", { name: "More details" }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Project")).not.toBeInTheDocument();
   });
 
@@ -293,7 +305,9 @@ describe("TaskForm", () => {
     fireEvent.change(screen.getByLabelText("Reminder date"), {
       target: { value: "2026-07-20" },
     });
-    fireEvent.keyDown(screen.getByLabelText("Reminder date"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByLabelText("Reminder date"), {
+      key: "Escape",
+    });
     expect(screen.getByText("Discard changes?")).toBeInTheDocument();
   });
 
@@ -364,11 +378,12 @@ describe("TaskForm", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Hide details" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Hide details" }),
+    ).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByLabelText("Project")).toHaveValue("2");
-    expect(screen.getByRole("button", { name: "Remove tag focus" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove tag focus" }),
+    ).toBeInTheDocument();
   });
 });

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
 import { Zap } from "lucide-react";
-import type { DailySystem } from "../../db/types";
+import { useCallback, useEffect, useState } from "react";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
+import type { DailySystem } from "../../db/types";
 import { formatLocalDateKey } from "../../lib/dateTime";
 import { cn } from "../../lib/utils";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { SkeletonCard } from "../ui/Skeleton";
-import { DailyLevelChoice, type DailyLevel } from "./DailyLevelChoice";
+import { type DailyLevel, DailyLevelChoice } from "./DailyLevelChoice";
 
 export function DailyCheckInCard() {
   const [systems, setSystems] = useState<DailySystem[]>([]);
@@ -25,7 +25,9 @@ export function DailyCheckInCard() {
     setLoading(true);
     setLoadError(null);
     try {
-      const rows = await dailySystemsRepo.getActiveDailySystemsWithTodayLevel(formatLocalDateKey());
+      const rows = await dailySystemsRepo.getActiveDailySystemsWithTodayLevel(
+        formatLocalDateKey(),
+      );
       setSystems(rows);
       setLogs(Object.fromEntries(rows.map((row) => [row.id, row.level_hit])));
       setEngagedCount(rows.filter((row) => row.level_hit !== null).length);
@@ -100,7 +102,12 @@ export function DailyCheckInCard() {
         <div>
           <CardTitle className="mb-1">
             <span className="flex items-center gap-2">
-              <Zap aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
+              <Zap
+                aria-hidden="true"
+                size={18}
+                strokeWidth={1.5}
+                className="text-accent"
+              />
               Daily check-in
             </span>
           </CardTitle>
@@ -111,7 +118,9 @@ export function DailyCheckInCard() {
         <span
           className={cn(
             "text-xs",
-            engagedCount === systems.length ? "text-accent" : "text-text-tertiary",
+            engagedCount === systems.length
+              ? "text-accent"
+              : "text-text-tertiary",
           )}
         >
           {engagedCount}/{systems.length} engaged
@@ -135,7 +144,11 @@ export function DailyCheckInCard() {
             <details key={system.id} className="group py-3">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-button text-sm text-text pressable">
                 <span>{system.title}</span>
-                <span className={selectedLevel ? "text-accent" : "text-text-tertiary"}>
+                <span
+                  className={
+                    selectedLevel ? "text-accent" : "text-text-tertiary"
+                  }
+                >
                   {selectedLevel ? `Level ${selectedLevel}` : "Not logged"}
                 </span>
               </summary>

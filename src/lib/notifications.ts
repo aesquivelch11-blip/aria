@@ -1,4 +1,8 @@
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from "@tauri-apps/plugin-notification";
 
 export async function requestNotificationPermission(): Promise<boolean> {
   let granted = await isPermissionGranted();
@@ -11,7 +15,9 @@ export async function requestNotificationPermission(): Promise<boolean> {
 
 export type ReminderDeliveryResult = "sent" | "permission-denied" | "failed";
 
-export async function sendTaskReminder(title: string): Promise<ReminderDeliveryResult> {
+export async function sendTaskReminder(
+  title: string,
+): Promise<ReminderDeliveryResult> {
   if (!(await isPermissionGranted())) return "permission-denied";
   try {
     await sendNotification({ title: "Aria Reminder", body: title });

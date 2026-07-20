@@ -27,13 +27,26 @@ export function BigGoalCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Target aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
-            <h3 id={`goal-title-${goal.id}`} className="text-balance text-lg font-semibold text-text">
+            <Target
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.5}
+              className="text-accent"
+            />
+            <h3
+              id={`goal-title-${goal.id}`}
+              className="text-balance text-lg font-semibold text-text"
+            >
               {goal.title}
             </h3>
           </div>
           {goal.description && (
-            <p className={cn("mt-2 text-pretty text-sm text-text-secondary", !expanded && "line-clamp-2")}>
+            <p
+              className={cn(
+                "mt-2 text-pretty text-sm text-text-secondary",
+                !expanded && "line-clamp-2",
+              )}
+            >
               {goal.description}
             </p>
           )}
@@ -55,7 +68,9 @@ export function BigGoalCard({
       {goal.next_checkpoint_title && (
         <div className="mt-4 rounded-button bg-accent-surface-subtle px-3 py-2">
           <p className="text-xs font-medium text-accent">Next move</p>
-          <p className="mt-0.5 text-sm text-text">{goal.next_checkpoint_title}</p>
+          <p className="mt-0.5 text-sm text-text">
+            {goal.next_checkpoint_title}
+          </p>
         </div>
       )}
 

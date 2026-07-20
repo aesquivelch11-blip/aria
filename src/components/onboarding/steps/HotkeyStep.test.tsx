@@ -23,8 +23,12 @@ describe("HotkeyStep", () => {
   beforeEach(() => {
     localStorage.clear();
     mocks.setMeta.mockReset().mockResolvedValue(undefined);
-    mocks.registerCaptureHotkey.mockReset().mockImplementation((s: string) => Promise.resolve(s));
-    mocks.getActiveCaptureHotkey.mockReset().mockResolvedValue("Ctrl+Shift+Space");
+    mocks.registerCaptureHotkey
+      .mockReset()
+      .mockImplementation((s: string) => Promise.resolve(s));
+    mocks.getActiveCaptureHotkey
+      .mockReset()
+      .mockResolvedValue("Ctrl+Shift+Space");
   });
 
   it("registers and persists the hotkey on finish", async () => {
@@ -34,7 +38,9 @@ describe("HotkeyStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "Finish Setup" }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
-    expect(mocks.registerCaptureHotkey).toHaveBeenCalledWith("Ctrl+Shift+Space");
+    expect(mocks.registerCaptureHotkey).toHaveBeenCalledWith(
+      "Ctrl+Shift+Space",
+    );
     expect(mocks.setMeta).toHaveBeenCalledWith("hotkey", "Ctrl+Shift+Space");
     expect(localStorage.getItem("aria-hotkey")).toBeNull();
   });

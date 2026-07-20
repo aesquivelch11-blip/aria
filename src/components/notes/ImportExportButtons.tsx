@@ -1,14 +1,19 @@
-import { useState } from "react";
-import { IconButton } from "../ui/IconButton";
 import { Download, Upload } from "lucide-react";
-import { exportNotesToFolder, importNotesFromFolder } from "../../lib/notesPort";
+import { useState } from "react";
+import {
+  exportNotesToFolder,
+  importNotesFromFolder,
+} from "../../lib/notesPort";
+import { IconButton } from "../ui/IconButton";
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
 }
 
-export function ImportExportButtons({ onImportComplete }: { onImportComplete?: () => void }) {
+export function ImportExportButtons({
+  onImportComplete,
+}: { onImportComplete?: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
 
   const handleExport = async () => {
@@ -52,14 +57,12 @@ export function ImportExportButtons({ onImportComplete }: { onImportComplete?: (
       </div>
       {status && (
         <span
-          className={
-            "text-xs " +
-            // ponytail: status.startsWith("Export failed"/"Import failed") is the contract
-            // for distinguishing error vs info — keep in sync with both catch blocks
-            (status.startsWith("Export failed") || status.startsWith("Import failed")
+          className={`text-xs ${
+            status.startsWith("Export failed") ||
+            status.startsWith("Import failed")
               ? "text-danger"
-              : "text-text-tertiary")
-          }
+              : "text-text-tertiary"
+          }`}
         >
           {status}
         </span>

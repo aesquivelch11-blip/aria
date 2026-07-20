@@ -1,7 +1,13 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "../db/types";
 import * as tasksRepo from "../db/repositories/tasks";
+import type { Task } from "../db/types";
 import { HomeView } from "./HomeView";
 
 vi.mock("../db/repositories/tasks", () => ({
@@ -15,25 +21,38 @@ vi.mock("../components/home/IntentionLine", () => ({
 }));
 vi.mock("../components/home/GoalPulse", () => ({
   GoalPulse: ({ onOpenGoal }: { onOpenGoal?: (id: number) => void }) => (
-    <button type="button" onClick={() => onOpenGoal?.(4)}>Open mocked goal</button>
+    <button type="button" onClick={() => onOpenGoal?.(4)}>
+      Open mocked goal
+    </button>
   ),
 }));
 vi.mock("../components/home/RecentNotesCard", () => ({
   RecentNotesCard: ({ onOpenNote }: { onOpenNote: (id: number) => void }) => (
-    <button type="button" onClick={() => onOpenNote(9)}>Open mocked note</button>
+    <button type="button" onClick={() => onOpenNote(9)}>
+      Open mocked note
+    </button>
   ),
 }));
 vi.mock("../components/goals/DailyCheckInCard", () => ({
   DailyCheckInCard: () => <div>Daily check-in</div>,
 }));
 vi.mock("../components/reminders/ReminderIndicator", () => ({
-  ReminderIndicator: ({ onOpenTask }: { onOpenTask?: (id: number) => void }) => (
-    <button type="button" onClick={() => onOpenTask?.(12)}>Open mocked reminder</button>
+  ReminderIndicator: ({
+    onOpenTask,
+  }: { onOpenTask?: (id: number) => void }) => (
+    <button type="button" onClick={() => onOpenTask?.(12)}>
+      Open mocked reminder
+    </button>
   ),
 }));
 vi.mock("../components/calendar/CalendarEventList", () => ({
-  CalendarEventList: ({ heading, variant }: { heading?: string; variant?: string }) => (
-    <div>Calendar {heading} {variant}</div>
+  CalendarEventList: ({
+    heading,
+    variant,
+  }: { heading?: string; variant?: string }) => (
+    <div>
+      Calendar {heading} {variant}
+    </div>
   ),
 }));
 vi.mock("../components/tasks/TaskItem", () => ({
@@ -68,8 +87,12 @@ vi.mock("../components/tasks/TaskItem", () => ({
   ),
 }));
 vi.mock("../components/home/QuickTaskInput", () => ({
-  QuickTaskInput: ({ onCreated }: { onCreated: () => void | Promise<void> }) => (
-    <button type="button" onClick={() => void onCreated()}>Simulate quick task</button>
+  QuickTaskInput: ({
+    onCreated,
+  }: { onCreated: () => void | Promise<void> }) => (
+    <button type="button" onClick={() => void onCreated()}>
+      Simulate quick task
+    </button>
   ),
 }));
 
@@ -100,12 +123,14 @@ const overdueTask: Task = {
   due_date: "2026-07-15",
 };
 
-function renderHome(overrides: Partial<{
-  onOpenNote: (id: number) => void;
-  onOpenTask: (id: number) => void;
-  onOpenTasks: () => void;
-  onOpenGoal: (id: number) => void;
-}> = {}) {
+function renderHome(
+  overrides: Partial<{
+    onOpenNote: (id: number) => void;
+    onOpenTask: (id: number) => void;
+    onOpenTasks: () => void;
+    onOpenGoal: (id: number) => void;
+  }> = {},
+) {
   return render(
     <HomeView
       onOpenNote={overrides.onOpenNote ?? vi.fn()}
@@ -132,10 +157,14 @@ describe("HomeView", () => {
     vi.mocked(tasksRepo.getTodaysTasks).mockReturnValue(new Promise(() => {}));
     renderHome();
 
-    expect(screen.getByRole("status", { name: "Loading Home tasks" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading Home tasks" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Daily check-in")).toBeInTheDocument();
     expect(screen.getByText("Calendar Schedule plain")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open mocked goal" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open mocked goal" }),
+    ).toBeInTheDocument();
   });
 
   it("contains task failure and retries without hiding independent modules", async () => {
@@ -149,7 +178,9 @@ describe("HomeView", () => {
     );
     expect(screen.getByText("Daily check-in")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Write implementation plan")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Write implementation plan"),
+    ).toBeInTheDocument();
   });
 
   it("makes overdue work the lead action and keeps its due context", async () => {
@@ -159,7 +190,9 @@ describe("HomeView", () => {
     const lead = await screen.findByTestId("home-task-lead");
     expect(lead).toHaveTextContent("Pay electricity bill");
     expect(lead).toHaveTextContent("due-visible");
-    expect(screen.getByText("Overdue — start here")).toHaveClass("text-warning");
+    expect(screen.getByText("Overdue — start here")).toHaveClass(
+      "text-warning",
+    );
   });
 
   it("completes locally without replacing the dashboard with skeletons", async () => {
@@ -177,7 +210,9 @@ describe("HomeView", () => {
     vi.useFakeTimers();
     fireEvent.click(complete);
 
-    expect(screen.queryByRole("status", { name: "Loading Home tasks" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: "Loading Home tasks" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("mock-task-7")).toHaveTextContent("completed");
     expect(complete).toBeDisabled();
 
@@ -190,11 +225,15 @@ describe("HomeView", () => {
   });
 
   it("restores a task and reports a failed completion", async () => {
-    vi.mocked(tasksRepo.completeTask).mockRejectedValue(new Error("write failed"));
+    vi.mocked(tasksRepo.completeTask).mockRejectedValue(
+      new Error("write failed"),
+    );
     renderHome();
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Complete Write implementation plan" }),
+      await screen.findByRole("button", {
+        name: "Complete Write implementation plan",
+      }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't update Write implementation plan. Try again.",
@@ -214,11 +253,18 @@ describe("HomeView", () => {
     renderHome();
     await screen.findByText("Write implementation plan");
 
-    fireEvent.click(screen.getByRole("button", { name: "Simulate quick task" }));
-    expect(screen.queryByRole("status", { name: "Loading Home tasks" })).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Simulate quick task" }),
+    );
+    expect(
+      screen.queryByRole("status", { name: "Loading Home tasks" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("Write implementation plan")).toBeInTheDocument();
 
-    resolveRefresh?.([{ ...todayTask, id: 8, title: "New quick task" }, todayTask]);
+    resolveRefresh?.([
+      { ...todayTask, id: 8, title: "New quick task" },
+      todayTask,
+    ]);
     expect(await screen.findByText("New quick task")).toBeInTheDocument();
   });
 
@@ -228,8 +274,14 @@ describe("HomeView", () => {
     const onOpenNote = vi.fn();
     renderHome({ onOpenTask, onOpenGoal, onOpenNote });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open Write implementation plan" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open mocked reminder" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Open Write implementation plan",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open mocked reminder" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Open mocked goal" }));
     fireEvent.click(screen.getByRole("button", { name: "Open mocked note" }));
 

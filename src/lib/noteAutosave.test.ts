@@ -12,7 +12,11 @@ describe("createNoteAutosaveController", () => {
     controller.schedule({ noteId: 1, title: "Latest", content: "b" });
     await vi.advanceTimersByTimeAsync(1000);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith({ noteId: 1, title: "Latest", content: "b" });
+    expect(save).toHaveBeenCalledWith({
+      noteId: 1,
+      title: "Latest",
+      content: "b",
+    });
   });
 
   it("flushes pending content before the delay", async () => {
@@ -21,14 +25,23 @@ describe("createNoteAutosaveController", () => {
     const controller = createNoteAutosaveController(save, 1000);
     controller.schedule({ noteId: 1, title: "Draft", content: "unsaved" });
     await controller.flush();
-    expect(save).toHaveBeenCalledWith({ noteId: 1, title: "Draft", content: "unsaved" });
+    expect(save).toHaveBeenCalledWith({
+      noteId: 1,
+      title: "Draft",
+      content: "unsaved",
+    });
     await vi.advanceTimersByTimeAsync(1000);
     expect(save).toHaveBeenCalledTimes(1);
   });
 
   it("does not clear a newer snapshot while an older save is in flight", async () => {
     let release!: () => void;
-    const save = vi.fn().mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+    const save = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
     const controller = createNoteAutosaveController(save, 1000);
     controller.schedule({ noteId: 1, title: "First", content: "a" });
     const firstFlush = controller.flush();
@@ -40,7 +53,11 @@ describe("createNoteAutosaveController", () => {
     await Promise.resolve(); // let queue chain call save()
     release();
     await secondFlush;
-    expect(save).toHaveBeenNthCalledWith(2, { noteId: 1, title: "Second", content: "b" });
+    expect(save).toHaveBeenNthCalledWith(2, {
+      noteId: 1,
+      title: "Second",
+      content: "b",
+    });
   });
 
   it("flushes and disposes without scheduling another timer", async () => {
@@ -65,12 +82,19 @@ describe("createNoteAutosaveController", () => {
 
   it("waits for an in-flight save before cancellation resolves", async () => {
     let release!: () => void;
-    const save = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    const save = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
     const controller = createNoteAutosaveController(save, 1000);
     controller.schedule({ noteId: 7, title: "Saving", content: "Body" });
     const flush = controller.flush();
     let cancelled = false;
-    const cancel = controller.cancel(7).then(() => { cancelled = true; });
+    const cancel = controller.cancel(7).then(() => {
+      cancelled = true;
+    });
 
     await Promise.resolve();
     expect(cancelled).toBe(false);
@@ -89,11 +113,16 @@ describe("createNoteAutosaveController", () => {
     await controller.cancel(7);
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(save).toHaveBeenCalledWith({ noteId: 8, title: "Keep", content: "Body" });
+    expect(save).toHaveBeenCalledWith({
+      noteId: 8,
+      title: "Keep",
+      content: "Body",
+    });
   });
 
   it("retains a failed snapshot so retry writes the same snapshot", async () => {
-    const save = vi.fn()
+    const save = vi
+      .fn()
       .mockRejectedValueOnce(new Error("disk full"))
       .mockResolvedValueOnce(undefined);
     const controller = createNoteAutosaveController(save, 1000);
@@ -109,8 +138,14 @@ describe("createNoteAutosaveController", () => {
 
   it("retries the newer scheduled snapshot instead of overwriting it with an older failure", async () => {
     let rejectFirst!: (error: Error) => void;
-    const save = vi.fn()
-      .mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectFirst = reject; }))
+    const save = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      )
       .mockResolvedValueOnce(undefined);
     const controller = createNoteAutosaveController(save, 1000);
     controller.schedule({ noteId: 1, title: "Old", content: "a" });
@@ -122,6 +157,10 @@ describe("createNoteAutosaveController", () => {
 
     await controller.retry();
 
-    expect(save).toHaveBeenLastCalledWith({ noteId: 1, title: "New", content: "b" });
+    expect(save).toHaveBeenLastCalledWith({
+      noteId: 1,
+      title: "New",
+      content: "b",
+    });
   });
 });

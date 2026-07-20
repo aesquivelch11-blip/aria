@@ -3,7 +3,11 @@ export function cn(...classes: (string | undefined | false | null)[]): string {
 }
 
 export function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(date);
 }
 
 export function getGreeting(date: Date = new Date()): string {

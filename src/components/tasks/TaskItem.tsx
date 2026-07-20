@@ -1,8 +1,8 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { cn } from "../../lib/utils";
-import { addLocalDays, formatLocalDateKey } from "../../lib/dateTime";
-import { Check, Calendar } from "lucide-react";
+import { Calendar, Check } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { Task } from "../../db/types";
+import { addLocalDays, formatLocalDateKey } from "../../lib/dateTime";
+import { cn } from "../../lib/utils";
 
 interface TaskItemProps {
   task: Task;
@@ -14,7 +14,10 @@ interface TaskItemProps {
   dragHandle?: ReactNode;
 }
 
-function formatDueDate(dueDate: string | null, dueTime: string | null): { label: string; isOverdue: boolean; isToday: boolean } {
+function formatDueDate(
+  dueDate: string | null,
+  dueTime: string | null,
+): { label: string; isOverdue: boolean; isToday: boolean } {
   if (!dueDate) return { label: "", isOverdue: false, isToday: false };
   const now = new Date();
   const today = formatLocalDateKey(now);
@@ -26,7 +29,7 @@ function formatDueDate(dueDate: string | null, dueTime: string | null): { label:
   if (dueDate === today) label = "Today";
   else if (dueDate === tomorrow) label = "Tomorrow";
   else {
-    const d = new Date(dueDate + "T00:00:00");
+    const d = new Date(`${dueDate}T00:00:00`);
     label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
   if (dueTime) {
@@ -37,7 +40,12 @@ function formatDueDate(dueDate: string | null, dueTime: string | null): { label:
 }
 
 function parseTags(tags: string): string[] {
-  try { const parsed = JSON.parse(tags); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+  try {
+    const parsed = JSON.parse(tags);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 export function TaskItem({
@@ -87,7 +95,12 @@ export function TaskItem({
           )}
         >
           {isCompleted && (
-            <Check className="motion-task-check-enter" aria-hidden="true" size={12} strokeWidth={3} />
+            <Check
+              className="motion-task-check-enter"
+              aria-hidden="true"
+              size={12}
+              strokeWidth={3}
+            />
           )}
         </span>
       </button>
@@ -113,7 +126,9 @@ export function TaskItem({
               <span
                 className={cn(
                   "inline-flex items-center gap-1 text-xs",
-                  dueInfo.isOverdue && !isCompleted ? "text-warning" : "text-text-tertiary",
+                  dueInfo.isOverdue && !isCompleted
+                    ? "text-warning"
+                    : "text-text-tertiary",
                 )}
               >
                 <Calendar aria-hidden="true" size={12} strokeWidth={1.5} />

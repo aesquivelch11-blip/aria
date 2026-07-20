@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import * as metaRepo from "../../db/repositories/meta";
 import * as tasksRepo from "../../db/repositories/tasks";
 import { formatLocalDateKey } from "../../lib/dateTime";
@@ -73,7 +73,11 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
 
   if (loading) {
     return (
-      <section role="status" aria-label="Loading reminders" className="space-y-3 py-2">
+      <section
+        role="status"
+        aria-label="Loading reminders"
+        className="space-y-3 py-2"
+      >
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-12 w-full" />
       </section>
@@ -97,7 +101,12 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
     <Card variant="plain">
       <CardTitle>
         <span className="flex items-center gap-2">
-          <Bell aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
+          <Bell
+            aria-hidden="true"
+            size={18}
+            strokeWidth={1.5}
+            className="text-accent"
+          />
           Upcoming reminders
         </span>
       </CardTitle>

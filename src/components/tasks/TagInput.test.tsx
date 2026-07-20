@@ -53,9 +53,15 @@ describe("TagInput", () => {
     expect(onChange).toHaveBeenCalledWith(["focus"]);
 
     rerender(
-      <TagInput value={["focus"]} onChange={onChange} suggestions={["focus"]} />,
+      <TagInput
+        value={["focus"]}
+        onChange={onChange}
+        suggestions={["focus"]}
+      />,
     );
-    expect(screen.getByRole("button", { name: "Remove tag focus" })).toHaveClass(
+    expect(
+      screen.getByRole("button", { name: "Remove tag focus" }),
+    ).toHaveClass(
       "transition-colors",
       "duration-[var(--motion-duration-base)]",
       "pressable",

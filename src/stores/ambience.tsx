@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 export type AmbienceMode = "off" | "rain";
 
@@ -7,7 +13,9 @@ interface AmbienceContextValue {
   setMode: (m: AmbienceMode) => void;
 }
 
-const AmbienceContext = createContext<AmbienceContextValue | undefined>(undefined);
+const AmbienceContext = createContext<AmbienceContextValue | undefined>(
+  undefined,
+);
 
 export function AmbienceProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<AmbienceMode>(() => {

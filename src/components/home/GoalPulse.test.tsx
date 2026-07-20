@@ -35,7 +35,9 @@ describe("GoalPulse", () => {
   });
 
   it("reserves a named status region while goals load", () => {
-    vi.mocked(bigGoalsRepo.getAllBigGoals).mockReturnValue(new Promise(() => {}));
+    vi.mocked(bigGoalsRepo.getAllBigGoals).mockReturnValue(
+      new Promise(() => {}),
+    );
     render(<GoalPulse />);
     expect(screen.getByRole("status")).toHaveAccessibleName("Loading goals");
   });
@@ -45,7 +47,9 @@ describe("GoalPulse", () => {
     render(<GoalPulse onOpenGoal={onOpenGoal} />);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Open goal Build durable strength" }),
+      await screen.findByRole("button", {
+        name: "Open goal Build durable strength",
+      }),
     );
     expect(onOpenGoal).toHaveBeenCalledWith(4);
     expect(screen.getByRole("heading", { name: "Goals" })).toBeInTheDocument();
@@ -58,8 +62,12 @@ describe("GoalPulse", () => {
       .mockResolvedValueOnce([goal]);
     render(<GoalPulse />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load goals.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't load goals.",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Build durable strength")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Build durable strength"),
+    ).toBeInTheDocument();
   });
 });

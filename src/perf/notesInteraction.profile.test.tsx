@@ -85,10 +85,7 @@ describe("NotesView renderer profile", () => {
       name: "Search notes",
     });
 
-    for (const value of Array.from(
-      { length: 20 },
-      (_, i) => `note ${i}`,
-    )) {
+    for (const value of Array.from({ length: 20 }, (_, i) => `note ${i}`)) {
       fireEvent.change(input, { target: { value: value.slice(-1) } });
     }
 

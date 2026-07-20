@@ -12,11 +12,11 @@ async function assertManifest() {
   try {
     manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   } catch {
-    throw new Error("dist/.vite/manifest.json missing — run npm run build first");
+    throw new Error(
+      "dist/.vite/manifest.json missing — run npm run build first",
+    );
   }
-  const entries = Object.values(manifest).filter(
-    (entry) => entry.isEntry,
-  );
+  const entries = Object.values(manifest).filter((entry) => entry.isEntry);
   const report = [];
   for (const [name, cap] of Object.entries(BUDGETS)) {
     const entry = entries.find((item) => item.name === name);

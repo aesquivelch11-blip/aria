@@ -24,7 +24,9 @@ export function NoteList({
           preview={note.preview}
           updatedAt={note.updated_at}
           isActive={note.id === activeId}
-          projectName={note.project_id == null ? undefined : projectNames[note.project_id]}
+          projectName={
+            note.project_id == null ? undefined : projectNames[note.project_id]
+          }
           onSelect={onSelect}
         />
       ))}

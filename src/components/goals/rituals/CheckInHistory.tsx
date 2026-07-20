@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
-import type { CheckIn } from "../../../db/types";
+import { useCallback, useEffect, useState } from "react";
 import * as checkInsRepo from "../../../db/repositories/check_ins";
+import type { CheckIn } from "../../../db/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { IconButton } from "../../ui/IconButton";
 import { LoadErrorNotice } from "../../ui/LoadErrorNotice";
@@ -27,7 +27,9 @@ export function CheckInHistory() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   if (error && checkIns.length === 0) {
     return <LoadErrorNotice message={error} onRetry={() => void load()} />;
@@ -36,18 +38,33 @@ export function CheckInHistory() {
 
   return (
     <section aria-labelledby="check-in-history" className="space-y-2">
-      <h3 id="check-in-history" className="text-lg font-semibold text-text">Saved reflections</h3>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <h3 id="check-in-history" className="text-lg font-semibold text-text">
+        Saved reflections
+      </h3>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       <div className="space-y-2">
         {checkIns.map((checkIn) => (
-          <div key={checkIn.id} className="flex items-start gap-3 rounded-button border border-border bg-surface p-3">
+          <div
+            key={checkIn.id}
+            className="flex items-start gap-3 rounded-button border border-border bg-surface p-3"
+          >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-text">{TYPE_LABEL[checkIn.type]}</span>
-                <span className="text-xs text-text-tertiary">{checkIn.date}</span>
+                <span className="text-sm font-medium text-text">
+                  {TYPE_LABEL[checkIn.type]}
+                </span>
+                <span className="text-xs text-text-tertiary">
+                  {checkIn.date}
+                </span>
               </div>
               <p className="mt-1 truncate text-xs text-text-secondary">
-                {checkIn.content_markdown.replace(/[#*`>\-]/g, "").slice(0, 100)}
+                {checkIn.content_markdown
+                  .replace(/[#*`>\-]/g, "")
+                  .slice(0, 100)}
               </p>
             </div>
             <IconButton

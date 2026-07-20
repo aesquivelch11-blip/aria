@@ -6,7 +6,7 @@ describe("HighlightedSnippet", () => {
   it("renders highlights as <mark> elements and escapes HTML", () => {
     render(
       <HighlightedSnippet
-        snippet={'<img src=x onerror=alert(1)> \u0001milk\u0002'}
+        snippet={"<img src=x onerror=alert(1)> \u0001milk\u0002"}
       />,
     );
     expect(screen.getByText("milk").tagName).toBe("MARK");

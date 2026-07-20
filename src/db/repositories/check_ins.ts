@@ -5,14 +5,17 @@ export async function createCheckIn(input: CheckInInput): Promise<number> {
   const db = await getDb();
   const result = await db.execute(
     "INSERT INTO check_ins (type, date, content_markdown) VALUES ($1, $2, $3)",
-    [input.type, input.date, input.content_markdown]
+    [input.type, input.date, input.content_markdown],
   );
   return (result as any).lastInsertId;
 }
 
 export async function getCheckInsByType(type: string): Promise<CheckIn[]> {
   const db = await getDb();
-  return db.select<CheckIn[]>("SELECT * FROM check_ins WHERE type = $1 ORDER BY date DESC", [type]);
+  return db.select<CheckIn[]>(
+    "SELECT * FROM check_ins WHERE type = $1 ORDER BY date DESC",
+    [type],
+  );
 }
 
 export async function getAllCheckIns(): Promise<CheckIn[]> {

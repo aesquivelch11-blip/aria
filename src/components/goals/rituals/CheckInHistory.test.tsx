@@ -23,8 +23,12 @@ describe("CheckInHistory", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete check-in" }));
     expect(checkInsRepo.deleteCheckIn).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Delete check-in permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete check-in permanently" }),
+    );
 
-    await waitFor(() => expect(checkInsRepo.deleteCheckIn).toHaveBeenCalledWith(12));
+    await waitFor(() =>
+      expect(checkInsRepo.deleteCheckIn).toHaveBeenCalledWith(12),
+    );
   });
 });

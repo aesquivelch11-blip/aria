@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../db/types";
 import { TaskItem } from "./TaskItem";
 
@@ -35,7 +35,9 @@ describe("TaskItem", () => {
       />,
     );
 
-    const completionButton = screen.getByRole("button", { name: "Mark as done" });
+    const completionButton = screen.getByRole("button", {
+      name: "Mark as done",
+    });
     const detailsButton = screen.getByRole("button", {
       name: "Open task: Write accessibility plan",
     });
@@ -92,11 +94,17 @@ describe("TaskItem", () => {
     const onToggleComplete = vi.fn();
     const onClick = vi.fn();
     const { rerender } = render(
-      <TaskItem task={task} onToggleComplete={onToggleComplete} onClick={onClick} />,
+      <TaskItem
+        task={task}
+        onToggleComplete={onToggleComplete}
+        onClick={onClick}
+      />,
     );
 
     const pending = screen.getByRole("button", { name: "Mark as done" });
-    expect(pending.querySelector("span")).not.toHaveClass("motion-task-check-ripple");
+    expect(pending.querySelector("span")).not.toHaveClass(
+      "motion-task-check-ripple",
+    );
 
     rerender(
       <TaskItem
@@ -120,7 +128,9 @@ describe("TaskItem", () => {
     );
 
     const done = screen.getByRole("button", { name: "Mark as not done" });
-    expect(done.querySelector("span")).not.toHaveClass("motion-task-check-ripple");
+    expect(done.querySelector("span")).not.toHaveClass(
+      "motion-task-check-ripple",
+    );
   });
 
   it("renders a drag handle as a sibling of completion and detail actions", () => {
@@ -130,7 +140,10 @@ describe("TaskItem", () => {
         onToggleComplete={vi.fn()}
         onClick={vi.fn()}
         dragHandle={
-          <button type="button" aria-label="Reorder task: Write accessibility plan">
+          <button
+            type="button"
+            aria-label="Reorder task: Write accessibility plan"
+          >
             Reorder
           </button>
         }
@@ -180,7 +193,9 @@ describe("TaskItem", () => {
     expect(row).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("button", { name: "Mark as done" })).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Open task: Write accessibility plan" }),
+      screen.getByRole("button", {
+        name: "Open task: Write accessibility plan",
+      }),
     ).toBeDisabled();
   });
 

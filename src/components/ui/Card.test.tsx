@@ -5,26 +5,46 @@ import { Card, CardTitle } from "./Card";
 describe("Card", () => {
   it("renders panel, plain, and elevated variants", () => {
     const { container, rerender } = render(<Card>Panel</Card>);
-    expect(container.firstElementChild).toHaveClass("border", "border-border", "bg-surface");
+    expect(container.firstElementChild).toHaveClass(
+      "border",
+      "border-border",
+      "bg-surface",
+    );
     expect(container.firstElementChild).not.toHaveClass("shadow-lift");
 
     rerender(<Card variant="plain">Plain</Card>);
     expect(container.firstElementChild).toHaveClass("bg-transparent");
-    expect(container.firstElementChild).not.toHaveClass("border", "shadow-lift");
+    expect(container.firstElementChild).not.toHaveClass(
+      "border",
+      "shadow-lift",
+    );
 
     rerender(<Card variant="elevated">Elevated</Card>);
-    expect(container.firstElementChild).toHaveClass("border", "border-border", "bg-surface-elevated", "shadow-lift");
+    expect(container.firstElementChild).toHaveClass(
+      "border",
+      "border-border",
+      "bg-surface-elevated",
+      "shadow-lift",
+    );
   });
 
   it("supports compact padding", () => {
-    render(<Card padding="compact" data-testid="card">x</Card>);
+    render(
+      <Card padding="compact" data-testid="card">
+        x
+      </Card>,
+    );
     const card = screen.getByTestId("card");
     expect(card).toHaveClass("px-4", "py-3");
     expect(card).not.toHaveClass("p-6");
   });
 
   it("supports no padding", () => {
-    render(<Card padding="none" data-testid="card">x</Card>);
+    render(
+      <Card padding="none" data-testid="card">
+        x
+      </Card>,
+    );
     const card = screen.getByTestId("card");
     expect(card).toHaveClass("p-0");
     expect(card).not.toHaveClass("p-6");

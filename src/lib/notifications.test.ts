@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/plugin-notification", () => ({
   isPermissionGranted: vi.fn(),
@@ -7,7 +7,9 @@ vi.mock("@tauri-apps/plugin-notification", () => ({
 }));
 
 describe("notifications", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it("requestNotificationPermission returns true if already granted", async () => {
     const notif = await import("@tauri-apps/plugin-notification");

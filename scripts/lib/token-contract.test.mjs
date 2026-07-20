@@ -22,7 +22,13 @@ describe("token contract source rules", () => {
   });
 
   it("allows canonical tokens and the rain artwork exception", () => {
-    expect(inspect('<div className="rounded-md bg-accent-surface-selected shadow-lift" />')).toEqual([]);
-    expect(inspect('skyTop: "#141a17",', "src/components/ambience/rainScene.ts")).toEqual([]);
+    expect(
+      inspect(
+        '<div className="rounded-md bg-accent-surface-selected shadow-lift" />',
+      ),
+    ).toEqual([]);
+    expect(
+      inspect('skyTop: "#141a17",', "src/components/ambience/rainScene.ts"),
+    ).toEqual([]);
   });
 });

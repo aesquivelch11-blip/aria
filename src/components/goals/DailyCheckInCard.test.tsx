@@ -18,13 +18,15 @@ const systemWithLevel = {
   level_c: "15 min",
   active: 1 as const,
   created_at: "2026-01-01T00:00:00Z",
-  level_hit: null as 'A' | 'B' | 'C' | null,
+  level_hit: null as "A" | "B" | "C" | null,
 };
 
 describe("DailyCheckInCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(dailySystemsRepo.getActiveDailySystemsWithTodayLevel).mockResolvedValue([systemWithLevel]);
+    vi.mocked(
+      dailySystemsRepo.getActiveDailySystemsWithTodayLevel,
+    ).mockResolvedValue([systemWithLevel]);
     vi.mocked(dailySystemsRepo.logDailyLevel).mockResolvedValue(undefined);
     vi.mocked(dailySystemsRepo.clearDailyLevel).mockResolvedValue(undefined);
   });
@@ -32,14 +34,18 @@ describe("DailyCheckInCard", () => {
   it("orients the ritual and progressively discloses each system", async () => {
     render(<DailyCheckInCard />);
 
-    expect(await screen.findByRole("heading", { name: "Daily check-in" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Daily check-in" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Choose the effort level you completed today."),
     ).toBeInTheDocument();
     const summary = screen.getByText("Write").closest("summary");
     expect(summary).not.toBeNull();
     expect(summary).toHaveTextContent("Not logged");
-    expect(screen.getByRole("group", { name: "Write level" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Write level" }),
+    ).toBeInTheDocument();
   });
 
   it("disables one system while saving and announces success", async () => {
@@ -89,13 +95,17 @@ describe("DailyCheckInCard", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Daily check-in" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Daily check-in" }),
+      ).toBeInTheDocument();
     });
   });
 
   it("loads all systems and today's levels in one select", async () => {
     render(<DailyCheckInCard />);
     await screen.findByRole("heading", { name: "Daily check-in" });
-    expect(dailySystemsRepo.getActiveDailySystemsWithTodayLevel).toHaveBeenCalledTimes(1);
+    expect(
+      dailySystemsRepo.getActiveDailySystemsWithTodayLevel,
+    ).toHaveBeenCalledTimes(1);
   });
 });

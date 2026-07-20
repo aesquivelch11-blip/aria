@@ -3,7 +3,8 @@ import { cn } from "../../lib/utils";
 type IconButtonVariant = "ghost" | "danger";
 type IconButtonSize = "sm" | "md";
 
-interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface IconButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   icon: React.ReactNode;
   variant?: IconButtonVariant;

@@ -20,7 +20,9 @@ export function IntentionLine() {
           ? (JSON.parse(value) as { date?: unknown; text?: unknown })
           : null;
         const text =
-          data?.date === today && typeof data.text === "string" ? data.text : "";
+          data?.date === today && typeof data.text === "string"
+            ? data.text
+            : "";
         setIntention(text);
         setLastSaved(text);
       } catch {
@@ -56,7 +58,11 @@ export function IntentionLine() {
 
   if (!loaded) {
     return (
-      <div className="pb-2 text-sm text-text-tertiary" role="status" aria-live="polite">
+      <div
+        className="pb-2 text-sm text-text-tertiary"
+        role="status"
+        aria-live="polite"
+      >
         Loading focus…
       </div>
     );

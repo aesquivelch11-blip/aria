@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { cn } from "../../lib/utils";
 import { ThemeProvider } from "../../stores/theme";
-import { WelcomeStep } from "./steps/WelcomeStep";
-import { ThemeStep } from "./steps/ThemeStep";
-import { MissionsStep } from "./steps/MissionsStep";
 import { CalendarStep } from "./steps/CalendarStep";
 import { HotkeyStep } from "./steps/HotkeyStep";
-import { cn } from "../../lib/utils";
+import { MissionsStep } from "./steps/MissionsStep";
+import { ThemeStep } from "./steps/ThemeStep";
+import { WelcomeStep } from "./steps/WelcomeStep";
 
 interface OnboardingWizardProps {
   onComplete: () => void;
@@ -25,10 +25,13 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           {/* Progress dots */}
           <div className="mb-8 flex justify-center gap-2">
             {STEPS.map((s, i) => (
-              <div key={s} className={cn(
-                "h-2 w-2 rounded-full transition-colors duration-[var(--motion-duration-base)]",
-                i <= step ? "bg-accent" : "bg-border"
-              )} />
+              <div
+                key={s}
+                className={cn(
+                  "h-2 w-2 rounded-full transition-colors duration-[var(--motion-duration-base)]",
+                  i <= step ? "bg-accent" : "bg-border",
+                )}
+              />
             ))}
           </div>
 

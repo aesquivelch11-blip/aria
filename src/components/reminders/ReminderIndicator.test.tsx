@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Task } from "../../db/types";
 import * as metaRepo from "../../db/repositories/meta";
 import * as tasksRepo from "../../db/repositories/tasks";
+import type { Task } from "../../db/types";
 import { ReminderIndicator } from "./ReminderIndicator";
 
 vi.mock("../../db/repositories/meta", () => ({ getMeta: vi.fn() }));
@@ -32,13 +32,19 @@ const reminder: Task = {
   recurrence_source_task_id: null,
 };
 
-const reminderPreview = { id: 12, title: "Leave for appointment", reminder_at: "2026-07-18T12:30:00.000Z" };
+const reminderPreview = {
+  id: 12,
+  title: "Leave for appointment",
+  reminder_at: "2026-07-18T12:30:00.000Z",
+};
 
 describe("ReminderIndicator", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(metaRepo.getMeta).mockResolvedValue("true");
-    vi.mocked(tasksRepo.getDueReminderPreview).mockResolvedValue([reminderPreview]);
+    vi.mocked(tasksRepo.getDueReminderPreview).mockResolvedValue([
+      reminderPreview,
+    ]);
     vi.mocked(tasksRepo.getDueReminderCount).mockResolvedValue(1);
   });
 
@@ -56,7 +62,9 @@ describe("ReminderIndicator", () => {
     render(<ReminderIndicator onOpenTask={onOpenTask} />);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Open reminder Leave for appointment" }),
+      await screen.findByRole("button", {
+        name: "Open reminder Leave for appointment",
+      }),
     );
     expect(onOpenTask).toHaveBeenCalledWith(12);
     vi.useRealTimers();
@@ -74,7 +82,9 @@ describe("ReminderIndicator", () => {
       "Couldn't load upcoming reminders.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Leave for appointment")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Leave for appointment"),
+    ).toBeInTheDocument();
     vi.useRealTimers();
   });
 

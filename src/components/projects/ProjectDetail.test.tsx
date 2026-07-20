@@ -1,4 +1,10 @@
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import * as tasksRepo from "../../db/repositories/tasks";
 import type { Task } from "../../db/types";
@@ -79,7 +85,13 @@ vi.mock("../../db/repositories/notes", () => ({
   ]),
 }));
 
-const project = { id: 1, name: "Test", description: "", goal_id: null, created_at: "2026-01-01T00:00:00Z" };
+const project = {
+  id: 1,
+  name: "Test",
+  description: "",
+  goal_id: null,
+  created_at: "2026-01-01T00:00:00Z",
+};
 const baseProps = {
   project,
   goals: [] as { id: number; title: string }[],
@@ -120,8 +132,12 @@ describe("ProjectDetail actions", () => {
 describe("ProjectDetail view toggle ARIA", () => {
   it("has accessible names 'List view' and 'Kanban view'", async () => {
     await renderDetail();
-    expect(screen.getByRole("button", { name: "List view" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Kanban view" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "List view" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Kanban view" }),
+    ).toBeInTheDocument();
   });
 
   it("sets aria-pressed true only on the active view mode", async () => {
@@ -142,7 +158,9 @@ describe("ProjectDetail view toggle ARIA", () => {
 it("renders linked notes and opens the exact note", async () => {
   await renderDetail();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Open note Project brief" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open note Project brief" }),
+  );
 
   expect(baseProps.onOpenNote).toHaveBeenCalledWith(44);
 });
@@ -160,20 +178,25 @@ it("confirms deletion of the task being edited", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
   expect(tasksRepo.deleteTask).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete task permanently" }));
-  await waitFor(() =>
-    expect(tasksRepo.deleteTask).toHaveBeenCalledWith(10),
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete task permanently" }),
   );
+  await waitFor(() => expect(tasksRepo.deleteTask).toHaveBeenCalledWith(10));
 });
 
 it("shows the shared empty state when the project has no tasks", async () => {
   await renderDetail();
   expect(screen.getByText("No tasks yet")).toBeInTheDocument();
-  expect(screen.getByText("Add the first task to start shaping this project.")).toBeInTheDocument();
+  expect(
+    screen.getByText("Add the first task to start shaping this project."),
+  ).toBeInTheDocument();
 });
 
 it("renders the project description in the header", async () => {
-  await renderDetail({ ...baseProps, project: { ...project, description: "Ship the MVP" } });
+  await renderDetail({
+    ...baseProps,
+    project: { ...project, description: "Ship the MVP" },
+  });
   expect(screen.getByText("Ship the MVP")).toBeInTheDocument();
 });
 
@@ -181,11 +204,15 @@ it("persists a project reorder with one batch repository call", async () => {
   const task1: Task = { ...sampleTask, id: 1, sort_order: 0 };
   const task2: Task = { ...sampleTask, id: 2, sort_order: 1, title: "Task 2" };
   const task3: Task = { ...sampleTask, id: 3, sort_order: 2, title: "Task 3" };
-  vi.mocked(tasksRepo.getTasksByProject).mockResolvedValueOnce([task1, task2, task3]);
+  vi.mocked(tasksRepo.getTasksByProject).mockResolvedValueOnce([
+    task1,
+    task2,
+    task3,
+  ]);
 
   await renderDetail();
   await act(async () => {
-    await taskListOnReorder!([task3, task1, task2]);
+    await taskListOnReorder?.([task3, task1, task2]);
   });
 
   expect(tasksRepo.updateTaskOrder).toHaveBeenCalledWith([3, 1, 2]);

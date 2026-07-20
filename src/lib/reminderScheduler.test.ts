@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../db/repositories/tasks", () => ({
   getDueReminders: vi.fn(),
@@ -12,13 +12,19 @@ vi.mock("./notifications", () => ({
 }));
 
 describe("reminderScheduler", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it("marks sent only for sent deliveries, not permission-denied or failed", async () => {
     const tasksRepo = await import("../db/repositories/tasks");
     const notif = await import("./notifications");
     vi.mocked(tasksRepo.getDueReminders).mockResolvedValue([
-      { id: 1, title: "No permission", reminder_at: "2026-07-13T10:00:00" } as any,
+      {
+        id: 1,
+        title: "No permission",
+        reminder_at: "2026-07-13T10:00:00",
+      } as any,
     ]);
     vi.mocked(tasksRepo.claimDueReminder).mockResolvedValue(true);
     vi.mocked(notif.sendTaskReminder).mockResolvedValue("permission-denied");
@@ -34,7 +40,10 @@ describe("reminderScheduler", () => {
     const tasksRepo = await import("../db/repositories/tasks");
     const notif = await import("./notifications");
     vi.mocked(tasksRepo.getDueReminders).mockResolvedValue([
-      { id: 1, title: "Call mom", reminder_at: "2026-07-13T10:00:00" as any,
+      {
+        id: 1,
+        title: "Call mom",
+        reminder_at: "2026-07-13T10:00:00" as any,
       } as any,
     ]);
     vi.mocked(tasksRepo.claimDueReminder).mockResolvedValue(true);
@@ -43,7 +52,10 @@ describe("reminderScheduler", () => {
     const { checkAndSendReminders } = await import("./reminderScheduler");
     await checkAndSendReminders();
 
-    expect(tasksRepo.claimDueReminder).toHaveBeenCalledWith(1, expect.any(String));
+    expect(tasksRepo.claimDueReminder).toHaveBeenCalledWith(
+      1,
+      expect.any(String),
+    );
     expect(notif.sendTaskReminder).toHaveBeenCalledWith("Call mom");
     expect(tasksRepo.resetReminderClaim).not.toHaveBeenCalled();
   });
@@ -85,7 +97,9 @@ describe("reminderScheduler", () => {
     vi.mocked(tasksRepo.getDueReminders).mockResolvedValue([
       { id: 1, title: "Reminder", reminder_at: "2026-07-13T10:00:00" } as any,
     ]);
-    vi.mocked(tasksRepo.claimDueReminder).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    vi.mocked(tasksRepo.claimDueReminder)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
 
     const { checkAndSendReminders } = await import("./reminderScheduler");
     await Promise.all([checkAndSendReminders(), checkAndSendReminders()]);

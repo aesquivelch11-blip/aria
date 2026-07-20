@@ -95,7 +95,11 @@ function drawFir(
   }
 }
 
-function buildBackdrop(width: number, height: number, p: ScenePalette): HTMLCanvasElement {
+function buildBackdrop(
+  width: number,
+  height: number,
+  p: ScenePalette,
+): HTMLCanvasElement {
   const backdrop = document.createElement("canvas");
   backdrop.width = width;
   backdrop.height = height;
@@ -116,7 +120,10 @@ function buildBackdrop(width: number, height: number, p: ScenePalette): HTMLCanv
   ctx.beginPath();
   ctx.moveTo(0, horizon);
   for (let x = 0; x <= width; x += 16) {
-    ctx.lineTo(x, horizon - 12 - 9 * Math.sin(x / 170) - 5 * Math.sin(x / 53 + 2));
+    ctx.lineTo(
+      x,
+      horizon - 12 - 9 * Math.sin(x / 170) - 5 * Math.sin(x / 53 + 2),
+    );
   }
   ctx.lineTo(width, height);
   ctx.lineTo(0, height);
@@ -136,7 +143,13 @@ function buildBackdrop(width: number, height: number, p: ScenePalette): HTMLCanv
 
   // Near firs rising from the bottom edge
   for (let x = -20; x < width + 40; x += 26 + rand() * 34) {
-    drawFir(ctx, x, height + 30, height * 0.34 + rand() * height * 0.14, p.nearTrees);
+    drawFir(
+      ctx,
+      x,
+      height + 30,
+      height * 0.34 + rand() * height * 0.14,
+      p.nearTrees,
+    );
   }
 
   // Dim the whole scene toward the app background so it stays behind the work

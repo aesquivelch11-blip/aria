@@ -1,26 +1,32 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Card } from "../components/ui/Card";
-import { Button } from "../components/ui/Button";
-import { IconButton } from "../components/ui/IconButton";
-import { MissionForm, type MissionFormData } from "../components/goals/MissionForm";
-import { MissionCard } from "../components/goals/MissionCard";
-import { BigGoalForm, type BigGoalFormData } from "../components/goals/BigGoalForm";
+import { Compass, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AntiGoalList } from "../components/goals/AntiGoalList";
 import { BigGoalCard } from "../components/goals/BigGoalCard";
-import { Plus, Target, Pencil, Trash2, Compass } from "lucide-react";
+import {
+  BigGoalForm,
+  type BigGoalFormData,
+} from "../components/goals/BigGoalForm";
+import { CheckpointList } from "../components/goals/CheckpointList";
+import { MissionCard } from "../components/goals/MissionCard";
+import {
+  MissionForm,
+  type MissionFormData,
+} from "../components/goals/MissionForm";
+import { RitualLauncher } from "../components/goals/rituals/RitualLauncher";
+import { PageContainer, PageHeader } from "../components/layout/PageContainer";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
+import { IconButton } from "../components/ui/IconButton";
+import { InlineForm } from "../components/ui/InlineForm";
+import { SelectInput } from "../components/ui/InputField";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
-import { InlineForm } from "../components/ui/InlineForm";
-import type { Mission, BigGoal } from "../db/types";
-import * as missionsRepo from "../db/repositories/missions";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
 import * as checkpointsRepo from "../db/repositories/checkpoint_goals";
-import { CheckpointList } from "../components/goals/CheckpointList";
-import { AntiGoalList } from "../components/goals/AntiGoalList";
-import { RitualLauncher } from "../components/goals/rituals/RitualLauncher";
-import { ConfirmDialog } from "../components/ui/ConfirmDialog";
-import { PageContainer, PageHeader } from "../components/layout/PageContainer";
-import { SelectInput } from "../components/ui/InputField";
+import * as missionsRepo from "../db/repositories/missions";
+import type { BigGoal, Mission } from "../db/types";
 
 export interface GoalSearchTarget {
   type: "mission" | "goal" | "checkpoint";
@@ -43,7 +49,9 @@ export function GoalsView({
   onInitialTargetHandled?: () => void;
 } = {}) {
   const [missions, setMissions] = useState<MissionSummary[]>([]);
-  const [selectedMission, setSelectedMission] = useState<MissionSummary | null>(null);
+  const [selectedMission, setSelectedMission] = useState<MissionSummary | null>(
+    null,
+  );
   const [bigGoals, setBigGoals] = useState<GoalSummary[]>([]);
   const [showMissionForm, setShowMissionForm] = useState(false);
   const [editingMission, setEditingMission] = useState<Mission | null>(null);
@@ -54,40 +62,48 @@ export function GoalsView({
   const [missionLoadError, setMissionLoadError] = useState<string | null>(null);
   const [goalLoadError, setGoalLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [missionPendingDelete, setMissionPendingDelete] = useState<Mission | null>(null);
+  const [missionPendingDelete, setMissionPendingDelete] =
+    useState<Mission | null>(null);
   const [missionDeleteBusy, setMissionDeleteBusy] = useState(false);
-  const [goalPendingDelete, setGoalPendingDelete] = useState<GoalSummary | null>(null);
+  const [goalPendingDelete, setGoalPendingDelete] =
+    useState<GoalSummary | null>(null);
   const [goalDeleteBusy, setGoalDeleteBusy] = useState(false);
   const [goalLoading, setGoalLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const goalRequestIdRef = useRef(0);
 
-  const loadMissions = useCallback(async (
-    preferredMissionId?: number,
-  ): Promise<MissionSummary[] | null> => {
-    setMissionLoadError(null);
-    try {
-      const nextMissions = await missionsRepo.getMissionsWithGoalCount();
-      setMissions(nextMissions);
-      setSelectedMission((current) => {
-        const preferred = preferredMissionId == null
-          ? null
-          : nextMissions.find((mission) => mission.id === preferredMissionId) ?? null;
-        if (preferred) return preferred;
-        if (current) {
-          const preserved = nextMissions.find((mission) => mission.id === current.id);
-          if (preserved) return preserved;
-        }
-        return nextMissions[0] ?? null;
-      });
-      return nextMissions;
-    } catch {
-      setMissionLoadError("Couldn't load goals.");
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadMissions = useCallback(
+    async (preferredMissionId?: number): Promise<MissionSummary[] | null> => {
+      setMissionLoadError(null);
+      try {
+        const nextMissions = await missionsRepo.getMissionsWithGoalCount();
+        setMissions(nextMissions);
+        setSelectedMission((current) => {
+          const preferred =
+            preferredMissionId == null
+              ? null
+              : (nextMissions.find(
+                  (mission) => mission.id === preferredMissionId,
+                ) ?? null);
+          if (preferred) return preferred;
+          if (current) {
+            const preserved = nextMissions.find(
+              (mission) => mission.id === current.id,
+            );
+            if (preserved) return preserved;
+          }
+          return nextMissions[0] ?? null;
+        });
+        return nextMissions;
+      } catch {
+        setMissionLoadError("Couldn't load goals.");
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   const loadBigGoals = useCallback(async (mission: MissionSummary | null) => {
     const requestId = ++goalRequestIdRef.current;
@@ -112,8 +128,12 @@ export function GoalsView({
     }
   }, []);
 
-  useEffect(() => { void loadMissions(); }, [loadMissions]);
-  useEffect(() => { void loadBigGoals(selectedMission); }, [loadBigGoals, selectedMission]);
+  useEffect(() => {
+    void loadMissions();
+  }, [loadMissions]);
+  useEffect(() => {
+    void loadBigGoals(selectedMission);
+  }, [loadBigGoals, selectedMission]);
 
   useEffect(() => {
     if (!statusMessage) return;
@@ -142,8 +162,10 @@ export function GoalsView({
           const goalId =
             initialTarget.type === "goal"
               ? initialTarget.id
-              : (await checkpointsRepo.getCheckpointById(initialTarget.id))?.big_goal_id ?? null;
-          const goal = goalId != null ? await bigGoalsRepo.getBigGoalById(goalId) : null;
+              : ((await checkpointsRepo.getCheckpointById(initialTarget.id))
+                  ?.big_goal_id ?? null);
+          const goal =
+            goalId != null ? await bigGoalsRepo.getBigGoalById(goalId) : null;
           if (goal && !cancelled) {
             const mission = missions.find((m) => m.id === goal.mission_id);
             if (mission) setSelectedMission(mission);
@@ -155,7 +177,9 @@ export function GoalsView({
       }
       if (!cancelled) onInitialTargetHandled?.();
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [loading, initialTarget, missions, onInitialTargetHandled]);
 
   const handleSaveMission = async (data: MissionFormData) => {
@@ -168,20 +192,28 @@ export function GoalsView({
       } else {
         const createdMissionId = await missionsRepo.createMission(data);
         const refreshed = await loadMissions(createdMissionId);
-        const created = refreshed?.find((mission) => mission.id === createdMissionId);
-        setStatusMessage(`Mission created — now planning ${created?.title ?? data.title}.`);
+        const created = refreshed?.find(
+          (mission) => mission.id === createdMissionId,
+        );
+        setStatusMessage(
+          `Mission created — now planning ${created?.title ?? data.title}.`,
+        );
       }
       setShowMissionForm(false);
       setEditingMission(null);
     } catch {
-      setActionError(`Couldn't save ${data.title}. Your changes are still here.`);
+      setActionError(
+        `Couldn't save ${data.title}. Your changes are still here.`,
+      );
     }
   };
 
   const handleSaveGoal = async (data: BigGoalFormData) => {
     setActionError(null);
     try {
-      const moved = Boolean(editingGoal && editingGoal.mission_id !== data.mission_id);
+      const moved = Boolean(
+        editingGoal && editingGoal.mission_id !== data.mission_id,
+      );
       if (editingGoal) {
         await bigGoalsRepo.updateBigGoal(editingGoal.id, data);
       } else {
@@ -196,13 +228,19 @@ export function GoalsView({
       ]);
 
       if (moved) {
-        const destination = missions.find((mission) => mission.id === data.mission_id);
-        setStatusMessage(`Goal moved to ${destination?.title ?? "its new mission"}.`);
+        const destination = missions.find(
+          (mission) => mission.id === data.mission_id,
+        );
+        setStatusMessage(
+          `Goal moved to ${destination?.title ?? "its new mission"}.`,
+        );
       } else {
         setStatusMessage(editingGoal ? "Goal updated." : "Goal created.");
       }
     } catch {
-      setActionError(`Couldn't save ${data.title}. Your changes are still here.`);
+      setActionError(
+        `Couldn't save ${data.title}. Your changes are still here.`,
+      );
     }
   };
 
@@ -217,7 +255,10 @@ export function GoalsView({
         action={
           <Button
             variant="secondary"
-            onClick={() => { setEditingMission(null); setShowMissionForm(true); }}
+            onClick={() => {
+              setEditingMission(null);
+              setShowMissionForm(true);
+            }}
           >
             <Plus aria-hidden="true" size={16} strokeWidth={1.5} /> New Mission
           </Button>
@@ -226,18 +267,26 @@ export function GoalsView({
       <RitualLauncher />
 
       {missionLoadError && (
-        <LoadErrorNotice message={missionLoadError} onRetry={() => void loadMissions()} />
-      )}
-      {!missionLoadError && loading && missions.length === 0 && <SkeletonCard />}
-      {!missionLoadError && !loading && missions.length === 0 && !showMissionForm && (
-        <EmptyState
-          icon={Target}
-          title="Define your directions"
-          description="Missions are the big areas of your life you want to grow. Start with one or two."
-          actionLabel="New mission"
-          onAction={() => setShowMissionForm(true)}
+        <LoadErrorNotice
+          message={missionLoadError}
+          onRetry={() => void loadMissions()}
         />
       )}
+      {!missionLoadError && loading && missions.length === 0 && (
+        <SkeletonCard />
+      )}
+      {!missionLoadError &&
+        !loading &&
+        missions.length === 0 &&
+        !showMissionForm && (
+          <EmptyState
+            icon={Target}
+            title="Define your directions"
+            description="Missions are the big areas of your life you want to grow. Start with one or two."
+            actionLabel="New mission"
+            onAction={() => setShowMissionForm(true)}
+          />
+        )}
 
       <div className="flex flex-col gap-6 desk:flex-row">
         <div className="desk:hidden">
@@ -251,13 +300,17 @@ export function GoalsView({
             id="goals-mission-select"
             value={selectedMission?.id ?? ""}
             onChange={(event) => {
-              const mission = missions.find((item) => item.id === Number(event.target.value));
+              const mission = missions.find(
+                (item) => item.id === Number(event.target.value),
+              );
               if (mission) selectMission(mission);
             }}
             className="focus:border-accent"
           >
             {missions.map((mission) => (
-              <option key={mission.id} value={mission.id}>{mission.title}</option>
+              <option key={mission.id} value={mission.id}>
+                {mission.title}
+              </option>
             ))}
           </SelectInput>
         </div>
@@ -280,21 +333,36 @@ export function GoalsView({
         {/* Big goals for selected mission (right) */}
         <div className="flex-1 space-y-4">
           {actionError && (
-            <p role="alert" className="text-sm text-danger">{actionError}</p>
+            <p role="alert" className="text-sm text-danger">
+              {actionError}
+            </p>
           )}
 
           {statusMessage && (
-            <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-accent">
+            <p
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-sm text-accent"
+            >
               {statusMessage}
             </p>
           )}
 
           {selectedMission && (
-            <section aria-labelledby="selected-mission-title" className="space-y-3">
+            <section
+              aria-labelledby="selected-mission-title"
+              className="space-y-3"
+            >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 max-w-2xl">
                   <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
-                    <Compass aria-hidden="true" size={14} strokeWidth={1.5} className="text-accent" />
+                    <Compass
+                      aria-hidden="true"
+                      size={14}
+                      strokeWidth={1.5}
+                      className="text-accent"
+                    />
                     {selectedMission.category}
                   </span>
                   <h3
@@ -316,10 +384,18 @@ export function GoalsView({
                       setEditingMission(selectedMission);
                       setShowMissionForm(true);
                     }}
-                    icon={<Pencil aria-hidden="true" size={16} strokeWidth={1.5} />}
+                    icon={
+                      <Pencil aria-hidden="true" size={16} strokeWidth={1.5} />
+                    }
                   />
-                  <Button onClick={() => { setEditingGoal(null); setShowGoalForm(true); }}>
-                    <Plus aria-hidden="true" size={14} strokeWidth={1.5} /> New Goal
+                  <Button
+                    onClick={() => {
+                      setEditingGoal(null);
+                      setShowGoalForm(true);
+                    }}
+                  >
+                    <Plus aria-hidden="true" size={14} strokeWidth={1.5} /> New
+                    Goal
                   </Button>
                 </div>
               </div>
@@ -330,23 +406,31 @@ export function GoalsView({
             <InlineForm
               title={editingMission ? "Edit Mission" : "New Mission"}
               closeLabel="Close mission form"
-              onClose={() => { setShowMissionForm(false); setEditingMission(null); }}
+              onClose={() => {
+                setShowMissionForm(false);
+                setEditingMission(null);
+              }}
               headerAction={
                 editingMission && (
                   <Button
                     variant="ghost"
                     className="text-danger"
                     onClick={() => {
-                      const summary = missions.find((mission) => mission.id === editingMission.id);
+                      const summary = missions.find(
+                        (mission) => mission.id === editingMission.id,
+                      );
                       if ((summary?.goal_count ?? 0) > 0) {
-                        setActionError("Move or delete this mission's goals before deleting it. Edit a goal to change its mission.");
+                        setActionError(
+                          "Move or delete this mission's goals before deleting it. Edit a goal to change its mission.",
+                        );
                         return;
                       }
                       setActionError(null);
                       setMissionPendingDelete(editingMission);
                     }}
                   >
-                    <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} /> Delete mission
+                    <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} />{" "}
+                    Delete mission
                   </Button>
                 )
               }
@@ -355,7 +439,10 @@ export function GoalsView({
                 key={editingMission?.id ?? "new"}
                 initial={editingMission}
                 onSave={handleSaveMission}
-                onCancel={() => { setShowMissionForm(false); setEditingMission(null); }}
+                onCancel={() => {
+                  setShowMissionForm(false);
+                  setEditingMission(null);
+                }}
               />
             </InlineForm>
           )}
@@ -364,14 +451,19 @@ export function GoalsView({
             <InlineForm
               title={editingGoal ? "Edit Goal" : "New Goal"}
               closeLabel="Close goal form"
-              onClose={() => { setShowGoalForm(false); setEditingGoal(null); }}
+              onClose={() => {
+                setShowGoalForm(false);
+                setEditingGoal(null);
+              }}
               headerAction={
                 editingGoal && (
                   <Button
                     variant="ghost"
                     className="text-danger"
                     onClick={() => {
-                      const summary = bigGoals.find((goal) => goal.id === editingGoal.id);
+                      const summary = bigGoals.find(
+                        (goal) => goal.id === editingGoal.id,
+                      );
                       if (summary) setGoalPendingDelete(summary);
                     }}
                   >
@@ -385,13 +477,19 @@ export function GoalsView({
                 missions={missions}
                 defaultMissionId={selectedMission?.id ?? null}
                 onSave={handleSaveGoal}
-                onCancel={() => { setShowGoalForm(false); setEditingGoal(null); }}
+                onCancel={() => {
+                  setShowGoalForm(false);
+                  setEditingGoal(null);
+                }}
               />
             </InlineForm>
           )}
 
           {goalLoadError && (
-            <LoadErrorNotice message={goalLoadError} onRetry={() => void loadBigGoals(selectedMission)} />
+            <LoadErrorNotice
+              message={goalLoadError}
+              onRetry={() => void loadBigGoals(selectedMission)}
+            />
           )}
           {goalLoading && selectedMission && (
             <div
@@ -399,57 +497,89 @@ export function GoalsView({
               aria-label={`Loading goals for ${selectedMission.title}`}
               className="space-y-3"
             >
-              <span className="sr-only">Loading goals for {selectedMission.title}.</span>
+              <span className="sr-only">
+                Loading goals for {selectedMission.title}.
+              </span>
               <SkeletonCard />
             </div>
           )}
-          {!goalLoadError && !goalLoading && bigGoals.length === 0 && !showGoalForm && selectedMission && (
-            <p className="py-8 text-center text-text-tertiary">No goals yet for this mission. Add one to get started.</p>
-          )}
-          {!goalLoadError && !goalLoading && bigGoals.map((goal) => {
-            const detailsId = `goal-details-${goal.id}`;
-            const expanded = expandedGoalId === goal.id;
-            return (
-              <section
-                key={goal.id}
-                aria-labelledby={`goal-title-${goal.id}`}
-                className="overflow-hidden rounded-card border border-border bg-surface"
-              >
-                <BigGoalCard
-                  goal={goal}
-                  expanded={expanded}
-                  detailsId={detailsId}
-                  onTogglePlan={() => setExpandedGoalId(expanded ? null : goal.id)}
-                  onEdit={() => { setEditingGoal(goal); setShowGoalForm(true); }}
-                />
-                {expanded && (
-                  <div
-                    id={detailsId}
-                    className="motion-disclosure-enter space-y-6 border-t border-border px-5 py-4"
-                  >
-                    <section aria-labelledby={`goal-checkpoints-${goal.id}`} className="space-y-3">
-                      <div>
-                        <h4 id={`goal-checkpoints-${goal.id}`} className="text-sm font-semibold text-text">
-                          Checkpoints
-                        </h4>
-                        <p className="mt-0.5 text-xs text-text-secondary">Milestones that show the path forward.</p>
-                      </div>
-                      <CheckpointList bigGoalId={goal.id} />
-                    </section>
-                    <section aria-labelledby={`goal-guardrails-${goal.id}`} className="space-y-3">
-                      <div>
-                        <h4 id={`goal-guardrails-${goal.id}`} className="text-sm font-semibold text-text">
-                          Guardrails
-                        </h4>
-                        <p className="mt-0.5 text-xs text-text-secondary">Boundaries that protect what matters while you pursue this goal.</p>
-                      </div>
-                      <AntiGoalList bigGoalId={goal.id} />
-                    </section>
-                  </div>
-                )}
-              </section>
-            );
-          })}
+          {!goalLoadError &&
+            !goalLoading &&
+            bigGoals.length === 0 &&
+            !showGoalForm &&
+            selectedMission && (
+              <p className="py-8 text-center text-text-tertiary">
+                No goals yet for this mission. Add one to get started.
+              </p>
+            )}
+          {!goalLoadError &&
+            !goalLoading &&
+            bigGoals.map((goal) => {
+              const detailsId = `goal-details-${goal.id}`;
+              const expanded = expandedGoalId === goal.id;
+              return (
+                <section
+                  key={goal.id}
+                  aria-labelledby={`goal-title-${goal.id}`}
+                  className="overflow-hidden rounded-card border border-border bg-surface"
+                >
+                  <BigGoalCard
+                    goal={goal}
+                    expanded={expanded}
+                    detailsId={detailsId}
+                    onTogglePlan={() =>
+                      setExpandedGoalId(expanded ? null : goal.id)
+                    }
+                    onEdit={() => {
+                      setEditingGoal(goal);
+                      setShowGoalForm(true);
+                    }}
+                  />
+                  {expanded && (
+                    <div
+                      id={detailsId}
+                      className="motion-disclosure-enter space-y-6 border-t border-border px-5 py-4"
+                    >
+                      <section
+                        aria-labelledby={`goal-checkpoints-${goal.id}`}
+                        className="space-y-3"
+                      >
+                        <div>
+                          <h4
+                            id={`goal-checkpoints-${goal.id}`}
+                            className="text-sm font-semibold text-text"
+                          >
+                            Checkpoints
+                          </h4>
+                          <p className="mt-0.5 text-xs text-text-secondary">
+                            Milestones that show the path forward.
+                          </p>
+                        </div>
+                        <CheckpointList bigGoalId={goal.id} />
+                      </section>
+                      <section
+                        aria-labelledby={`goal-guardrails-${goal.id}`}
+                        className="space-y-3"
+                      >
+                        <div>
+                          <h4
+                            id={`goal-guardrails-${goal.id}`}
+                            className="text-sm font-semibold text-text"
+                          >
+                            Guardrails
+                          </h4>
+                          <p className="mt-0.5 text-xs text-text-secondary">
+                            Boundaries that protect what matters while you
+                            pursue this goal.
+                          </p>
+                        </div>
+                        <AntiGoalList bigGoalId={goal.id} />
+                      </section>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
         </div>
       </div>
       <ConfirmDialog
@@ -495,8 +625,13 @@ export function GoalsView({
             setGoalPendingDelete(null);
             setEditingGoal(null);
             setShowGoalForm(false);
-            setExpandedGoalId((current) => current === goalPendingDelete.id ? null : current);
-            await Promise.all([loadBigGoals(selectedMission), loadMissions(selectedMission?.id)]);
+            setExpandedGoalId((current) =>
+              current === goalPendingDelete.id ? null : current,
+            );
+            await Promise.all([
+              loadBigGoals(selectedMission),
+              loadMissions(selectedMission?.id),
+            ]);
           } catch {
             setGoalPendingDelete(null);
             setActionError("Couldn't delete the goal. Nothing was changed.");

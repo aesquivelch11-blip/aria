@@ -1,11 +1,11 @@
-import { useEffect, useId, useState } from "react";
-import { Button } from "../ui/Button";
-import { InputField, TextInput, TextArea, SelectInput } from "../ui/InputField";
-import { TagInput } from "./TagInput";
-import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
-import { localDateTimeToUtcIso, utcIsoToLocalFields } from "../../lib/dateTime";
-import type { Task } from "../../db/types";
 import { ChevronRight, Trash2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import type { Task } from "../../db/types";
+import { localDateTimeToUtcIso, utcIsoToLocalFields } from "../../lib/dateTime";
+import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
+import { Button } from "../ui/Button";
+import { InputField, SelectInput, TextArea, TextInput } from "../ui/InputField";
+import { TagInput } from "./TagInput";
 
 export interface TaskFormData {
   title: string;
@@ -59,7 +59,8 @@ function parseTaskTags(task: Task | null | undefined): string[] {
   if (!task) return [];
   try {
     const parsed: unknown = JSON.parse(task.tags);
-    return Array.isArray(parsed) && parsed.every((tag) => typeof tag === "string")
+    return Array.isArray(parsed) &&
+      parsed.every((tag) => typeof tag === "string")
       ? parsed
       : [];
   } catch {
@@ -113,7 +114,15 @@ function taskFormDefaults(task: Task | null | undefined): TaskFormDefaults {
   };
 }
 
-export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave, onCancel, onDelete }: TaskFormProps) {
+export function TaskForm({
+  initialTask,
+  projects,
+  goals,
+  tagSuggestions,
+  onSave,
+  onCancel,
+  onDelete,
+}: TaskFormProps) {
   const formId = useId();
   const fieldIds = {
     title: `${formId}-title`,
@@ -164,7 +173,8 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
     recurrenceType,
     recurrenceInterval,
   };
-  const dirty = JSON.stringify(currentSnapshot) !== JSON.stringify(initialSnapshot);
+  const dirty =
+    JSON.stringify(currentSnapshot) !== JSON.stringify(initialSnapshot);
   const { requestDiscard, discardDialog } = useDiscardConfirmation({
     dirty,
     onDiscard: onCancel,
@@ -191,14 +201,17 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
 
     let reminder_at: string | null = null;
     if (reminderDate) {
-      reminder_at = localDateTimeToUtcIso(reminderDate, reminderTime || "09:00");
+      reminder_at = localDateTimeToUtcIso(
+        reminderDate,
+        reminderTime || "09:00",
+      );
     }
 
     let recurrence_rule: string | null = null;
     if (recurrenceType !== "none") {
       recurrence_rule = JSON.stringify({
         type: recurrenceType,
-        interval: parseInt(recurrenceInterval, 10) || 1,
+        interval: Number.parseInt(recurrenceInterval, 10) || 1,
         ...(recurrenceType === "monthly" && dueDate
           ? { anchorDay: Number(dueDate.slice(-2)) }
           : {}),
@@ -210,15 +223,16 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
       notes,
       due_date: dueDate || null,
       due_time: dueTime || null,
-      project_id: projectId ? parseInt(projectId) : null,
-      goal_id: goalId ? parseInt(goalId) : null,
+      project_id: projectId ? Number.parseInt(projectId) : null,
+      goal_id: goalId ? Number.parseInt(goalId) : null,
       reminder_at,
       recurrence_rule,
       tags,
     });
   };
 
-  const pairGridClass = "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]";
+  const pairGridClass =
+    "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]";
 
   return (
     <form
@@ -295,7 +309,10 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
       </button>
 
       {showDetails && (
-        <div id={fieldIds.details} className="space-y-4 motion-disclosure-enter">
+        <div
+          id={fieldIds.details}
+          className="space-y-4 motion-disclosure-enter"
+        >
           <div className={pairGridClass}>
             <InputField id={fieldIds.project} label="Project">
               <SelectInput
@@ -371,13 +388,18 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
               </SelectInput>
             </InputField>
             {recurrenceType !== "none" && (
-              <InputField id={fieldIds.recurrenceInterval} label="Repeat interval">
+              <InputField
+                id={fieldIds.recurrenceInterval}
+                label="Repeat interval"
+              >
                 <TextInput
                   id={fieldIds.recurrenceInterval}
                   type="number"
                   min="1"
                   value={recurrenceInterval}
-                  onChange={(event) => setRecurrenceInterval(event.target.value)}
+                  onChange={(event) =>
+                    setRecurrenceInterval(event.target.value)
+                  }
                 />
               </InputField>
             )}
@@ -388,14 +410,23 @@ export function TaskForm({ initialTask, projects, goals, tagSuggestions, onSave,
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div>
           {initialTask && onDelete && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={onDelete}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-danger"
+              onClick={onDelete}
+            >
               <Trash2 size={14} strokeWidth={1.5} /> Delete task
             </Button>
           )}
         </div>
         <div className="ml-auto flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={requestDiscard}>Cancel</Button>
-          <Button type="submit" disabled={!title.trim()}>Save Task</Button>
+          <Button type="button" variant="ghost" onClick={requestDiscard}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!title.trim()}>
+            Save Task
+          </Button>
         </div>
       </div>
     </form>

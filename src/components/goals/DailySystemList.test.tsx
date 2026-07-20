@@ -14,7 +14,7 @@ vi.mock("../../db/repositories/daily_systems", () => ({
       level_c: "45 min",
       active: 1 as const,
       created_at: "2026-07-16T00:00:00Z",
-      level_hit: null as 'A' | 'B' | 'C' | null,
+      level_hit: null as "A" | "B" | "C" | null,
     },
   ]),
   logDailyLevel: vi.fn(),
@@ -26,20 +26,30 @@ vi.mock("../../db/repositories/daily_systems", () => ({
 describe("DailySystemList deletion", () => {
   it("deletes only after confirmation", async () => {
     render(<DailySystemList checkpointId={3} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete daily system" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete daily system" }),
+    );
     expect(dailySystemsRepo.deleteDailySystem).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete daily system permanently" }));
-    await waitFor(() => expect(dailySystemsRepo.deleteDailySystem).toHaveBeenCalledWith(5));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete daily system permanently" }),
+    );
+    await waitFor(() =>
+      expect(dailySystemsRepo.deleteDailySystem).toHaveBeenCalledWith(5),
+    );
   });
 });
 
 describe("DailySystemList N+1 prevention", () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it("loads one checkpoint's systems and today's levels with one select", async () => {
     render(<DailySystemList checkpointId={3} />);
     await screen.findByText("Walk");
-    expect(dailySystemsRepo.getDailySystemsWithTodayLevel).toHaveBeenCalledTimes(1);
+    expect(
+      dailySystemsRepo.getDailySystemsWithTodayLevel,
+    ).toHaveBeenCalledTimes(1);
   });
 });

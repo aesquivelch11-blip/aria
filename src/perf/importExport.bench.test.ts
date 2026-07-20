@@ -61,8 +61,10 @@ describe("import/export performance", () => {
     mocks.writeTextFile.mockResolvedValue(undefined);
     mockExecute.mockResolvedValue({ rowsAffected: 0 });
     mockSelect.mockImplementation((sql: string) => {
-      if (sql.includes("FROM tasks")) return Promise.resolve(tasks as unknown[]);
-      if (sql.includes("FROM notes")) return Promise.resolve(notes as unknown[]);
+      if (sql.includes("FROM tasks"))
+        return Promise.resolve(tasks as unknown[]);
+      if (sql.includes("FROM notes"))
+        return Promise.resolve(notes as unknown[]);
       return Promise.resolve([{ foreign_keys: 1 }]);
     });
     const backup = JSON.stringify({

@@ -32,7 +32,9 @@ describe("NoteEditor link editor", () => {
     render(<NoteEditor content="hello" onChange={() => {}} />);
     await screen.findByLabelText("Note content");
     fireEvent.mouseDown(screen.getByRole("button", { name: "Edit link" }));
-    fireEvent.change(screen.getByLabelText("Link URL"), { target: { value: "javascript:alert(1)" } });
+    fireEvent.change(screen.getByLabelText("Link URL"), {
+      target: { value: "javascript:alert(1)" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Set" }));
     expect(document.querySelector('[href^="javascript:"]')).toBeNull();
   });

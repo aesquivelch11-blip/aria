@@ -7,7 +7,9 @@ const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 describe("design token source contract", () => {
   it("ships a real Bricolage Grotesque 500 face", () => {
     expect(
-      existsSync(resolve(process.cwd(), "public/fonts/BricolageGrotesque-Medium.woff2")),
+      existsSync(
+        resolve(process.cwd(), "public/fonts/BricolageGrotesque-Medium.woff2"),
+      ),
     ).toBe(true);
     expect(css).toContain('src: url("/fonts/BricolageGrotesque-Medium.woff2")');
     expect(css).toMatch(/font-weight:\s*500/);
@@ -54,7 +56,9 @@ describe("design token source contract", () => {
   });
 
   it("uses logical properties for prose blockquotes", () => {
-    expect(css).toContain("border-inline-start: 3px solid var(--color-accent);");
+    expect(css).toContain(
+      "border-inline-start: 3px solid var(--color-accent);",
+    );
     expect(css).toContain("padding-inline-start: 1rem;");
     expect(css).not.toContain("border-left: 3px");
     expect(css).not.toContain("padding: 0.2rem 0 0.2rem 1rem");

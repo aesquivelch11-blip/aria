@@ -1,6 +1,17 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { readTextFile, readDir, writeTextFile, mkdir, exists } from "@tauri-apps/plugin-fs";
-import { getAllNotes, createNote, getNoteById, updateNote } from "../db/repositories/notes";
+import {
+  exists,
+  mkdir,
+  readDir,
+  readTextFile,
+  writeTextFile,
+} from "@tauri-apps/plugin-fs";
+import {
+  createNote,
+  getAllNotes,
+  getNoteById,
+  updateNote,
+} from "../db/repositories/notes";
 import { getProjectById } from "../db/repositories/projects";
 import type { NoteUpdate } from "../db/types";
 
@@ -53,7 +64,9 @@ export async function exportNotesToFolder(): Promise<number> {
   const used = new Set<string>();
   for (const note of notes) {
     const base = sanitizeFilename(note.title || `note-${note.id}`);
-    const filename = used.has(`${base}.md`) ? `${base}-${note.id}.md` : `${base}.md`;
+    const filename = used.has(`${base}.md`)
+      ? `${base}-${note.id}.md`
+      : `${base}.md`;
     used.add(filename);
     const content = `---
 title: ${note.title || "Untitled"}
@@ -81,12 +94,11 @@ export async function importNotesFromFolder(): Promise<number> {
       const content = await readTextFile(`${selected}/${entry.name}`);
       const parsed = parseFrontmatter(content);
       const title = parsed.title || entry.name.replace(/\.md$/, "");
-      const existing = parsed.ariaId !== null
-        ? await getNoteById(parsed.ariaId)
-        : null;
+      const existing =
+        parsed.ariaId !== null ? await getNoteById(parsed.ariaId) : null;
       let resolvedProjectId: number | null | undefined = parsed.ariaProjectId;
       if (typeof resolvedProjectId === "number") {
-        resolvedProjectId = await getProjectById(resolvedProjectId)
+        resolvedProjectId = (await getProjectById(resolvedProjectId))
           ? resolvedProjectId
           : null;
       }

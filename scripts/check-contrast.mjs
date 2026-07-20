@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import {
-  readThemeTokens,
-  SEMANTIC_COLOR_TOKENS,
-} from "./lib/theme-tokens.mjs";
+import { SEMANTIC_COLOR_TOKENS, readThemeTokens } from "./lib/theme-tokens.mjs";
 
-const css = await readFile(new URL("../src/index.css", import.meta.url), "utf8");
+const css = await readFile(
+  new URL("../src/index.css", import.meta.url),
+  "utf8",
+);
 const minimumTextRatio = 4.5;
 const surfaceTokens = ["bg", "surface", "surface-elevated"];
 const textTokens = [
@@ -51,7 +51,9 @@ for (const token of SEMANTIC_COLOR_TOKENS) {
     `--color-${token}\\s*:\\s*var\\(--${token}\\)\\s*;`,
   );
   if (!mapping.test(css)) {
-    failures.push(`Tailwind mapping missing: --color-${token}: var(--${token});`);
+    failures.push(
+      `Tailwind mapping missing: --color-${token}: var(--${token});`,
+    );
   }
 }
 
@@ -78,7 +80,10 @@ for (const theme of ["light", "dark"]) {
 
   for (const accentToken of ["accent", "accent-hover"]) {
     checkedPairs += 1;
-    const ratio = contrastRatio(tokens["accent-foreground"], tokens[accentToken]);
+    const ratio = contrastRatio(
+      tokens["accent-foreground"],
+      tokens[accentToken],
+    );
     if (ratio < minimumTextRatio) {
       failures.push(
         `${theme}: --accent-foreground on --${accentToken} is ${ratio.toFixed(2)}:1; expected at least ${minimumTextRatio}:1`,
@@ -96,7 +101,9 @@ for (const theme of ["light", "dark"]) {
 }
 
 if (failures.length > 0) {
-  console.error(`Contrast check failed:\n${failures.map((failure) => `- ${failure}`).join("\n")}`);
+  console.error(
+    `Contrast check failed:\n${failures.map((failure) => `- ${failure}`).join("\n")}`,
+  );
   process.exitCode = 1;
 } else {
   console.log(`Contrast check passed: ${checkedPairs} pairs across 2 themes.`);

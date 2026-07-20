@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AntiGoalList } from "./AntiGoalList";
 
 vi.mock("../../db/repositories/anti_goals", () => ({
@@ -50,9 +50,11 @@ describe("AntiGoalList", () => {
       name: /Delete guardrail:/,
     });
     fireEvent.click(deleteButtons[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Delete guardrail permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete guardrail permanently" }),
+    );
     await waitFor(() =>
-      expect(antiGoalsRepo.deleteAntiGoal).toHaveBeenCalledWith(1)
+      expect(antiGoalsRepo.deleteAntiGoal).toHaveBeenCalledWith(1),
     );
   });
 
@@ -70,12 +72,18 @@ describe("AntiGoalList", () => {
 
   it("keeps the anti-goal visible and reports a delete failure", async () => {
     const antiGoalsRepo = await import("../../db/repositories/anti_goals");
-    vi.mocked(antiGoalsRepo.deleteAntiGoal).mockRejectedValueOnce(new Error("locked"));
+    vi.mocked(antiGoalsRepo.deleteAntiGoal).mockRejectedValueOnce(
+      new Error("locked"),
+    );
     render(<AntiGoalList bigGoalId={1} />);
 
-    const deleteButtons = await screen.findAllByRole("button", { name: /Delete guardrail:/ });
+    const deleteButtons = await screen.findAllByRole("button", {
+      name: /Delete guardrail:/,
+    });
     fireEvent.click(deleteButtons[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Delete guardrail permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete guardrail permanently" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't delete the guardrail. Nothing was changed.",

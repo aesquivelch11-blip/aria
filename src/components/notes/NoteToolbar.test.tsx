@@ -94,7 +94,9 @@ describe("NoteToolbar keyboard access", () => {
   it("activates a command when Enter is pressed on a button", () => {
     const editor = createEditor();
     render(<NoteToolbar editor={editor as never} onEditLink={vi.fn()} />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Bold" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Bold" }), {
+      key: "Enter",
+    });
     expect(editor.chainMock.toggleBold).toHaveBeenCalled();
   });
 });

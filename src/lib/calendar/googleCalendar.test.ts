@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as calendarEventsRepo from "../../db/repositories/calendar_events";
+import { localDateBoundsToUtcIso } from "../dateTime";
 import {
   fetchAndCacheEventsForDate,
   getEventsForDate,
   getGoogleCalendarEventsForDate,
 } from "./googleCalendar";
-import * as calendarEventsRepo from "../../db/repositories/calendar_events";
-import { localDateBoundsToUtcIso } from "../dateTime";
 
 const mockInvoke = vi.fn();
 
@@ -30,14 +30,20 @@ vi.mock("../../db/repositories/calendar_events", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
-  vi.mocked(calendarEventsRepo.replaceCacheForDate).mockResolvedValue(undefined);
+  vi.mocked(calendarEventsRepo.replaceCacheForDate).mockResolvedValue(
+    undefined,
+  );
   vi.mocked(calendarEventsRepo.getCachedEventsForDate).mockResolvedValue([]);
-  vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(null);
+  vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
+    null,
+  );
 });
 
 describe("Google Calendar direct exports", () => {
   it("exports a direct date loader rather than a provider object", async () => {
-    await expect(getGoogleCalendarEventsForDate("2026-07-16")).resolves.toMatchObject({ source: "cache" });
+    await expect(
+      getGoogleCalendarEventsForDate("2026-07-16"),
+    ).resolves.toMatchObject({ source: "cache" });
   });
 });
 
@@ -60,7 +66,12 @@ describe("Google Calendar network sync", () => {
     const result = await fetchAndCacheEventsForDate("2026-07-16");
     const expectedBounds = localDateBoundsToUtcIso("2026-07-16");
     expect(mockInvoke).toHaveBeenCalledWith("get_google_calendar_events", {
-      request: { clientId: "test-client-id", timeMin: expectedBounds.timeMin, timeMax: expectedBounds.timeMax, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      request: {
+        clientId: "test-client-id",
+        timeMin: expectedBounds.timeMin,
+        timeMax: expectedBounds.timeMax,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
     });
     expect(result).toEqual({
       events: [
@@ -124,30 +135,36 @@ describe("Google Calendar fallback", () => {
   };
 
   beforeEach(() => {
-    vi.mocked(calendarEventsRepo.getCachedEventsForDate).mockResolvedValue([cachedRow]);
-    vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue({
-      date_key: "2026-07-16",
-      synced_at: "2026-07-16T13:00:00.000Z",
-    });
+    vi.mocked(calendarEventsRepo.getCachedEventsForDate).mockResolvedValue([
+      cachedRow,
+    ]);
+    vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
+      {
+        date_key: "2026-07-16",
+        synced_at: "2026-07-16T13:00:00.000Z",
+      },
+    );
   });
 
   it("labels server/network failure as cached offline data", async () => {
     mockInvoke.mockResolvedValueOnce({ kind: "request-failed", status: 500 });
 
-    await expect(getGoogleCalendarEventsForDate("2026-07-16")).resolves.toEqual({
-      events: [
-        {
-          id: "cached",
-          title: "Cached meeting",
-          startTime: "2026-07-16T09:00:00Z",
-          endTime: "2026-07-16T10:00:00Z",
-          allDay: false,
-        },
-      ],
-      source: "cache",
-      syncedAt: "2026-07-16T13:00:00.000Z",
-      issue: "offline",
-    });
+    await expect(getGoogleCalendarEventsForDate("2026-07-16")).resolves.toEqual(
+      {
+        events: [
+          {
+            id: "cached",
+            title: "Cached meeting",
+            startTime: "2026-07-16T09:00:00Z",
+            endTime: "2026-07-16T10:00:00Z",
+            allDay: false,
+          },
+        ],
+        source: "cache",
+        syncedAt: "2026-07-16T13:00:00.000Z",
+        issue: "offline",
+      },
+    );
   });
 
   it("labels a missing refreshed access token as expired authentication", async () => {
@@ -178,10 +195,12 @@ describe("Google Calendar fallback", () => {
   it("avoids the network when the cached day is fresh", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-16T13:04:00.000Z"));
-    vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue({
-      date_key: "2026-07-16",
-      synced_at: "2026-07-16T13:00:00.000Z",
-    });
+    vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
+      {
+        date_key: "2026-07-16",
+        synced_at: "2026-07-16T13:00:00.000Z",
+      },
+    );
 
     await getEventsForDate("2026-07-16");
 

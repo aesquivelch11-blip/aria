@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Note } from "../../db/types";
 import * as metaRepo from "../../db/repositories/meta";
 import * as notesRepo from "../../db/repositories/notes";
+import type { Note } from "../../db/types";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Skeleton } from "../ui/Skeleton";
@@ -11,7 +11,11 @@ interface RecentNotesCardProps {
 }
 
 function preview(markdown: string): string {
-  return markdown.replace(/[#*`>\-]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
+  return markdown
+    .replace(/[#*`>\-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90);
 }
 
 function updatedLabel(value: string): string {

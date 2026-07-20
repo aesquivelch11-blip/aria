@@ -38,7 +38,9 @@ describe("TaskList drag ownership", () => {
       name: "Reorder task: Write accessibility plan",
     });
     expect(handle).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mark as done" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Mark as done" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
         name: "Open task: Write accessibility plan",
@@ -47,7 +49,10 @@ describe("TaskList drag ownership", () => {
 
     const sortable = handle.closest(".motion-sortable-item");
     expect(sortable).toBeInTheDocument();
-    expect(sortable).not.toHaveAttribute("style", expect.stringContaining("transition"));
+    expect(sortable).not.toHaveAttribute(
+      "style",
+      expect.stringContaining("transition"),
+    );
     expect(handle).toHaveClass("cursor-grab", "pressable", "transition-colors");
   });
 });

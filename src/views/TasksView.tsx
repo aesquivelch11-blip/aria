@@ -1,23 +1,23 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Card } from "../components/ui/Card";
-import { Button } from "../components/ui/Button";
-import { ConfirmDialog } from "../components/ui/ConfirmDialog";
-import { TaskList } from "../components/tasks/TaskList";
-import { TaskForm, type TaskFormData } from "../components/tasks/TaskForm";
-import { TaskFilter, type FilterStatus } from "../components/tasks/TaskFilter";
-import { Plus, X, CheckSquare } from "lucide-react";
-import { formatLocalDateKey } from "../lib/dateTime";
-import { EmptyState } from "../components/ui/EmptyState";
-import { SkeletonCard } from "../components/ui/Skeleton";
-import { InlineForm } from "../components/ui/InlineForm";
+import { CheckSquare, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
-import { Notice } from "../components/ui/Notice";
-import type { Task } from "../db/types";
-import * as tasksRepo from "../db/repositories/tasks";
-import * as projectsRepo from "../db/repositories/projects";
-import * as bigGoalsRepo from "../db/repositories/big_goals";
-import { parseRecurrenceRule, getNextOccurrence } from "../lib/recurrence";
+import { type FilterStatus, TaskFilter } from "../components/tasks/TaskFilter";
+import { TaskForm, type TaskFormData } from "../components/tasks/TaskForm";
+import { TaskList } from "../components/tasks/TaskList";
 import { mergeReorderedTaskGroup } from "../components/tasks/taskOrdering";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { EmptyState } from "../components/ui/EmptyState";
+import { InlineForm } from "../components/ui/InlineForm";
+import { Notice } from "../components/ui/Notice";
+import { SkeletonCard } from "../components/ui/Skeleton";
+import * as bigGoalsRepo from "../db/repositories/big_goals";
+import * as projectsRepo from "../db/repositories/projects";
+import * as tasksRepo from "../db/repositories/tasks";
+import type { Task } from "../db/types";
+import { formatLocalDateKey } from "../lib/dateTime";
+import { getNextOccurrence, parseRecurrenceRule } from "../lib/recurrence";
 
 interface TaskGroup {
   label: string;
@@ -41,7 +41,9 @@ export function TasksView({
   const [filterProject, setFilterProject] = useState("");
   const [showTodayOnly, setShowTodayOnly] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [taskPendingDelete, setTaskPendingDelete] = useState<number | null>(null);
+  const [taskPendingDelete, setTaskPendingDelete] = useState<number | null>(
+    null,
+  );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -53,13 +55,21 @@ export function TasksView({
     } else if (showTodayOnly) {
       const todayTasks = await tasksRepo.getTodaysTasks();
       const overdue = await tasksRepo.getOverdueTasks();
-      allTasks = [...overdue, ...todayTasks.filter((task) => !overdue.some((item) => item.id === task.id))];
+      allTasks = [
+        ...overdue,
+        ...todayTasks.filter(
+          (task) => !overdue.some((item) => item.id === task.id),
+        ),
+      ];
     } else {
       allTasks = await tasksRepo.getAllTasks();
-      if (filterStatus === "active") allTasks = allTasks.filter((task) => task.completed === 0);
+      if (filterStatus === "active")
+        allTasks = allTasks.filter((task) => task.completed === 0);
     }
     if (filterProject) {
-      allTasks = allTasks.filter(t => t.project_id === parseInt(filterProject));
+      allTasks = allTasks.filter(
+        (t) => t.project_id === Number.parseInt(filterProject),
+      );
     }
     setTasks(allTasks);
     setProjects(await projectsRepo.getAllProjects());
@@ -68,7 +78,9 @@ export function TasksView({
     setLoading(false);
   }, [filterStatus, filterProject, showTodayOnly]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handledInitialTaskIdRef = useRef<number | null>(null);
   useEffect(() => {
@@ -76,7 +88,8 @@ export function TasksView({
       loading ||
       initialTaskId == null ||
       handledInitialTaskIdRef.current === initialTaskId
-    ) return;
+    )
+      return;
     handledInitialTaskIdRef.current = initialTaskId;
     let cancelled = false;
     (async () => {
@@ -91,7 +104,9 @@ export function TasksView({
       }
       onInitialTaskHandled?.();
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [loading, initialTaskId, onInitialTaskHandled]);
 
   const handleFilterStatusChange = (nextStatus: FilterStatus) => {
@@ -102,7 +117,7 @@ export function TasksView({
   };
 
   const handleToggleComplete = async (id: number) => {
-    const task = tasks.find(t => t.id === id);
+    const task = tasks.find((t) => t.id === id);
     if (task && task.completed === 0) await tasksRepo.completeTask(id);
     else await tasksRepo.uncompleteTask(id);
     loadData();
@@ -111,16 +126,26 @@ export function TasksView({
   const handleSave = async (data: TaskFormData) => {
     if (editingTask) {
       await tasksRepo.updateTask(editingTask.id, {
-        title: data.title, notes: data.notes, due_date: data.due_date,
-        due_time: data.due_time, project_id: data.project_id, goal_id: data.goal_id,
-        reminder_at: data.reminder_at, recurrence_rule: data.recurrence_rule,
+        title: data.title,
+        notes: data.notes,
+        due_date: data.due_date,
+        due_time: data.due_time,
+        project_id: data.project_id,
+        goal_id: data.goal_id,
+        reminder_at: data.reminder_at,
+        recurrence_rule: data.recurrence_rule,
         tags: JSON.stringify(data.tags),
       });
     } else {
       await tasksRepo.createTask({
-        title: data.title, notes: data.notes, due_date: data.due_date,
-        due_time: data.due_time, project_id: data.project_id, goal_id: data.goal_id,
-        reminder_at: data.reminder_at, recurrence_rule: data.recurrence_rule,
+        title: data.title,
+        notes: data.notes,
+        due_date: data.due_date,
+        due_time: data.due_time,
+        project_id: data.project_id,
+        goal_id: data.goal_id,
+        reminder_at: data.reminder_at,
+        recurrence_rule: data.recurrence_rule,
         tags: JSON.stringify(data.tags),
       });
     }
@@ -167,10 +192,10 @@ export function TasksView({
   const today = formatLocalDateKey();
   const groups: TaskGroup[] = [];
   if (filterStatus === "active" && !showTodayOnly) {
-    const overdue = tasks.filter(t => t.due_date && t.due_date < today);
-    const todays = tasks.filter(t => t.due_date === today);
-    const upcoming = tasks.filter(t => t.due_date && t.due_date > today);
-    const someday = tasks.filter(t => !t.due_date);
+    const overdue = tasks.filter((t) => t.due_date && t.due_date < today);
+    const todays = tasks.filter((t) => t.due_date === today);
+    const upcoming = tasks.filter((t) => t.due_date && t.due_date > today);
+    const someday = tasks.filter((t) => !t.due_date);
     if (overdue.length) groups.push({ label: "Overdue", tasks: overdue });
     if (todays.length) groups.push({ label: "Today", tasks: todays });
     if (upcoming.length) groups.push({ label: "Upcoming", tasks: upcoming });
@@ -186,24 +211,35 @@ export function TasksView({
       <PageHeader
         title="Tasks"
         action={
-          <Button onClick={() => { setEditingTask(null); setShowForm(true); }}>
+          <Button
+            onClick={() => {
+              setEditingTask(null);
+              setShowForm(true);
+            }}
+          >
             <Plus size={16} strokeWidth={1.5} /> New Task
           </Button>
         }
       />
 
       <TaskFilter
-        status={filterStatus} onStatusChange={handleFilterStatusChange}
-        projectId={filterProject} onProjectChange={setFilterProject}
+        status={filterStatus}
+        onStatusChange={handleFilterStatusChange}
+        projectId={filterProject}
+        onProjectChange={setFilterProject}
         projects={projects}
-        showTodayOnly={showTodayOnly} onToggleTodayOnly={setShowTodayOnly}
+        showTodayOnly={showTodayOnly}
+        onToggleTodayOnly={setShowTodayOnly}
       />
 
       {showForm && (
         <InlineForm
           title={editingTask ? "Edit Task" : "New Task"}
           closeLabel="Close task form"
-          onClose={() => { setShowForm(false); setEditingTask(null); }}
+          onClose={() => {
+            setShowForm(false);
+            setEditingTask(null);
+          }}
         >
           <TaskForm
             initialTask={editingTask}
@@ -211,37 +247,63 @@ export function TasksView({
             goals={goals}
             tagSuggestions={tagSuggestions}
             onSave={handleSave}
-            onCancel={() => { setShowForm(false); setEditingTask(null); }}
-            onDelete={editingTask ? () => setTaskPendingDelete(editingTask.id) : () => {}}
+            onCancel={() => {
+              setShowForm(false);
+              setEditingTask(null);
+            }}
+            onDelete={
+              editingTask
+                ? () => setTaskPendingDelete(editingTask.id)
+                : () => {}
+            }
           />
         </InlineForm>
       )}
 
-      {actionError && (
-        <Notice role="alert">{actionError}</Notice>
-      )}
+      {actionError && <Notice role="alert">{actionError}</Notice>}
 
       <ConfirmDialog
         open={taskPendingDelete !== null}
         title="Delete task"
         message="This permanently removes the task. This cannot be undone."
         confirmLabel="Delete task permanently"
-        onConfirm={taskPendingDelete !== null ? () => { void handleDeleteTask(taskPendingDelete); } : () => {}}
-        onCancel={() => { setTaskPendingDelete(null); }}
+        onConfirm={
+          taskPendingDelete !== null
+            ? () => {
+                void handleDeleteTask(taskPendingDelete);
+              }
+            : () => {}
+        }
+        onCancel={() => {
+          setTaskPendingDelete(null);
+        }}
         busy={deleteBusy}
       />
 
-      {loading && tasks.length === 0 && (
-        <SkeletonCard />
-      )}
+      {loading && tasks.length === 0 && <SkeletonCard />}
 
       {!loading && tasks.length === 0 && !showForm && (
         <EmptyState
           icon={CheckSquare}
-          title={filterStatus === "completed" ? "Nothing completed yet" : "Your task list is clear"}
-          description={filterStatus === "completed" ? "Tasks you complete will appear here." : "Start by adding a task. Break big goals into small, actionable steps."}
+          title={
+            filterStatus === "completed"
+              ? "Nothing completed yet"
+              : "Your task list is clear"
+          }
+          description={
+            filterStatus === "completed"
+              ? "Tasks you complete will appear here."
+              : "Start by adding a task. Break big goals into small, actionable steps."
+          }
           actionLabel={filterStatus !== "completed" ? "New task" : undefined}
-          onAction={filterStatus !== "completed" ? () => { setEditingTask(null); setShowForm(true); } : undefined}
+          onAction={
+            filterStatus !== "completed"
+              ? () => {
+                  setEditingTask(null);
+                  setShowForm(true);
+                }
+              : undefined
+          }
         />
       )}
 
@@ -260,8 +322,7 @@ export function TasksView({
               onClick={handleTaskClick}
               onReorder={handleReorder}
             />
-          </Card
->
+          </Card>
         </div>
       ))}
     </PageContainer>

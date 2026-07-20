@@ -35,7 +35,11 @@ export async function exportAllData(): Promise<string | null> {
 
   await writeTextFile(
     path,
-    JSON.stringify({ exportedAt: new Date().toISOString(), version: 2, data }, null, 2),
+    JSON.stringify(
+      { exportedAt: new Date().toISOString(), version: 2, data },
+      null,
+      2,
+    ),
   );
   return path;
 }
@@ -86,10 +90,16 @@ export async function importAllData(): Promise<boolean> {
     }
     for (const table of INSERT_ORDER) {
       const rows = parsed.data[table] ?? [];
-      const allowed = new Set<string>(BACKUP_TABLES[table].allowed as readonly string[]);
+      const allowed = new Set<string>(
+        BACKUP_TABLES[table].allowed as readonly string[],
+      );
       for (const row of rows) {
-        const columns = Object.keys(row).filter((column) => allowed.has(column));
-        const placeholders = columns.map((_, index) => `$${index + 1}`).join(", ");
+        const columns = Object.keys(row).filter((column) =>
+          allowed.has(column),
+        );
+        const placeholders = columns
+          .map((_, index) => `$${index + 1}`)
+          .join(", ");
         await db.execute(
           `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${placeholders})`,
           columns.map((column) => (row as Record<string, unknown>)[column]),

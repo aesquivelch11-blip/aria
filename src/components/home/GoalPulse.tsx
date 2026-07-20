@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
 import { Compass, Target } from "lucide-react";
-import type { BigGoal, CheckpointGoal } from "../../db/types";
+import { useCallback, useEffect, useState } from "react";
 import * as bigGoalsRepo from "../../db/repositories/big_goals";
 import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
+import type { BigGoal, CheckpointGoal } from "../../db/types";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Skeleton } from "../ui/Skeleton";
@@ -28,7 +28,9 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
       const enriched = await Promise.all(
         allGoals.slice(0, 3).map(async (goal) => ({
           ...goal,
-          nextCheckpoint: await checkpointsRepo.getNextIncompleteCheckpoint(goal.id),
+          nextCheckpoint: await checkpointsRepo.getNextIncompleteCheckpoint(
+            goal.id,
+          ),
         })),
       );
       setGoals(enriched);
@@ -45,7 +47,11 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
 
   if (loading) {
     return (
-      <section role="status" aria-label="Loading goals" className="space-y-3 py-2">
+      <section
+        role="status"
+        aria-label="Loading goals"
+        className="space-y-3 py-2"
+      >
         <Skeleton className="h-5 w-20" />
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-12 w-full" />
@@ -68,7 +74,12 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
     <Card variant="plain">
       <CardTitle>
         <span className="flex items-center gap-2">
-          <Target aria-hidden="true" size={18} strokeWidth={1.5} className="text-accent" />
+          <Target
+            aria-hidden="true"
+            size={18}
+            strokeWidth={1.5}
+            className="text-accent"
+          />
           Goals
         </span>
       </CardTitle>

@@ -42,7 +42,9 @@ describe("QuickTaskInput", () => {
   });
 
   it("keeps the title and announces a repository failure", async () => {
-    vi.mocked(tasksRepo.createTask).mockRejectedValue(new Error("database unavailable"));
+    vi.mocked(tasksRepo.createTask).mockRejectedValue(
+      new Error("database unavailable"),
+    );
 
     render(<QuickTaskInput onCreated={vi.fn()} />);
 

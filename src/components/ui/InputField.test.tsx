@@ -15,7 +15,9 @@ describe("field primitives", () => {
   });
 
   it("supports compact elevated controls", () => {
-    render(<SelectInput aria-label="Project" density="compact" surface="elevated" />);
+    render(
+      <SelectInput aria-label="Project" density="compact" surface="elevated" />,
+    );
     expect(screen.getByRole("combobox", { name: "Project" })).toHaveClass(
       "px-3",
       "py-1.5",

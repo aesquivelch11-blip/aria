@@ -1,9 +1,24 @@
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useDroppable, useSensor, useSensors, type Announcements, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  type Announcements,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { cn } from "../../lib/utils";
 import { Calendar } from "lucide-react";
 import type { Task } from "../../db/types";
+import { cn } from "../../lib/utils";
 
 const COLUMNS = [
   { id: "todo", label: "To Do" },
@@ -20,13 +35,15 @@ interface KanbanBoardProps {
 }
 
 function KanbanCard({ task, onClick }: { task: Task; onClick: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useSortable({ id: task.id });
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useSortable({ id: task.id });
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform) }}
       data-dragging={isDragging || undefined}
-      {...attributes} {...listeners}
+      {...attributes}
+      {...listeners}
       onClick={onClick}
       className={cn(
         "motion-sortable-item cursor-pointer rounded-button border border-border bg-surface-elevated p-3 hover:border-accent",
@@ -44,7 +61,15 @@ function KanbanCard({ task, onClick }: { task: Task; onClick: () => void }) {
   );
 }
 
-function KanbanColumn({ column, tasks, onTaskClick }: { column: (typeof COLUMNS)[number]; tasks: Task[]; onTaskClick: (task: Task) => void }) {
+function KanbanColumn({
+  column,
+  tasks,
+  onTaskClick,
+}: {
+  column: (typeof COLUMNS)[number];
+  tasks: Task[];
+  onTaskClick: (task: Task) => void;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return (
     <div
@@ -56,12 +81,20 @@ function KanbanColumn({ column, tasks, onTaskClick }: { column: (typeof COLUMNS)
       )}
     >
       <h4 className="mb-3 text-xs font-medium uppercase tracking-wide text-text-tertiary">
-        {column.label} <span className="text-text-disabled">({tasks.length})</span>
+        {column.label}{" "}
+        <span className="text-text-disabled">({tasks.length})</span>
       </h4>
-      <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext
+        items={tasks.map((t) => t.id)}
+        strategy={verticalListSortingStrategy}
+      >
         <div className="space-y-2">
           {tasks.map((task) => (
-            <KanbanCard key={task.id} task={task} onClick={() => onTaskClick(task)} />
+            <KanbanCard
+              key={task.id}
+              task={task}
+              onClick={() => onTaskClick(task)}
+            />
           ))}
         </div>
       </SortableContext>
@@ -78,16 +111,27 @@ export function resolveKanbanStatus(
     return overId;
   }
   const task = tasks.find((t) => t.id === Number(overId));
-  if (task && (task.kanban_status === "todo" || task.kanban_status === "in_progress" || task.kanban_status === "done")) {
+  if (
+    task &&
+    (task.kanban_status === "todo" ||
+      task.kanban_status === "in_progress" ||
+      task.kanban_status === "done")
+  ) {
     return task.kanban_status as ColumnId;
   }
   return null;
 }
 
-export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps) {
+export function KanbanBoard({
+  tasks,
+  onMoveTask,
+  onTaskClick,
+}: KanbanBoardProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   const taskTitle = (id: number | string) =>
@@ -131,16 +175,25 @@ export function KanbanBoard({ tasks, onMoveTask, onTaskClick }: KanbanBoardProps
     <div
       role="region"
       aria-label="Kanban board"
-      tabIndex={0}
       className="overflow-x-auto pb-2"
     >
       {/* Keep three usable drag targets at Aria's 800px Tauri minimum. This board intentionally scrolls instead of compressing below 720px. */}
-      <DndContext sensors={sensors} accessibility={{ announcements }} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext
+        sensors={sensors}
+        accessibility={{ announcements }}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
         <div className="grid min-w-[720px] grid-cols-3 gap-4">
           {COLUMNS.map((col) => {
-            const colTasks = tasks.filter(t => t.kanban_status === col.id);
+            const colTasks = tasks.filter((t) => t.kanban_status === col.id);
             return (
-              <KanbanColumn key={col.id} column={col} tasks={colTasks} onTaskClick={onTaskClick} />
+              <KanbanColumn
+                key={col.id}
+                column={col}
+                tasks={colTasks}
+                onTaskClick={onTaskClick}
+              />
             );
           })}
         </div>

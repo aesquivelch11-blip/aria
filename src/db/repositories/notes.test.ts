@@ -25,9 +25,14 @@ function mockDb() {
 describe("notes repository", () => {
   it("getNoteById returns a note when found", async () => {
     const { select } = mockDb();
-    select.mockResolvedValue([{ id: 7, title: "Found", content_markdown: "body" }]);
+    select.mockResolvedValue([
+      { id: 7, title: "Found", content_markdown: "body" },
+    ]);
     const note = await getNoteById(7);
-    expect(select).toHaveBeenCalledWith("SELECT * FROM notes WHERE id = $1", [7]);
+    expect(select).toHaveBeenCalledWith(
+      "SELECT * FROM notes WHERE id = $1",
+      [7],
+    );
     expect(note).toEqual({ id: 7, title: "Found", content_markdown: "body" });
   });
 
@@ -103,7 +108,9 @@ describe("notes repository", () => {
     const { select } = mockDb();
     select.mockResolvedValue([]);
     await getNoteList(100, 0);
-    expect(select.mock.calls[0][0]).toContain("substr(content_markdown, 1, 240) AS preview");
+    expect(select.mock.calls[0][0]).toContain(
+      "substr(content_markdown, 1, 240) AS preview",
+    );
     expect(select.mock.calls[0][0]).not.toMatch(/SELECT \*/);
   });
 });

@@ -5,7 +5,10 @@ import { AmbienceProvider, useAmbience } from "./ambience";
 function Probe() {
   const { mode, setMode } = useAmbience();
   return (
-    <button type="button" onClick={() => setMode(mode === "rain" ? "off" : "rain")}>
+    <button
+      type="button"
+      onClick={() => setMode(mode === "rain" ? "off" : "rain")}
+    >
       {mode}
     </button>
   );

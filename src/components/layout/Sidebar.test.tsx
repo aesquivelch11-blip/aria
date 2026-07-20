@@ -23,7 +23,15 @@ describe("Sidebar", () => {
     const navigation = screen.getByRole("navigation", { name: "Primary" });
     expect(navigation).toHaveClass("w-16");
 
-    const buttons = ["Home", "Goals", "Projects", "Tasks", "Notes", "Calendar", "Settings"];
+    const buttons = [
+      "Home",
+      "Goals",
+      "Projects",
+      "Tasks",
+      "Notes",
+      "Calendar",
+      "Settings",
+    ];
     for (const name of buttons) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
@@ -36,13 +44,17 @@ describe("Sidebar", () => {
       </AmbienceProvider>,
     );
 
-    const toggle = screen.getByRole("button", { name: "Show navigation labels" });
+    const toggle = screen.getByRole("button", {
+      name: "Show navigation labels",
+    });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Hide navigation labels" })).toBe(toggle);
+    expect(screen.getByRole("button", { name: "Hide navigation labels" })).toBe(
+      toggle,
+    );
     expect(localStorage.getItem("aria-sidebar-expanded")).toBe("true");
   });
 
@@ -54,7 +66,9 @@ describe("Sidebar", () => {
       </AmbienceProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Hide navigation labels" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Hide navigation labels" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.getByText("Goals")).toBeInTheDocument();
   });
@@ -66,7 +80,9 @@ describe("Sidebar", () => {
       </AmbienceProvider>,
     );
 
-    const toggle = screen.getByRole("button", { name: "Show navigation labels" });
+    const toggle = screen.getByRole("button", {
+      name: "Show navigation labels",
+    });
     fireEvent.click(toggle);
     expect(localStorage.getItem("aria-sidebar-expanded")).toBe("true");
 

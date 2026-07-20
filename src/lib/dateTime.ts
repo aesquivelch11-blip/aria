@@ -15,7 +15,10 @@ export function addLocalDays(date: Date, amount: number): Date {
   return result;
 }
 
-export function localDateTimeToUtcIso(dateKey: string, timeKey = "09:00"): string {
+export function localDateTimeToUtcIso(
+  dateKey: string,
+  timeKey = "09:00",
+): string {
   const dateMatch = DATE_KEY.exec(dateKey);
   const timeMatch = TIME_KEY.exec(timeKey);
   if (!dateMatch) throw new Error("Invalid local date");
@@ -41,7 +44,10 @@ export function localDateTimeToUtcIso(dateKey: string, timeKey = "09:00"): strin
   return value.toISOString();
 }
 
-export function localDateBoundsToUtcIso(dateKey: string): { timeMin: string; timeMax: string } {
+export function localDateBoundsToUtcIso(dateKey: string): {
+  timeMin: string;
+  timeMax: string;
+} {
   const match = DATE_KEY.exec(dateKey);
   if (!match) throw new Error("Invalid local date");
   const year = Number(match[1]);
@@ -52,12 +58,16 @@ export function localDateBoundsToUtcIso(dateKey: string): { timeMin: string; tim
     start.getFullYear() !== year ||
     start.getMonth() !== month - 1 ||
     start.getDate() !== day
-  ) throw new Error("Invalid local date");
+  )
+    throw new Error("Invalid local date");
   const end = addLocalDays(start, 1);
   return { timeMin: start.toISOString(), timeMax: end.toISOString() };
 }
 
-export function utcIsoToLocalFields(iso: string): { date: string; time: string } {
+export function utcIsoToLocalFields(iso: string): {
+  date: string;
+  time: string;
+} {
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) throw new Error("Invalid UTC instant");
   return {

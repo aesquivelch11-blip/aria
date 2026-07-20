@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Calendar,
   CheckSquare,
@@ -11,6 +10,7 @@ import {
   StickyNote,
   Target,
 } from "lucide-react";
+import { useState } from "react";
 import { cn } from "../../lib/utils";
 import { useAmbience } from "../../stores/ambience";
 import { ThemeToggle } from "../ui/ThemeToggle";
@@ -41,7 +41,11 @@ const NAV_ITEMS: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "calendar", label: "Calendar", icon: Calendar },
 ];
 
-export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps) {
+export function Sidebar({
+  activeView,
+  onNavigate,
+  onPreloadNotes,
+}: SidebarProps) {
   const { mode, setMode } = useAmbience();
   const [expanded, setExpanded] = useState<boolean>(() => {
     const stored = localStorage.getItem(SIDEBAR_EXPANDED_KEY);
@@ -64,13 +68,14 @@ export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps
         expanded ? "w-64 p-4" : "w-16 p-2",
       )}
     >
-      <div className={cn("mb-8 flex h-8 items-center", expanded ? "justify-start px-2" : "justify-center")}>
+      <div
+        className={cn(
+          "mb-8 flex h-8 items-center",
+          expanded ? "justify-start px-2" : "justify-center",
+        )}
+      >
         <h1 className="font-serif text-2xl text-text">
-          {expanded ? (
-            <span>Aria</span>
-          ) : (
-            <span aria-hidden="true">A</span>
-          )}
+          {expanded ? <span>Aria</span> : <span aria-hidden="true">A</span>}
           {!expanded && <span className="sr-only">Aria</span>}
         </h1>
       </div>
@@ -78,18 +83,26 @@ export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps
       <button
         type="button"
         aria-expanded={expanded}
-        aria-label={expanded ? "Hide navigation labels" : "Show navigation labels"}
+        aria-label={
+          expanded ? "Hide navigation labels" : "Show navigation labels"
+        }
         onClick={toggleExpanded}
         className={cn(
           "flex w-full items-center rounded-button py-2 text-sm text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated hover:text-text pressable",
           expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
         )}
       >
-        {expanded ? <PanelLeftClose aria-hidden="true" size={18} strokeWidth={1.5} /> : <PanelLeftOpen aria-hidden="true" size={18} strokeWidth={1.5} />}
+        {expanded ? (
+          <PanelLeftClose aria-hidden="true" size={18} strokeWidth={1.5} />
+        ) : (
+          <PanelLeftOpen aria-hidden="true" size={18} strokeWidth={1.5} />
+        )}
         <span
           aria-hidden="true"
           className="motion-sidebar-label overflow-hidden whitespace-nowrap"
-          style={expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }}
+          style={
+            expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }
+          }
         >
           {expanded ? "Hide" : "Show"}
         </span>
@@ -114,7 +127,9 @@ export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps
               {...preloadProps}
               className={cn(
                 "flex w-full items-center rounded-button py-2 text-sm transition-colors duration-[var(--motion-duration-base)] pressable",
-                expanded ? "justify-start gap-3 px-3" : "justify-center gap-0 px-2",
+                expanded
+                  ? "justify-start gap-3 px-3"
+                  : "justify-center gap-0 px-2",
                 isActive
                   ? "bg-accent-surface-selected text-accent"
                   : "text-text-secondary hover:bg-surface-elevated hover:text-text",
@@ -124,7 +139,11 @@ export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps
               <span
                 aria-hidden="true"
                 className="motion-sidebar-label overflow-hidden whitespace-nowrap"
-                style={expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }}
+                style={
+                  expanded
+                    ? { maxWidth: "10rem", opacity: 1 }
+                    : { display: "none" }
+                }
               >
                 {item.label}
               </span>
@@ -133,7 +152,12 @@ export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps
         })}
       </div>
 
-      <div className={cn("mt-auto flex flex-col gap-2 border-t border-border pt-3", expanded ? "items-stretch" : "items-center")}>
+      <div
+        className={cn(
+          "mt-auto flex flex-col gap-2 border-t border-border pt-3",
+          expanded ? "items-stretch" : "items-center",
+        )}
+      >
         <button
           type="button"
           title="Settings"
@@ -152,7 +176,9 @@ export function Sidebar({ activeView, onNavigate, onPreloadNotes }: SidebarProps
           <span
             aria-hidden="true"
             className="motion-sidebar-label overflow-hidden whitespace-nowrap"
-            style={expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }}
+            style={
+              expanded ? { maxWidth: "10rem", opacity: 1 } : { display: "none" }
+            }
           >
             Settings
           </span>

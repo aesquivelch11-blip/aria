@@ -1,12 +1,4 @@
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import {
   CheckSquare,
   Compass,
   FolderKanban,
@@ -17,9 +9,17 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { type SearchResult, search } from "../../db/repositories/search";
 import { cn } from "../../lib/utils";
 import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
-import { search, type SearchResult } from "../../db/repositories/search";
 import { HighlightedSnippet } from "./HighlightedSnippet";
 
 interface SearchPaletteProps {
@@ -107,7 +107,8 @@ export function SearchPalette({
 
     if (event.key === "Tab") {
       const focusableElements = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [],
+        dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ??
+          [],
       );
       const firstElement = focusableElements[0];
       const lastElement = focusableElements[focusableElements.length - 1];

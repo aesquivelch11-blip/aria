@@ -7,7 +7,10 @@ interface SkeletonProps {
 export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
-      className={cn("motion-skeleton rounded-micro bg-surface-elevated", className)}
+      className={cn(
+        "motion-skeleton rounded-micro bg-surface-elevated",
+        className,
+      )}
     />
   );
 }

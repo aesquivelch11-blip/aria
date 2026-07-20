@@ -10,7 +10,9 @@ export async function registerCaptureHotkey(hotkey: string): Promise<string> {
 
 /** Returns the Rust-managed active capture shortcut, or the default when none is set. */
 export async function getActiveCaptureHotkey(): Promise<string> {
-  return (await invoke<string | null>("get_capture_shortcut")) ?? DEFAULT_HOTKEY;
+  return (
+    (await invoke<string | null>("get_capture_shortcut")) ?? DEFAULT_HOTKEY
+  );
 }
 
 /**

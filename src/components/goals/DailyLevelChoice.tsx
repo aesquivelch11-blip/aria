@@ -10,11 +10,25 @@ interface DailyLevelChoiceProps {
   onSelect: (level: DailyLevel) => void;
 }
 
-export function DailyLevelChoice({ system, selectedLevel, pending, onSelect }: DailyLevelChoiceProps) {
+export function DailyLevelChoice({
+  system,
+  selectedLevel,
+  pending,
+  onSelect,
+}: DailyLevelChoiceProps) {
   return (
-    <div className="flex gap-2" role="group" aria-label={`${system.title} level`}>
+    <div
+      className="flex gap-2"
+      role="group"
+      aria-label={`${system.title} level`}
+    >
       {(["A", "B", "C"] as const).map((level) => {
-        const description = level === "A" ? system.level_a : level === "B" ? system.level_b : system.level_c;
+        const description =
+          level === "A"
+            ? system.level_a
+            : level === "B"
+              ? system.level_b
+              : system.level_c;
         const selected = selectedLevel === level;
         return (
           <button

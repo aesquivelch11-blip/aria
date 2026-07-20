@@ -11,17 +11,30 @@ const project = {
 
 describe("ProjectCard", () => {
   it("uses a single rounded-card surface with no bezel shell", () => {
-    const { container } = render(<ProjectCard project={project} onClick={vi.fn()} />);
+    const { container } = render(
+      <ProjectCard project={project} onClick={vi.fn()} />,
+    );
     const button = container.querySelector("button");
-    expect(button).toHaveClass("rounded-lg", "border", "border-border", "bg-surface", "p-card-comfortable");
+    expect(button).toHaveClass(
+      "rounded-lg",
+      "border",
+      "border-border",
+      "bg-surface",
+      "p-card-comfortable",
+    );
     expect(button).not.toHaveClass("bezel-outer");
     expect(button?.querySelector(".bezel-inner")).toBeNull();
   });
 
   it("has hover treatment limited to hover:border-accent/40 hover:bg-surface-elevated", () => {
-    const { container } = render(<ProjectCard project={project} onClick={vi.fn()} />);
+    const { container } = render(
+      <ProjectCard project={project} onClick={vi.fn()} />,
+    );
     const button = container.querySelector("button");
-    expect(button).toHaveClass("hover:border-accent-border-hover", "hover:bg-surface-elevated");
+    expect(button).toHaveClass(
+      "hover:border-accent-border-hover",
+      "hover:bg-surface-elevated",
+    );
   });
 
   it("shows completed-of-total progress text and an accessible progress bar", () => {
@@ -41,8 +54,17 @@ describe("ProjectCard", () => {
   });
 
   it("truncates long names and goal badges instead of overflowing", () => {
-    render(<ProjectCard project={project} goalTitle="A very long goal title" onClick={vi.fn()} />);
-    expect(screen.getByRole("heading", { level: 3 })).toHaveClass("truncate", "min-w-0");
+    render(
+      <ProjectCard
+        project={project}
+        goalTitle="A very long goal title"
+        onClick={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 3 })).toHaveClass(
+      "truncate",
+      "min-w-0",
+    );
     expect(screen.getByText("A very long goal title")).toHaveClass("truncate");
   });
 });

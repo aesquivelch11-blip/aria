@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatLocalDateKey } from "../lib/dateTime";
 import { CalendarConnect } from "../components/calendar/CalendarConnect";
 import { CalendarEventList } from "../components/calendar/CalendarEventList";
-import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
-import { isGoogleCalendarAuthenticated, isGoogleCalendarConfigured } from "../lib/calendar/googleCalendar";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { TextInput } from "../components/ui/InputField";
+import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
+import {
+  isGoogleCalendarAuthenticated,
+  isGoogleCalendarConfigured,
+} from "../lib/calendar/googleCalendar";
+import { formatLocalDateKey } from "../lib/dateTime";
 
 export function CalendarView() {
   const [status, setStatus] = useState<
@@ -20,7 +23,9 @@ export function CalendarView() {
       return;
     }
     try {
-      setStatus(await isGoogleCalendarAuthenticated() ? "connected" : "disconnected");
+      setStatus(
+        (await isGoogleCalendarAuthenticated()) ? "connected" : "disconnected",
+      );
     } catch {
       setStatus("error");
     }
@@ -46,13 +51,19 @@ export function CalendarView() {
         }
       />
       {status === "loading" && (
-        <div role="status" className="mx-auto max-w-3xl text-center text-sm text-text-tertiary">
+        <div
+          role="status"
+          className="mx-auto max-w-3xl text-center text-sm text-text-tertiary"
+        >
           Checking Calendar connection…
         </div>
       )}
       {status === "error" && (
         <div className="mx-auto max-w-3xl text-center">
-          <LoadErrorNotice message="Couldn't check Calendar connection." onRetry={() => void checkConnection()} />
+          <LoadErrorNotice
+            message="Couldn't check Calendar connection."
+            onRetry={() => void checkConnection()}
+          />
         </div>
       )}
       {(status === "disconnected" || status === "not-configured") && (

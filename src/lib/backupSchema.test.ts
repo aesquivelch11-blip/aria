@@ -3,38 +3,52 @@ import { validateBackup } from "./backupSchema";
 
 describe("validateBackup", () => {
   it("accepts version 1", () => {
-    const result = validateBackup({ version: 1, data: { _meta: [{ key: "schema", value: "1" }] } });
+    const result = validateBackup({
+      version: 1,
+      data: { _meta: [{ key: "schema", value: "1" }] },
+    });
     expect(result.version).toBe(1);
   });
 
   it("accepts version 2", () => {
-    const result = validateBackup({ version: 2, data: { _meta: [{ key: "schema", value: "1" }] } });
+    const result = validateBackup({
+      version: 2,
+      data: { _meta: [{ key: "schema", value: "1" }] },
+    });
     expect(result.version).toBe(2);
   });
 
   it("rejects unknown table names", () => {
-    expect(() => validateBackup({ version: 1, data: { unknown_table: [] } }))
-      .toThrow("Invalid Aria backup:");
+    expect(() =>
+      validateBackup({ version: 1, data: { unknown_table: [] } }),
+    ).toThrow("Invalid Aria backup:");
   });
 
   it("rejects non-array table values", () => {
-    expect(() => validateBackup({ version: 1, data: { missions: "not-an-array" } }))
-      .toThrow("Invalid Aria backup:");
+    expect(() =>
+      validateBackup({ version: 1, data: { missions: "not-an-array" } }),
+    ).toThrow("Invalid Aria backup:");
   });
 
   it("rejects non-object rows", () => {
-    expect(() => validateBackup({ version: 1, data: { missions: ["string"] } }))
-      .toThrow("Invalid Aria backup:");
+    expect(() =>
+      validateBackup({ version: 1, data: { missions: ["string"] } }),
+    ).toThrow("Invalid Aria backup:");
   });
 
   it("rejects unknown columns", () => {
-    expect(() => validateBackup({ version: 1, data: { missions: [{ id: 1, title: "M", unknown_col: true }] } }))
-      .toThrow("Invalid Aria backup:");
+    expect(() =>
+      validateBackup({
+        version: 1,
+        data: { missions: [{ id: 1, title: "M", unknown_col: true }] },
+      }),
+    ).toThrow("Invalid Aria backup:");
   });
 
   it("requires all required columns for each present table", () => {
-    expect(() => validateBackup({ version: 1, data: { missions: [{ id: 1 }] } }))
-      .toThrow("Invalid Aria backup:");
+    expect(() =>
+      validateBackup({ version: 1, data: { missions: [{ id: 1 }] } }),
+    ).toThrow("Invalid Aria backup:");
   });
 
   it("allows recurrence_source_task_id to be absent for version-1 compatibility", () => {
@@ -103,7 +117,9 @@ describe("validateBackup", () => {
         validateBackup({
           version: 2,
           data: {
-            tasks: [{ id: 1, title: "T", completed: 0, kanban_status: "backlog" }],
+            tasks: [
+              { id: 1, title: "T", completed: 0, kanban_status: "backlog" },
+            ],
           },
         }),
       ).toThrow("kanban_status must be one of");
@@ -128,7 +144,9 @@ describe("validateBackup", () => {
         version: 2,
         data: {
           projects: [{ id: 1, name: "Real" }],
-          notes: [{ id: 10, title: "N", content_markdown: "Body", project_id: 99 }],
+          notes: [
+            { id: 10, title: "N", content_markdown: "Body", project_id: 99 },
+          ],
         },
       });
       expect(result.data.notes?.[0].project_id).toBeNull();
@@ -139,7 +157,9 @@ describe("validateBackup", () => {
         version: 2,
         data: {
           projects: [{ id: 1, name: "Real" }],
-          notes: [{ id: 10, title: "N", content_markdown: "Body", project_id: 1 }],
+          notes: [
+            { id: 10, title: "N", content_markdown: "Body", project_id: 1 },
+          ],
         },
       });
       expect(result.data.notes?.[0].project_id).toBe(1);
@@ -171,7 +191,9 @@ describe("validateBackup", () => {
       const result = validateBackup({
         version: 2,
         data: {
-          notes: [{ id: 1, title: "N", content_markdown: "Body", project_id: null }],
+          notes: [
+            { id: 1, title: "N", content_markdown: "Body", project_id: null },
+          ],
           tasks: [{ id: 2, title: "T", completed: 0, project_id: null }],
         },
       });

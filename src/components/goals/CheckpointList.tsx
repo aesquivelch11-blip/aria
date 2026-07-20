@@ -1,14 +1,14 @@
-import { useState, useEffect } from "react";
-import { Check, ChevronRight, Circle, Plus, X, Trash2 } from "lucide-react";
-import { Card } from "../ui/Card";
+import { Check, ChevronRight, Circle, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
+import type { CheckpointGoal } from "../../db/types";
+import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
+import { Card } from "../ui/Card";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { IconButton } from "../ui/IconButton";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { CheckpointForm, type CheckpointFormData } from "./CheckpointForm";
-import { cn } from "../../lib/utils";
-import type { CheckpointGoal } from "../../db/types";
-import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
 import { DailySystemList } from "./DailySystemList";
 
 interface CheckpointListProps {
@@ -20,7 +20,8 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
   const [showForm, setShowForm] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checkpointPendingDelete, setCheckpointPendingDelete] = useState<CheckpointGoal | null>(null);
+  const [checkpointPendingDelete, setCheckpointPendingDelete] =
+    useState<CheckpointGoal | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pendingToggleId, setPendingToggleId] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -34,10 +35,17 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
     }
   };
 
-  useEffect(() => { load(); }, [bigGoalId]);
+  useEffect(() => {
+    load();
+  }, [bigGoalId]);
 
   const handleAdd = async (data: CheckpointFormData) => {
-    await checkpointsRepo.createCheckpoint({ big_goal_id: bigGoalId, title: data.title, description: data.description, sort_order: checkpoints.length });
+    await checkpointsRepo.createCheckpoint({
+      big_goal_id: bigGoalId,
+      title: data.title,
+      description: data.description,
+      sort_order: checkpoints.length,
+    });
     setShowForm(false);
     load();
   };
@@ -66,7 +74,9 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
     <div className="space-y-2">
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
       {statusMessage && (
-        <p role="status" aria-live="polite" className="sr-only">{statusMessage}</p>
+        <p role="status" aria-live="polite" className="sr-only">
+          {statusMessage}
+        </p>
       )}
       {checkpoints.length > 0 && (
         <div
@@ -81,24 +91,48 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
                   role="checkbox"
                   aria-checked={cp.completed === 1}
                   aria-busy={pendingToggleId === cp.id}
-                  aria-label={cp.completed === 1 ? `Mark ${cp.title} incomplete` : `Mark ${cp.title} complete`}
+                  aria-label={
+                    cp.completed === 1
+                      ? `Mark ${cp.title} incomplete`
+                      : `Mark ${cp.title} complete`
+                  }
                   disabled={pendingToggleId === cp.id}
-                  onClick={() => { void handleToggle(cp); }}
-                  className="mt-0.5 disabled:cursor-wait">
+                  onClick={() => {
+                    void handleToggle(cp);
+                  }}
+                  className="mt-0.5 disabled:cursor-wait"
+                >
                   {cp.completed === 1 ? (
                     <Check size={18} strokeWidth={2} className="text-accent" />
                   ) : (
-                    <Circle size={18} strokeWidth={1.5} className="text-text-tertiary" />
+                    <Circle
+                      size={18}
+                      strokeWidth={1.5}
+                      className="text-text-tertiary"
+                    />
                   )}
                 </button>
                 <div className="min-w-0 flex-1">
-                  <p className={cn("text-sm text-text", cp.completed === 1 && "text-text-tertiary line-through")}>{cp.title}</p>
-                  {cp.description && <p className="text-pretty text-xs text-text-secondary">{cp.description}</p>}
+                  <p
+                    className={cn(
+                      "text-sm text-text",
+                      cp.completed === 1 && "text-text-tertiary line-through",
+                    )}
+                  >
+                    {cp.title}
+                  </p>
+                  {cp.description && (
+                    <p className="text-pretty text-xs text-text-secondary">
+                      {cp.description}
+                    </p>
+                  )}
                   <button
                     type="button"
                     aria-expanded={expandedId === cp.id}
                     aria-controls={`checkpoint-systems-${cp.id}`}
-                    onClick={() => setExpandedId(expandedId === cp.id ? null : cp.id)}
+                    onClick={() =>
+                      setExpandedId(expandedId === cp.id ? null : cp.id)
+                    }
                     className="pressable mt-1 inline-flex items-center gap-1 rounded-button px-1 py-0.5 text-xs text-accent transition-colors duration-[var(--motion-duration-base)] hover:text-accent-hover"
                   >
                     <ChevronRight
@@ -107,7 +141,9 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
                       data-open={expandedId === cp.id ? "true" : "false"}
                       className="motion-disclosure-icon"
                     />
-                    {expandedId === cp.id ? "Hide daily systems" : "Show daily systems"}
+                    {expandedId === cp.id
+                      ? "Hide daily systems"
+                      : "Show daily systems"}
                   </button>
                 </div>
                 <IconButton
@@ -132,7 +168,10 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
       )}
       {showForm ? (
         <Card padding="compact" className="motion-inline-form-enter">
-          <CheckpointForm onSave={handleAdd} onCancel={() => setShowForm(false)} />
+          <CheckpointForm
+            onSave={handleAdd}
+            onCancel={() => setShowForm(false)}
+          />
         </Card>
       ) : (
         <Button variant="ghost" onClick={() => setShowForm(true)}>
@@ -152,7 +191,9 @@ export function CheckpointList({ bigGoalId }: CheckpointListProps) {
           try {
             await checkpointsRepo.deleteCheckpoint(checkpointPendingDelete.id);
             setCheckpointPendingDelete(null);
-            setExpandedId((current) => current === checkpointPendingDelete.id ? null : current);
+            setExpandedId((current) =>
+              current === checkpointPendingDelete.id ? null : current,
+            );
             await load();
           } catch {
             setCheckpointPendingDelete(null);

@@ -1,10 +1,20 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const projectRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 const sourceRoot = path.join(projectRoot, "src");
-const sourceExtensions = new Set([".css", ".js", ".jsx", ".mjs", ".ts", ".tsx"]);
+const sourceExtensions = new Set([
+  ".css",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".ts",
+  ".tsx",
+]);
 const allowedGlassFiles = new Set([
   "src/components/search/SearchPalette.tsx",
   "src/index.css",
@@ -25,7 +35,7 @@ async function collectSourceFiles(directory) {
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const absolutePath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      files.push(...await collectSourceFiles(absolutePath));
+      files.push(...(await collectSourceFiles(absolutePath)));
     } else if (sourceExtensions.has(path.extname(entry.name))) {
       files.push(absolutePath);
     }
@@ -53,28 +63,70 @@ for (const absolutePath of files) {
     const lineNumber = index + 1;
 
     if (line.includes("transition-all")) {
-      addViolation(violations, file, lineNumber, "Use explicit transition properties instead of transition-all", line);
+      addViolation(
+        violations,
+        file,
+        lineNumber,
+        "Use explicit transition properties instead of transition-all",
+        line,
+      );
     }
 
     if (!allowedGlassFiles.has(file) && /\bglass\b/.test(line)) {
-      addViolation(violations, file, lineNumber, "Glass is allowed only in SearchPalette", line);
+      addViolation(
+        violations,
+        file,
+        lineNumber,
+        "Glass is allowed only in SearchPalette",
+        line,
+      );
     }
 
     if (file === "src/App.tsx" && line.includes("animate-fade-in")) {
-      addViolation(violations, file, lineNumber, "App views must not use a universal fade", line);
+      addViolation(
+        violations,
+        file,
+        lineNumber,
+        "App views must not use a universal fade",
+        line,
+      );
     }
 
     if (line.includes("animate-check-pop")) {
-      addViolation(violations, file, lineNumber, "Remove the legacy check-pop utility", line);
+      addViolation(
+        violations,
+        file,
+        lineNumber,
+        "Remove the legacy check-pop utility",
+        line,
+      );
     }
 
     if (line.includes("hover:shadow-lg")) {
-      addViolation(violations, file, lineNumber, "Ghost-card hover elevation is prohibited", line);
+      addViolation(
+        violations,
+        file,
+        lineNumber,
+        "Ghost-card hover elevation is prohibited",
+        line,
+      );
     }
 
-    if ((file.endsWith(".ts") || file.endsWith(".tsx") || file.endsWith(".js") || file.endsWith(".jsx")) && !file.includes(".test.")) {
+    if (
+      (file.endsWith(".ts") ||
+        file.endsWith(".tsx") ||
+        file.endsWith(".js") ||
+        file.endsWith(".jsx")) &&
+      !file.includes(".test.")
+    ) {
       if (line.includes("focus-visible:ring")) {
-        addViolation(violations, file, lineNumber, "Use the global focus outline; do not stack a Tailwind ring.", line);
+        addViolation(
+          violations,
+          file,
+          lineNumber,
+          "Use the global focus outline; do not stack a Tailwind ring.",
+          line,
+        );
       }
       for (const match of line.matchAll(semanticClassPattern)) {
         if (!definedColorTokens.has(match[1])) {
@@ -91,16 +143,19 @@ for (const absolutePath of files) {
   });
 }
 
-violations.sort((a, b) =>
-  a.file.localeCompare(b.file)
-  || a.lineNumber - b.lineNumber
-  || a.rule.localeCompare(b.rule)
+violations.sort(
+  (a, b) =>
+    a.file.localeCompare(b.file) ||
+    a.lineNumber - b.lineNumber ||
+    a.rule.localeCompare(b.rule),
 );
 
 if (violations.length > 0) {
   console.error("UI pattern check failed:");
   for (const violation of violations) {
-    console.error(`- ${violation.file}:${violation.lineNumber} ${violation.rule}`);
+    console.error(
+      `- ${violation.file}:${violation.lineNumber} ${violation.rule}`,
+    );
     console.error(`  ${violation.excerpt}`);
   }
   process.exitCode = 1;

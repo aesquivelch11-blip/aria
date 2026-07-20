@@ -1,4 +1,6 @@
-export function RouteSkeleton({ "aria-label": ariaLabel }: { "aria-label"?: string }) {
+export function RouteSkeleton({
+  "aria-label": ariaLabel,
+}: { "aria-label"?: string }) {
   return (
     <div
       aria-label={ariaLabel ?? "Loading view"}

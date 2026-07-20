@@ -1,11 +1,41 @@
 @import "tailwindcss";
 
-@font-face { font-family: "Bricolage Grotesque"; src: url("/fonts/BricolageGrotesque-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Bricolage Grotesque"; src: url("/fonts/BricolageGrotesque-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
-@font-face { font-family: "Bricolage Grotesque"; src: url("/fonts/BricolageGrotesque-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Bricolage Grotesque"; src: url("/fonts/BricolageGrotesque-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Crimson Pro"; src: url("/fonts/CrimsonPro-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Crimson Pro"; src: url("/fonts/CrimsonPro-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/BricolageGrotesque-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Crimson Pro";
+  src: url("/fonts/CrimsonPro-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Crimson Pro";
+  src: url("/fonts/CrimsonPro-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
 
 @theme {
   --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
@@ -53,11 +83,11 @@
   --warning: #d0ad72;
   --danger: #d09a9a;
   --danger-foreground: #17211b;
-  --scrim: rgba(0, 0, 0, 0.30);
-  --glass: rgba(255,255,255,0.05);
-  --glass-border: rgba(255,255,255,0.08);
-  --shadow: rgba(8,12,10,0.35);
-  --shadow-ambient: rgba(8,12,10,0.32);
+  --scrim: rgba(0, 0, 0, 0.3);
+  --glass: rgba(255, 255, 255, 0.05);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --shadow: rgba(8, 12, 10, 0.35);
+  --shadow-ambient: rgba(8, 12, 10, 0.32);
   --cat-health: #7a9a82;
   --cat-personal: #9088aa;
   --cat-professional: #8a9aaa;
@@ -84,11 +114,11 @@
   --warning: #8a642b;
   --danger: #8a3b41;
   --danger-foreground: #ffffff;
-  --scrim: rgba(0, 0, 0, 0.30);
-  --glass: rgba(255,255,255,0.6);
-  --glass-border: rgba(0,0,0,0.06);
-  --shadow: rgba(24,32,27,0.08);
-  --shadow-ambient: rgba(24,32,27,0.10);
+  --scrim: rgba(0, 0, 0, 0.3);
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-border: rgba(0, 0, 0, 0.06);
+  --shadow: rgba(24, 32, 27, 0.08);
+  --shadow-ambient: rgba(24, 32, 27, 0.1);
   --cat-health: #4e6e56;
   --cat-personal: #5e5680;
   --cat-professional: #4e6276;
@@ -115,25 +145,53 @@
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
   --color-scrim: var(--scrim);
-  --color-accent-surface-subtle: color-mix(in srgb, var(--accent) 8%, transparent);
-  --color-accent-surface-selected: color-mix(in srgb, var(--accent) 15%, transparent);
-  --color-accent-border-subtle: color-mix(in srgb, var(--accent) 30%, transparent);
-  --color-accent-border-hover: color-mix(in srgb, var(--accent) 50%, transparent);
+  --color-accent-surface-subtle: color-mix(
+    in srgb,
+    var(--accent) 8%,
+    transparent
+  );
+  --color-accent-surface-selected: color-mix(
+    in srgb,
+    var(--accent) 15%,
+    transparent
+  );
+  --color-accent-border-subtle: color-mix(
+    in srgb,
+    var(--accent) 30%,
+    transparent
+  );
+  --color-accent-border-hover: color-mix(
+    in srgb,
+    var(--accent) 50%,
+    transparent
+  );
   --color-danger-surface: color-mix(in srgb, var(--danger) 12%, transparent);
   --color-danger-border: color-mix(in srgb, var(--danger) 35%, transparent);
   --color-warning-surface: color-mix(in srgb, var(--warning) 12%, transparent);
   --color-warning-border: color-mix(in srgb, var(--warning) 35%, transparent);
   --color-surface-overlay: color-mix(in srgb, var(--surface) 95%, transparent);
-  --color-text-disabled: color-mix(in srgb, var(--text-tertiary) 50%, transparent);
+  --color-text-disabled: color-mix(
+    in srgb,
+    var(--text-tertiary) 50%,
+    transparent
+  );
   --color-border-muted: color-mix(in srgb, var(--border) 60%, transparent);
 
   /* Layered, theme-tinted elevation. Replaces generic black box-shadows. */
-  --shadow-lift: 0 2px 6px -2px var(--shadow), 0 16px 40px -12px var(--shadow-ambient);
+  --shadow-lift: 0 2px 6px -2px var(--shadow), 0 16px 40px -12px
+    var(--shadow-ambient);
 
   --editor-measure: 720px;
 }
 
-body { background-color: var(--bg); color: var(--text); font-family: var(--font-sans); margin: 0; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Focus ring system — one global accent outline, no stacked rings */
 :focus:not(:focus-visible) {
@@ -165,7 +223,8 @@ textarea:focus-visible,
   border-radius: var(--radius-input);
   border: 1px solid var(--border);
   color: var(--text);
-  transition: border-color var(--motion-duration-base) var(--motion-ease-standard);
+  transition: border-color var(--motion-duration-base)
+    var(--motion-ease-standard);
 }
 
 @utility field-label {
@@ -176,87 +235,159 @@ textarea:focus-visible,
   color: var(--text-secondary);
 }
 
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
 
 /* ── Purposeful motion system ─────────────────────────────────────── */
 
 @keyframes aria-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes aria-dialog-enter {
-  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes aria-inline-form-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes aria-note-editor-enter {
-  from { opacity: 0; transform: translateX(8px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes aria-disclosure-enter {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes aria-task-check-enter {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes aria-task-check-ripple {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
-  to { box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent); }
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
 }
 
 @keyframes aria-view-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes aria-icon-swap {
-  from { opacity: 0; transform: rotate(-60deg) scale(0.8); }
-  to { opacity: 1; transform: rotate(0deg) scale(1); }
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
 }
 
 @keyframes aria-glow-pulse {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
-  to { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent); }
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
 }
 
 @keyframes aria-skeleton-pulse {
-  from { opacity: 0.55; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .animate-fade-in,
 .motion-overlay-enter {
-  animation: aria-fade-in var(--motion-duration-base) var(--motion-ease-standard) both;
+  animation: aria-fade-in var(--motion-duration-base)
+    var(--motion-ease-standard) both;
 }
 
 .motion-dialog-enter {
-  animation: aria-dialog-enter var(--motion-duration-slow) var(--motion-ease-emphasized) both;
+  animation: aria-dialog-enter var(--motion-duration-slow)
+    var(--motion-ease-emphasized) both;
 }
 
 .motion-inline-form-enter {
-  animation: aria-inline-form-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+  animation: aria-inline-form-enter var(--motion-duration-base)
+    var(--motion-ease-standard) both;
 }
 
 .motion-note-editor-enter {
-  animation: aria-note-editor-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+  animation: aria-note-editor-enter var(--motion-duration-base)
+    var(--motion-ease-standard) both;
 }
 
 .motion-disclosure-enter {
-  animation: aria-disclosure-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+  animation: aria-disclosure-enter var(--motion-duration-base)
+    var(--motion-ease-standard) both;
 }
 
 .motion-disclosure-icon {
@@ -268,22 +399,26 @@ textarea:focus-visible,
 }
 
 .motion-task-check-enter {
-  animation: aria-task-check-enter var(--motion-duration-fast) var(--motion-ease-standard) both;
+  animation: aria-task-check-enter var(--motion-duration-fast)
+    var(--motion-ease-standard) both;
 }
 
 .motion-task-check-ripple {
-  animation: aria-task-check-ripple var(--motion-duration-slow) var(--motion-ease-emphasized) both;
+  animation: aria-task-check-ripple var(--motion-duration-slow)
+    var(--motion-ease-emphasized) both;
 }
 
 /* Retained for scripts/check-motion-contract.mjs. No longer applied to any
    live element — rituals/onboarding now inherit the route wrapper's
    .motion-route-enter (180ms) entrance. Do not delete. */
 .motion-view-enter {
-  animation: aria-view-enter var(--motion-duration-slow) var(--motion-ease-emphasized) both;
+  animation: aria-view-enter var(--motion-duration-slow)
+    var(--motion-ease-emphasized) both;
 }
 
 .motion-icon-swap {
-  animation: aria-icon-swap var(--motion-duration-base) var(--motion-ease-emphasized) both;
+  animation: aria-icon-swap var(--motion-duration-base)
+    var(--motion-ease-emphasized) both;
 }
 
 .motion-glow-pulse {
@@ -291,35 +426,35 @@ textarea:focus-visible,
 }
 
 .motion-skeleton {
-  animation: aria-skeleton-pulse 1.1s var(--motion-ease-standard) infinite alternate;
+  animation: aria-skeleton-pulse 1.1s var(--motion-ease-standard) infinite
+    alternate;
 }
 
 .motion-sidebar-width {
-  transition: width var(--motion-duration-slow) var(--motion-ease-emphasized), padding var(--motion-duration-slow) var(--motion-ease-emphasized);
+  transition: width var(--motion-duration-slow) var(--motion-ease-emphasized),
+    padding var(--motion-duration-slow) var(--motion-ease-emphasized);
 }
 
 .motion-sidebar-label {
-  transition: opacity var(--motion-duration-base) var(--motion-ease-standard), max-width var(--motion-duration-slow) var(--motion-ease-emphasized);
+  transition: opacity var(--motion-duration-base) var(--motion-ease-standard),
+    max-width var(--motion-duration-slow) var(--motion-ease-emphasized);
 }
 
 .motion-sortable-item {
-  transition:
-    transform var(--motion-duration-base) var(--motion-ease-standard),
+  transition: transform var(--motion-duration-base) var(--motion-ease-standard),
     opacity var(--motion-duration-fast) var(--motion-ease-standard),
     background-color var(--motion-duration-base) var(--motion-ease-standard),
     box-shadow var(--motion-duration-base) var(--motion-ease-standard);
 }
 
 .motion-sortable-item[data-dragging="true"] {
-  transition:
-    opacity var(--motion-duration-fast) var(--motion-ease-standard),
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard),
     background-color var(--motion-duration-base) var(--motion-ease-standard),
     box-shadow var(--motion-duration-base) var(--motion-ease-standard);
 }
 
 .pressable {
-  transition:
-    transform var(--motion-duration-fast) var(--motion-ease-standard),
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard),
     opacity var(--motion-duration-fast) var(--motion-ease-standard);
   will-change: transform;
 }
@@ -329,12 +464,19 @@ textarea:focus-visible,
 }
 
 @keyframes aria-route-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .motion-route-enter {
-  animation: aria-route-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+  animation: aria-route-enter var(--motion-duration-base)
+    var(--motion-ease-standard) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -390,9 +532,15 @@ textarea:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.note-prose > :first-child { margin-top: 0; }
-.note-prose > :last-child { margin-bottom: 0; }
-.note-prose p { margin: 0 0 0.9rem; }
+.note-prose > :first-child {
+  margin-top: 0;
+}
+.note-prose > :last-child {
+  margin-bottom: 0;
+}
+.note-prose p {
+  margin: 0 0 0.9rem;
+}
 .note-prose h1,
 .note-prose h2,
 .note-prose h3 {
@@ -402,24 +550,52 @@ textarea:focus-visible,
   line-height: 1.2;
   text-wrap: balance;
 }
-.note-prose h1 { margin: 2.25rem 0 0.8rem; font-size: 2rem; }
-.note-prose h2 { margin: 1.9rem 0 0.7rem; font-size: 1.55rem; }
-.note-prose h3 { margin: 1.5rem 0 0.6rem; font-size: 1.25rem; }
+.note-prose h1 {
+  margin: 2.25rem 0 0.8rem;
+  font-size: 2rem;
+}
+.note-prose h2 {
+  margin: 1.9rem 0 0.7rem;
+  font-size: 1.55rem;
+}
+.note-prose h3 {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 1.25rem;
+}
 .note-prose ul,
-.note-prose ol { margin: 0 0 1rem; padding-left: 1.6rem; }
-.note-prose ul { list-style: disc; }
-.note-prose ol { list-style: decimal; }
-.note-prose li { margin: 0.3rem 0; padding-left: 0.15rem; }
-.note-prose li > p { margin: 0; }
+.note-prose ol {
+  margin: 0 0 1rem;
+  padding-left: 1.6rem;
+}
+.note-prose ul {
+  list-style: disc;
+}
+.note-prose ol {
+  list-style: decimal;
+}
+.note-prose li {
+  margin: 0.3rem 0;
+  padding-left: 0.15rem;
+}
+.note-prose li > p {
+  margin: 0;
+}
 .note-prose a {
   color: var(--color-accent);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
 }
-.note-prose strong { color: var(--text); font-weight: 600; }
-.note-prose em { font-style: italic; }
-.note-prose s { color: var(--text-tertiary); }
+.note-prose strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.note-prose em {
+  font-style: italic;
+}
+.note-prose s {
+  color: var(--text-tertiary);
+}
 .note-prose code {
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -436,7 +612,11 @@ textarea:focus-visible,
   background: var(--surface-elevated);
   padding: 1rem 1.1rem;
 }
-.note-prose pre code { border: 0; background: transparent; padding: 0; }
+.note-prose pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
 .note-prose blockquote {
   margin: 1.2rem 0;
   border-inline-start: 3px solid var(--color-accent);
@@ -446,11 +626,28 @@ textarea:focus-visible,
   font-family: var(--font-serif);
   font-size: 1.08rem;
 }
-.note-prose hr { margin: 2rem 0; border: 0; border-top: 1px solid var(--border); }
-.note-prose ul[data-type="taskList"] { list-style: none; padding-left: 0; }
-.note-prose ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.65rem; }
-.note-prose ul[data-type="taskList"] li > label { flex-shrink: 0; margin-top: 0.28rem; }
-.note-prose ul[data-type="taskList"] li > div { min-width: 0; flex: 1; }
+.note-prose hr {
+  margin: 2rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.note-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.note-prose ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+.note-prose ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 0.28rem;
+}
+.note-prose ul[data-type="taskList"] li > div {
+  min-width: 0;
+  flex: 1;
+}
 .note-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
@@ -460,7 +657,7 @@ textarea:focus-visible,
 }
 
 @media (max-width: 640px) {
-  .note-prose { padding: 1.5rem 1.25rem 4rem; }
+  .note-prose {
+    padding: 1.5rem 1.25rem 4rem;
+  }
 }
-
-

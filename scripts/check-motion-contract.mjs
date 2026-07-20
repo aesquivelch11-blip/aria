@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,7 +12,7 @@ async function collectProductionSource(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      files.push(...await collectProductionSource(absolute));
+      files.push(...(await collectProductionSource(absolute)));
     } else if (
       productionExtensions.has(path.extname(entry.name)) &&
       !entry.name.includes(".test.")
@@ -47,7 +47,8 @@ const requiredCss = [
 ];
 
 for (const snippet of requiredCss) {
-  if (!css.includes(snippet)) failures.push(`src/index.css is missing: ${snippet}`);
+  if (!css.includes(snippet))
+    failures.push(`src/index.css is missing: ${snippet}`);
 }
 
 if (/animation-delay\s*:/.test(css)) {
@@ -55,7 +56,8 @@ if (/animation-delay\s*:/.test(css)) {
 }
 
 for (const legacyToken of ["--ease-out", "--ease-in-out", "--ease-drawer"]) {
-  if (css.includes(legacyToken)) failures.push(`src/index.css still defines legacy ${legacyToken}`);
+  if (css.includes(legacyToken))
+    failures.push(`src/index.css still defines legacy ${legacyToken}`);
 }
 
 if (/animation:\s*aria-task-check-ripple\s+220ms/.test(css)) {
@@ -64,9 +66,10 @@ if (/animation:\s*aria-task-check-ripple\s+220ms/.test(css)) {
 
 const reducedStart = css.indexOf("@media (prefers-reduced-motion: reduce)");
 const notesStart = css.indexOf("/* Notes editor:", reducedStart);
-const reducedBlock = reducedStart === -1
-  ? ""
-  : css.slice(reducedStart, notesStart === -1 ? css.length : notesStart);
+const reducedBlock =
+  reducedStart === -1
+    ? ""
+    : css.slice(reducedStart, notesStart === -1 ? css.length : notesStart);
 
 for (const selector of [
   ".motion-overlay-enter",
@@ -94,7 +97,11 @@ if (pressableBlock.includes("var(--ease-out)")) {
   failures.push(".pressable must not use legacy --ease-out");
 }
 
-const forbiddenSourceTokens = ["duration-200", "ease-drawer", "animate-fade-in"];
+const forbiddenSourceTokens = [
+  "duration-200",
+  "ease-drawer",
+  "animate-fade-in",
+];
 
 for (const file of await collectProductionSource(sourcePath)) {
   const source = await readFile(file, "utf8");

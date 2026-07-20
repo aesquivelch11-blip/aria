@@ -1,8 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Note, NoteListRow, Project } from "../db/types";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
+import type { Note, NoteListRow, Project } from "../db/types";
 import { NotesView } from "./NotesView";
 
 vi.mock("../db/repositories/notes", () => ({
@@ -58,20 +64,48 @@ vi.mock("../components/notes/NoteEditor", () => ({
 }));
 
 const noteListRows: NoteListRow[] = [
-  { id: 1, title: "First", project_id: null, updated_at: "2026-07-14T08:00:00Z", preview: "First body" },
-  { id: 2, title: "Second", project_id: null, updated_at: "2026-07-14T09:00:00Z", preview: "Second body" },
+  {
+    id: 1,
+    title: "First",
+    project_id: null,
+    updated_at: "2026-07-14T08:00:00Z",
+    preview: "First body",
+  },
+  {
+    id: 2,
+    title: "Second",
+    project_id: null,
+    updated_at: "2026-07-14T09:00:00Z",
+    preview: "Second body",
+  },
 ];
 
 const notes: Note[] = [
-  { id: 1, title: "First", content_markdown: "First body", project_id: null, created_at: "2026-07-14T08:00:00Z", updated_at: "2026-07-14T08:00:00Z" },
-  { id: 2, title: "Second", content_markdown: "Second body", project_id: null, created_at: "2026-07-14T09:00:00Z", updated_at: "2026-07-14T09:00:00Z" },
+  {
+    id: 1,
+    title: "First",
+    content_markdown: "First body",
+    project_id: null,
+    created_at: "2026-07-14T08:00:00Z",
+    updated_at: "2026-07-14T08:00:00Z",
+  },
+  {
+    id: 2,
+    title: "Second",
+    content_markdown: "Second body",
+    project_id: null,
+    created_at: "2026-07-14T09:00:00Z",
+    updated_at: "2026-07-14T09:00:00Z",
+  },
 ];
 
 describe("NotesView initial note", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(notesRepo.deleteNote).mockResolvedValue(undefined);
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([
       {
@@ -95,7 +129,9 @@ describe("NotesView initial note", () => {
     );
 
     expect(await screen.findByDisplayValue("Second")).toBeInTheDocument();
-    expect(await screen.findByLabelText("Note content")).toHaveValue("Second body");
+    expect(await screen.findByLabelText("Note content")).toHaveValue(
+      "Second body",
+    );
     expect(onInitialNoteHandled).toHaveBeenCalledTimes(1);
   });
 
@@ -145,7 +181,9 @@ describe("NotesView autosave flush", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(notesRepo.createNote).mockResolvedValue(3);
     vi.mocked(notesRepo.deleteNote).mockResolvedValue(undefined);
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([
@@ -239,7 +277,7 @@ describe("NotesView discovery and project links", () => {
       noteListRows[1],
     ]);
     vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => {
-      const found = [notes[0], notes[1]].find(n => n.id === id) ?? null;
+      const found = [notes[0], notes[1]].find((n) => n.id === id) ?? null;
       return found as Note | null;
     });
     vi.mocked(notesRepo.deleteNote).mockResolvedValue(undefined);
@@ -281,7 +319,9 @@ describe("NotesView discovery and project links", () => {
   it("links the active note to one project after flushing pending edits", async () => {
     render(<NotesView />);
     fireEvent.click(await screen.findByText("Second"));
-    fireEvent.change(await screen.findByLabelText("Project"), { target: { value: "9" } });
+    fireEvent.change(await screen.findByLabelText("Project"), {
+      target: { value: "9" },
+    });
 
     await waitFor(() => {
       expect(notesRepo.updateNote).toHaveBeenCalledWith(2, { project_id: 9 });
@@ -293,7 +333,9 @@ describe("NotesView deletion", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
     vi.mocked(notesRepo.deleteNote).mockResolvedValue(undefined);
   });
@@ -304,7 +346,9 @@ describe("NotesView deletion", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
 
     expect(notesRepo.deleteNote).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Delete note permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete note permanently" }),
+    );
 
     await waitFor(() => expect(notesRepo.deleteNote).toHaveBeenCalledWith(1));
     expect(screen.getByText("Start writing")).toBeInTheDocument();
@@ -317,12 +361,16 @@ describe("NotesView deletion", () => {
       target: { value: "Draft that will be deleted" },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete note permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete note permanently" }),
+    );
 
     await waitFor(() => expect(notesRepo.deleteNote).toHaveBeenCalledWith(1));
     expect(notesRepo.updateNote).not.toHaveBeenCalledWith(
       1,
-      expect.objectContaining({ content_markdown: "Draft that will be deleted" }),
+      expect.objectContaining({
+        content_markdown: "Draft that will be deleted",
+      }),
     );
   });
 
@@ -331,7 +379,9 @@ describe("NotesView deletion", () => {
     render(<NotesView />);
     fireEvent.click(await screen.findByText("First"));
     fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete note permanently" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete note permanently" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't delete the note. Nothing was changed.",
@@ -344,7 +394,9 @@ describe("NotesView editor motion", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(notesRepo.deleteNote).mockResolvedValue(undefined);
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
@@ -358,11 +410,13 @@ describe("NotesView editor motion", () => {
     const editorRegion = screen.getByRole("region", { name: "Note editor" });
     const activePanel = editorRegion.querySelector('[data-note-id="2"]');
     expect(activePanel).toHaveClass("motion-note-editor-enter");
-    expect(editorRegion).not.toHaveClass("animate-fade-in", "motion-note-editor-enter");
-    expect(screen.getByRole("complementary", { name: "Notes list" })).not.toHaveClass(
+    expect(editorRegion).not.toHaveClass(
       "animate-fade-in",
       "motion-note-editor-enter",
     );
+    expect(
+      screen.getByRole("complementary", { name: "Notes list" }),
+    ).not.toHaveClass("animate-fade-in", "motion-note-editor-enter");
   });
 });
 
@@ -370,7 +424,9 @@ describe("NotesView save error retry", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(notesRepo.updateNote).mockResolvedValue(undefined);
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
@@ -390,13 +446,18 @@ describe("NotesView save error retry", () => {
       target: { value: "Retry this body" },
     });
 
-    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
-    const retry = await screen.findByRole("button", { name: "Save failed — retry" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    const retry = await screen.findByRole("button", {
+      name: "Save failed — retry",
+    });
     fireEvent.click(retry);
 
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(notesRepo.updateNote).toHaveBeenNthCalledWith(2, 1, {
-      title: "First", content_markdown: "Retry this body",
+      title: "First",
+      content_markdown: "Retry this body",
     });
   });
 });
@@ -405,14 +466,20 @@ describe("NotesView loading state", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Never resolves during the test window -> stays loading
-    vi.mocked(notesRepo.getNoteList).mockReturnValue(new Promise(() => {}) as unknown as Promise<NoteListRow[]>);
-    vi.mocked(projectsRepo.getAllProjects).mockReturnValue(new Promise(() => {}) as unknown as Promise<Project[]>);
+    vi.mocked(notesRepo.getNoteList).mockReturnValue(
+      new Promise(() => {}) as unknown as Promise<NoteListRow[]>,
+    );
+    vi.mocked(projectsRepo.getAllProjects).mockReturnValue(
+      new Promise(() => {}) as unknown as Promise<Project[]>,
+    );
   });
 
   it("shows a loading skeleton and does not claim 'No notes yet' while fetching", async () => {
     const { container } = render(<NotesView />);
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
-    expect(screen.queryByText("No notes yet. Create one to get started.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("No notes yet. Create one to get started."),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -420,7 +487,9 @@ describe("NotesView new-note busy guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(notesRepo.createNote).mockResolvedValue(3);
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
@@ -441,7 +510,9 @@ describe("NotesView split layout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
 
@@ -458,7 +529,9 @@ describe("NotesView save status", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(notesRepo.updateNote).mockResolvedValue(undefined);
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
@@ -474,7 +547,9 @@ describe("NotesView save status", () => {
     render(<NotesView />);
     fireEvent.click(await screen.findByText("First"));
     await screen.findByDisplayValue("First");
-    fireEvent.change(await screen.findByLabelText("Note content"), { target: { value: "edited body" } });
+    fireEvent.change(await screen.findByLabelText("Note content"), {
+      target: { value: "edited body" },
+    });
     fireEvent.click(screen.getByText("Second"));
     await screen.findByDisplayValue("Second");
     expect(screen.queryByText("Saving…")).not.toBeInTheDocument();
@@ -486,7 +561,9 @@ describe("NotesView list header", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
 
@@ -503,7 +580,9 @@ describe("NotesView rail width", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue(noteListRows);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => notes.find(n => n.id === id) ?? null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(
+      async (id: number) => notes.find((n) => n.id === id) ?? null,
+    );
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
 
@@ -519,16 +598,28 @@ describe("NotesView rail width", () => {
 
 describe("NotesView deferred content load", () => {
   const meetingNote: Note = {
-    id: 9, title: "Meeting notes", content_markdown: "Discussed roadmap", project_id: null,
-    created_at: "2026-07-14T08:00:00Z", updated_at: "2026-07-14T08:00:00Z",
+    id: 9,
+    title: "Meeting notes",
+    content_markdown: "Discussed roadmap",
+    project_id: null,
+    created_at: "2026-07-14T08:00:00Z",
+    updated_at: "2026-07-14T08:00:00Z",
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(notesRepo.getNoteList).mockResolvedValue([
-      { id: 9, title: "Meeting notes", project_id: null, updated_at: "2026-07-14T08:00:00Z", preview: "Discussed roadmap" },
+      {
+        id: 9,
+        title: "Meeting notes",
+        project_id: null,
+        updated_at: "2026-07-14T08:00:00Z",
+        preview: "Discussed roadmap",
+      },
     ]);
-    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) => id === 9 ? meetingNote : null);
+    vi.mocked(notesRepo.getNoteById).mockImplementation(async (id: number) =>
+      id === 9 ? meetingNote : null,
+    );
     vi.mocked(projectsRepo.getAllProjects).mockResolvedValue([]);
   });
 
@@ -540,5 +631,3 @@ describe("NotesView deferred content load", () => {
     expect(notesRepo.getNoteById).toHaveBeenCalledWith(9);
   });
 });
-
-

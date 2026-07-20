@@ -7,9 +7,13 @@ describe("GuidancePanel progressive disclosure", () => {
 
   it("keeps criteria hidden until help is requested", () => {
     render(<GuidancePanel category="Health" storageKey="test-goal-guide" />);
-    const toggle = screen.getByRole("button", { name: "Need help shaping this goal?" });
+    const toggle = screen.getByRole("button", {
+      name: "Need help shaping this goal?",
+    });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText(/Good proxy goals point/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Good proxy goals point/),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -18,11 +22,17 @@ describe("GuidancePanel progressive disclosure", () => {
 
   it("retains the permanent dismiss behavior", () => {
     const { unmount } = render(<GuidancePanel storageKey="test-goal-guide" />);
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss goal-writing help" }));
-    expect(screen.queryByRole("button", { name: "Need help shaping this goal?" })).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss goal-writing help" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Need help shaping this goal?" }),
+    ).not.toBeInTheDocument();
 
     unmount();
     render(<GuidancePanel storageKey="test-goal-guide" />);
-    expect(screen.queryByRole("button", { name: "Need help shaping this goal?" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Need help shaping this goal?" }),
+    ).not.toBeInTheDocument();
   });
 });

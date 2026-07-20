@@ -1,15 +1,15 @@
-import { useState, useEffect } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { Card } from "../ui/Card";
-import { LoadErrorNotice } from "../ui/LoadErrorNotice";
-import { DailySystemForm, type DailySystemFormData } from "./DailySystemForm";
-import { formatLocalDateKey } from "../../lib/dateTime";
-import type { DailySystem } from "../../db/types";
+import { useEffect, useState } from "react";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
-import { DailyLevelChoice, type DailyLevel } from "./DailyLevelChoice";
+import type { DailySystem } from "../../db/types";
+import { formatLocalDateKey } from "../../lib/dateTime";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { IconButton } from "../ui/IconButton";
+import { LoadErrorNotice } from "../ui/LoadErrorNotice";
+import { type DailyLevel, DailyLevelChoice } from "./DailyLevelChoice";
+import { DailySystemForm, type DailySystemFormData } from "./DailySystemForm";
 
 interface DailySystemListProps {
   checkpointId: number;
@@ -23,13 +23,17 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
     () => new Set(),
   );
   const [error, setError] = useState<string | null>(null);
-  const [systemPendingDelete, setSystemPendingDelete] = useState<DailySystem | null>(null);
+  const [systemPendingDelete, setSystemPendingDelete] =
+    useState<DailySystem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = async () => {
     try {
       setError(null);
-      const rows = await dailySystemsRepo.getDailySystemsWithTodayLevel(checkpointId, formatLocalDateKey());
+      const rows = await dailySystemsRepo.getDailySystemsWithTodayLevel(
+        checkpointId,
+        formatLocalDateKey(),
+      );
       setSystems(rows);
       setLogs(Object.fromEntries(rows.map((row) => [row.id, row.level_hit])));
     } catch {
@@ -37,12 +41,17 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
     }
   };
 
-  useEffect(() => { load(); }, [checkpointId]);
+  useEffect(() => {
+    load();
+  }, [checkpointId]);
 
   const handleAdd = async (data: DailySystemFormData) => {
     await dailySystemsRepo.createDailySystem({
       checkpoint_goal_id: checkpointId,
-      title: data.title, level_a: data.level_a, level_b: data.level_b, level_c: data.level_c,
+      title: data.title,
+      level_a: data.level_a,
+      level_b: data.level_b,
+      level_c: data.level_c,
     });
     setShowForm(false);
     load();
@@ -53,7 +62,8 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
 
     const previousLevel = logs[systemId] ?? null;
     const nextLevel = previousLevel === level ? null : level;
-    const systemTitle = systems.find((system) => system.id === systemId)?.title ?? "daily system";
+    const systemTitle =
+      systems.find((system) => system.id === systemId)?.title ?? "daily system";
     const today = formatLocalDateKey();
 
     setError(null);
@@ -90,7 +100,10 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
     <div className="space-y-2">
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
       {systems.map((sys) => (
-        <div key={sys.id} className="rounded-button border border-border bg-surface p-3">
+        <div
+          key={sys.id}
+          className="rounded-button border border-border bg-surface p-3"
+        >
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-text">{sys.title}</p>
             <IconButton
@@ -111,7 +124,10 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
       ))}
       {showForm && (
         <Card padding="compact" className="motion-inline-form-enter">
-          <DailySystemForm onSave={handleAdd} onCancel={() => setShowForm(false)} />
+          <DailySystemForm
+            onSave={handleAdd}
+            onCancel={() => setShowForm(false)}
+          />
         </Card>
       )}
       {!showForm && systems.length > 0 && (

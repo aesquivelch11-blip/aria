@@ -29,7 +29,9 @@ describe("BigGoalForm mission assignment", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Mission"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Mission"), {
+      target: { value: "2" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save Goal" }));
 
     expect(onSave).toHaveBeenCalledWith({
@@ -52,9 +54,12 @@ describe("BigGoalForm mission assignment", () => {
     );
 
     expect(screen.queryByLabelText("Mission")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("What are you working toward?"), {
-      target: { value: "Publish a collection" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("What are you working toward?"),
+      {
+        target: { value: "Publish a collection" },
+      },
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save Goal" }));
 
     expect(onSave).toHaveBeenCalledWith({

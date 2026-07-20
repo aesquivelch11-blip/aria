@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Note } from "../../db/types";
 import * as metaRepo from "../../db/repositories/meta";
 import * as notesRepo from "../../db/repositories/notes";
+import type { Note } from "../../db/types";
 import { RecentNotesCard } from "./RecentNotesCard";
 
 vi.mock("../../db/repositories/meta", () => ({ getMeta: vi.fn() }));
@@ -27,7 +27,9 @@ describe("RecentNotesCard", () => {
   it("reserves a status region while notes load", () => {
     vi.mocked(metaRepo.getMeta).mockReturnValue(new Promise(() => {}));
     render(<RecentNotesCard onOpenNote={vi.fn()} />);
-    expect(screen.getByRole("status")).toHaveAccessibleName("Loading recent notes");
+    expect(screen.getByRole("status")).toHaveAccessibleName(
+      "Loading recent notes",
+    );
   });
 
   it("honors the hidden preference without loading notes", async () => {

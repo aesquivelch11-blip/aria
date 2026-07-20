@@ -1,16 +1,32 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { Calendar, CloudRain, Database, Download, Info, Keyboard, Moon, Power, Sun, Upload } from "lucide-react";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import {
+  Calendar,
+  CloudRain,
+  Database,
+  Download,
+  Info,
+  Keyboard,
+  Moon,
+  Power,
+  Sun,
+  Upload,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import * as metaRepo from "../db/repositories/meta";
-import { authenticateGoogleCalendar, isGoogleCalendarAuthenticated, isGoogleCalendarConfigured, signOutGoogleCalendar } from "../lib/calendar/googleCalendar";
+import {
+  authenticateGoogleCalendar,
+  isGoogleCalendarAuthenticated,
+  isGoogleCalendarConfigured,
+  signOutGoogleCalendar,
+} from "../lib/calendar/googleCalendar";
 import { exportAllData, importAllData } from "../lib/dataExport";
 import { getActiveCaptureHotkey, registerCaptureHotkey } from "../lib/hotkey";
-import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { useTheme } from "../stores/theme";
 import { useAmbience } from "../stores/ambience";
-import { PageContainer, PageHeader } from "../components/layout/PageContainer";
+import { useTheme } from "../stores/theme";
 
 export function SettingsView() {
   const { theme, setTheme } = useTheme();
@@ -23,7 +39,9 @@ export function SettingsView() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [settingsActionError, setSettingsActionError] = useState<string | null>(null);
+  const [settingsActionError, setSettingsActionError] = useState<string | null>(
+    null,
+  );
   const calendarConfigured = isGoogleCalendarConfigured();
 
   const loadSettings = useCallback(async () => {
@@ -31,7 +49,9 @@ export function SettingsView() {
     try {
       const savedHotkey = await metaRepo.getMeta("hotkey");
       if (savedHotkey) setHotkey(savedHotkey);
-      setCalendarConnected(calendarConfigured && await isGoogleCalendarAuthenticated());
+      setCalendarConnected(
+        calendarConfigured && (await isGoogleCalendarAuthenticated()),
+      );
       try {
         setLaunchOnStartup(Boolean(await isEnabled()));
       } catch {
@@ -43,7 +63,9 @@ export function SettingsView() {
     }
   }, [calendarConfigured]);
 
-  useEffect(() => { loadSettings(); }, [loadSettings]);
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   const captureCleanupRef = useRef<(() => void) | null>(null);
 
@@ -61,22 +83,32 @@ export function SettingsView() {
       if (event.key === "Escape") return stopHotkeyRecording();
       if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
       event.preventDefault();
-      const parts = [event.ctrlKey && "Ctrl", event.shiftKey && "Shift", event.altKey && "Alt", event.key === " " ? "Space" : event.key.toUpperCase()].filter(Boolean) as string[];
+      const parts = [
+        event.ctrlKey && "Ctrl",
+        event.shiftKey && "Shift",
+        event.altKey && "Alt",
+        event.key === " " ? "Space" : event.key.toUpperCase(),
+      ].filter(Boolean) as string[];
       const nextHotkey = parts.join("+");
       stopHotkeyRecording();
-      void registerCaptureHotkey(nextHotkey).then(async (active) => {
-        setHotkey(active);
-        await metaRepo.setMeta("hotkey", active);
-      }).catch(async () => {
-        const active = await getActiveCaptureHotkey();
-        setHotkey(active);
-        await metaRepo.setMeta("hotkey", active);
-        setHotkeyStatus(`That shortcut is unavailable. Active shortcut: ${active}.`);
-        window.setTimeout(() => setHotkeyStatus(null), 4_000);
-      });
+      void registerCaptureHotkey(nextHotkey)
+        .then(async (active) => {
+          setHotkey(active);
+          await metaRepo.setMeta("hotkey", active);
+        })
+        .catch(async () => {
+          const active = await getActiveCaptureHotkey();
+          setHotkey(active);
+          await metaRepo.setMeta("hotkey", active);
+          setHotkeyStatus(
+            `That shortcut is unavailable. Active shortcut: ${active}.`,
+          );
+          window.setTimeout(() => setHotkeyStatus(null), 4_000);
+        });
     };
     window.addEventListener("keydown", handler);
-    captureCleanupRef.current = () => window.removeEventListener("keydown", handler);
+    captureCleanupRef.current = () =>
+      window.removeEventListener("keydown", handler);
     setTestingHotkey(true);
   };
 
@@ -114,7 +146,11 @@ export function SettingsView() {
     setImportStatus("Restoring...");
     try {
       const restored = await importAllData();
-      setImportStatus(restored ? "Backup restored. Restart Aria to reload all views." : "Restore cancelled.");
+      setImportStatus(
+        restored
+          ? "Backup restored. Restart Aria to reload all views."
+          : "Restore cancelled.",
+      );
     } catch (importError) {
       setImportStatus(`Restore failed: ${importError}`);
     }
@@ -126,200 +162,311 @@ export function SettingsView() {
       <PageHeader title="Settings" />
 
       {loadError ? (
-        <LoadErrorNotice message={loadError} onRetry={() => void loadSettings()} />
+        <LoadErrorNotice
+          message={loadError}
+          onRetry={() => void loadSettings()}
+        />
       ) : (
         <>
-      {settingsActionError && (
-        <p role="alert" className="text-sm text-danger">{settingsActionError}</p>
-      )}
-      <Card variant="panel" padding="none" className="overflow-hidden">
-        <section aria-labelledby="settings-appearance" className="p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              {theme === "dark" ? (
-                <Moon className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              ) : (
-                <Sun className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              )}
-              <div>
-                <h3 id="settings-appearance" className="font-sans text-sm font-semibold text-text">
-                  Appearance
-                </h3>
-                <p className="mt-1 text-xs text-text-secondary">Choose the application color theme.</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant={theme === "dark" ? "primary" : "secondary"}
-                onClick={() => setTheme("dark")}
-              >
-                Dark
-              </Button>
-              <Button
-                variant={theme === "light" ? "primary" : "secondary"}
-                onClick={() => setTheme("light")}
-              >
-                Light
-              </Button>
-            </div>
-          </div>
-          <div className="mt-5 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <CloudRain className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              <div>
-                <p className="font-sans text-sm font-semibold text-text">Ambience</p>
-                <p className="mt-1 text-xs text-text-secondary">
-                  A quiet window onto a rainy forest, behind your work.
-                </p>
-              </div>
-            </div>
-            <label className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                checked={ambienceMode === "rain"}
-                onChange={(event) => setAmbienceMode(event.target.checked ? "rain" : "off")}
-                className="h-5 w-5 rounded-micro border-border accent-accent"
-              />
-              <span className="text-sm text-text">Rain on the window</span>
-            </label>
-          </div>
-        </section>
-
-        <section aria-labelledby="settings-capture" className="border-t border-border p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <Keyboard className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              <div>
-                <h3 id="settings-capture" className="font-sans text-sm font-semibold text-text">
-                  Quick capture
-                </h3>
-                <p className="mt-1 text-xs text-text-secondary">Open capture from anywhere with a keyboard shortcut.</p>
-              </div>
-            </div>
-            <div className="flex flex-col items-start gap-2 sm:items-end">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="rounded-button border border-border bg-surface-elevated px-4 py-2">
-                  <span className="font-mono text-sm text-text">{hotkey}</span>
+          {settingsActionError && (
+            <p role="alert" className="text-sm text-danger">
+              {settingsActionError}
+            </p>
+          )}
+          <Card variant="panel" padding="none" className="overflow-hidden">
+            <section aria-labelledby="settings-appearance" className="p-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  {theme === "dark" ? (
+                    <Moon
+                      className="mt-0.5 text-text-secondary"
+                      size={18}
+                      strokeWidth={1.5}
+                    />
+                  ) : (
+                    <Sun
+                      className="mt-0.5 text-text-secondary"
+                      size={18}
+                      strokeWidth={1.5}
+                    />
+                  )}
+                  <div>
+                    <h3
+                      id="settings-appearance"
+                      className="font-sans text-sm font-semibold text-text"
+                    >
+                      Appearance
+                    </h3>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Choose the application color theme.
+                    </p>
+                  </div>
                 </div>
-                <Button variant="secondary" onClick={handleHotkeyRecord}>
-                  {testingHotkey ? "Press keys..." : "Change"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={theme === "dark" ? "primary" : "secondary"}
+                    onClick={() => setTheme("dark")}
+                  >
+                    Dark
+                  </Button>
+                  <Button
+                    variant={theme === "light" ? "primary" : "secondary"}
+                    onClick={() => setTheme("light")}
+                  >
+                    Light
+                  </Button>
+                </div>
               </div>
-              {hotkeyStatus && (
-                <span role="status" className="text-xs text-text-tertiary">{hotkeyStatus}</span>
-              )}
-            </div>
-          </div>
-        </section>
+              <div className="mt-5 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <CloudRain
+                    className="mt-0.5 text-text-secondary"
+                    size={18}
+                    strokeWidth={1.5}
+                  />
+                  <div>
+                    <p className="font-sans text-sm font-semibold text-text">
+                      Ambience
+                    </p>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      A quiet window onto a rainy forest, behind your work.
+                    </p>
+                  </div>
+                </div>
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={ambienceMode === "rain"}
+                    onChange={(event) =>
+                      setAmbienceMode(event.target.checked ? "rain" : "off")
+                    }
+                    className="h-5 w-5 rounded-micro border-border accent-accent"
+                  />
+                  <span className="text-sm text-text">Rain on the window</span>
+                </label>
+              </div>
+            </section>
 
-        <section aria-labelledby="settings-calendar" className="border-t border-border p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <Calendar className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              <div>
-                <h3 id="settings-calendar" className="font-sans text-sm font-semibold text-text">
-                  Calendar
-                </h3>
-                <p className="mt-1 text-xs text-text-secondary">Read events from Google Calendar.</p>
+            <section
+              aria-labelledby="settings-capture"
+              className="border-t border-border p-5"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <Keyboard
+                    className="mt-0.5 text-text-secondary"
+                    size={18}
+                    strokeWidth={1.5}
+                  />
+                  <div>
+                    <h3
+                      id="settings-capture"
+                      className="font-sans text-sm font-semibold text-text"
+                    >
+                      Quick capture
+                    </h3>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Open capture from anywhere with a keyboard shortcut.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="rounded-button border border-border bg-surface-elevated px-4 py-2">
+                      <span className="font-mono text-sm text-text">
+                        {hotkey}
+                      </span>
+                    </div>
+                    <Button variant="secondary" onClick={handleHotkeyRecord}>
+                      {testingHotkey ? "Press keys..." : "Change"}
+                    </Button>
+                  </div>
+                  {hotkeyStatus && (
+                    <span role="status" className="text-xs text-text-tertiary">
+                      {hotkeyStatus}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-            {calendarConnected ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm text-success">Connected (read-only)</span>
-                <Button variant="ghost" onClick={handleCalendarDisconnect}>Disconnect</Button>
-              </div>
-            ) : calendarConfigured ? (
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  try {
-                    const success = await authenticateGoogleCalendar();
-                    if (success) setCalendarConnected(true);
-                    else setSettingsActionError("Couldn't connect Google Calendar.");
-                  } catch {
-                    setSettingsActionError("Couldn't connect Google Calendar.");
-                  }
-                }}
-              >
-                Connect Calendar
-              </Button>
-            ) : (
-              <span className="text-sm text-text-tertiary">Not configured — missing VITE_GOOGLE_CLIENT_ID</span>
-            )}
-          </div>
-        </section>
+            </section>
 
-        <section aria-labelledby="settings-startup" className="border-t border-border p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <Power className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              <div>
-                <h3 id="settings-startup" className="font-sans text-sm font-semibold text-text">
-                  Startup
-                </h3>
-                <p className="mt-1 text-xs text-text-secondary">Control whether Aria opens when Windows starts.</p>
+            <section
+              aria-labelledby="settings-calendar"
+              className="border-t border-border p-5"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <Calendar
+                    className="mt-0.5 text-text-secondary"
+                    size={18}
+                    strokeWidth={1.5}
+                  />
+                  <div>
+                    <h3
+                      id="settings-calendar"
+                      className="font-sans text-sm font-semibold text-text"
+                    >
+                      Calendar
+                    </h3>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Read events from Google Calendar.
+                    </p>
+                  </div>
+                </div>
+                {calendarConnected ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-sm text-success">
+                      Connected (read-only)
+                    </span>
+                    <Button variant="ghost" onClick={handleCalendarDisconnect}>
+                      Disconnect
+                    </Button>
+                  </div>
+                ) : calendarConfigured ? (
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      try {
+                        const success = await authenticateGoogleCalendar();
+                        if (success) setCalendarConnected(true);
+                        else
+                          setSettingsActionError(
+                            "Couldn't connect Google Calendar.",
+                          );
+                      } catch {
+                        setSettingsActionError(
+                          "Couldn't connect Google Calendar.",
+                        );
+                      }
+                    }}
+                  >
+                    Connect Calendar
+                  </Button>
+                ) : (
+                  <span className="text-sm text-text-tertiary">
+                    Not configured — missing VITE_GOOGLE_CLIENT_ID
+                  </span>
+                )}
               </div>
-            </div>
-            <label className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                checked={launchOnStartup}
-                onChange={(event) => handleStartupToggle(event.target.checked)}
-                className="h-5 w-5 rounded-micro border-border accent-accent"
-              />
-              <span className="text-sm text-text">Launch Aria on Windows startup</span>
-            </label>
-          </div>
-        </section>
+            </section>
 
-        <section aria-labelledby="settings-data" className="border-t border-border p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-3">
-              <Database className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-              <div>
-                <h3 id="settings-data" className="font-sans text-sm font-semibold text-text">
-                  Data
-                </h3>
-                <p className="mt-1 max-w-md text-xs text-text-secondary">
-                  All your data is stored locally in a single SQLite file. No cloud, no telemetry.
-                </p>
+            <section
+              aria-labelledby="settings-startup"
+              className="border-t border-border p-5"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <Power
+                    className="mt-0.5 text-text-secondary"
+                    size={18}
+                    strokeWidth={1.5}
+                  />
+                  <div>
+                    <h3
+                      id="settings-startup"
+                      className="font-sans text-sm font-semibold text-text"
+                    >
+                      Startup
+                    </h3>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Control whether Aria opens when Windows starts.
+                    </p>
+                  </div>
+                </div>
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={launchOnStartup}
+                    onChange={(event) =>
+                      handleStartupToggle(event.target.checked)
+                    }
+                    className="h-5 w-5 rounded-micro border-border accent-accent"
+                  />
+                  <span className="text-sm text-text">
+                    Launch Aria on Windows startup
+                  </span>
+                </label>
               </div>
-            </div>
-            <div className="flex flex-col items-start gap-2 sm:items-end">
-              <Button variant="secondary" onClick={handleExportData}>
-                <Download size={14} strokeWidth={1.5} /> Export data (backup)
-              </Button>
-              {exportStatus && (
-                <span role="status" className="text-xs text-text-tertiary">{exportStatus}</span>
-              )}
-              <Button variant="secondary" onClick={handleImportData}>
-                <Upload size={14} strokeWidth={1.5} /> Import data (restore)
-              </Button>
-              {importStatus && (
-                <span role="status" className="text-xs text-text-tertiary">{importStatus}</span>
-              )}
-            </div>
-          </div>
-        </section>
+            </section>
 
-        <section aria-labelledby="settings-about" className="border-t border-border p-5">
-          <div className="flex items-start gap-3">
-            <Info className="mt-0.5 text-text-secondary" size={18} strokeWidth={1.5} />
-            <div>
-              <h3 id="settings-about" className="font-sans text-sm font-semibold text-text">
-                About
-              </h3>
-              <div className="mt-2 space-y-1 text-sm text-text-secondary">
-                <p><span className="font-medium text-text">Aria</span> v0.1.0</p>
-                <p>MIT Licensed — Open Source</p>
-                <p>A calm space for your goals, tasks, and thoughts.</p>
-                <p className="text-xs text-text-tertiary">Built with Tauri, React, and Tailwind CSS.</p>
+            <section
+              aria-labelledby="settings-data"
+              className="border-t border-border p-5"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <Database
+                    className="mt-0.5 text-text-secondary"
+                    size={18}
+                    strokeWidth={1.5}
+                  />
+                  <div>
+                    <h3
+                      id="settings-data"
+                      className="font-sans text-sm font-semibold text-text"
+                    >
+                      Data
+                    </h3>
+                    <p className="mt-1 max-w-md text-xs text-text-secondary">
+                      All your data is stored locally in a single SQLite file.
+                      No cloud, no telemetry.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                  <Button variant="secondary" onClick={handleExportData}>
+                    <Download size={14} strokeWidth={1.5} /> Export data
+                    (backup)
+                  </Button>
+                  {exportStatus && (
+                    <span role="status" className="text-xs text-text-tertiary">
+                      {exportStatus}
+                    </span>
+                  )}
+                  <Button variant="secondary" onClick={handleImportData}>
+                    <Upload size={14} strokeWidth={1.5} /> Import data (restore)
+                  </Button>
+                  {importStatus && (
+                    <span role="status" className="text-xs text-text-tertiary">
+                      {importStatus}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
-      </Card>
-      </>
+            </section>
+
+            <section
+              aria-labelledby="settings-about"
+              className="border-t border-border p-5"
+            >
+              <div className="flex items-start gap-3">
+                <Info
+                  className="mt-0.5 text-text-secondary"
+                  size={18}
+                  strokeWidth={1.5}
+                />
+                <div>
+                  <h3
+                    id="settings-about"
+                    className="font-sans text-sm font-semibold text-text"
+                  >
+                    About
+                  </h3>
+                  <div className="mt-2 space-y-1 text-sm text-text-secondary">
+                    <p>
+                      <span className="font-medium text-text">Aria</span> v0.1.0
+                    </p>
+                    <p>MIT Licensed — Open Source</p>
+                    <p>A calm space for your goals, tasks, and thoughts.</p>
+                    <p className="text-xs text-text-tertiary">
+                      Built with Tauri, React, and Tailwind CSS.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </Card>
+        </>
       )}
     </PageContainer>
   );

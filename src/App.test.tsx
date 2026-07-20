@@ -15,10 +15,15 @@ vi.mock("./db/repositories/tasks", () => ({
   normalizeLegacyReminderTimestamps: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("./stores/theme", () => ({
-  ThemeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  ThemeProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 vi.mock("./components/layout/AppShell", () => ({
-  AppShell: ({ children, sidebar }: { children: React.ReactNode; sidebar?: React.ReactNode }) => (
+  AppShell: ({
+    children,
+    sidebar,
+  }: { children: React.ReactNode; sidebar?: React.ReactNode }) => (
     <main>
       {sidebar}
       {children}
@@ -37,7 +42,12 @@ vi.mock("./components/layout/Sidebar", () => ({
       <button type="button" onClick={() => onNavigate("home")}>
         Home
       </button>
-      <button type="button" onClick={() => onNavigate("notes")} onPointerEnter={() => {}} onFocus={() => {}}>
+      <button
+        type="button"
+        onClick={() => onNavigate("notes")}
+        onPointerEnter={() => {}}
+        onFocus={() => {}}
+      >
         Notes
       </button>
       <button type="button" onClick={() => onNavigate("goals")}>
@@ -53,15 +63,28 @@ vi.mock("./components/onboarding/OnboardingWizard", () => ({
   OnboardingWizard: () => <div>Onboarding</div>,
 }));
 vi.mock("./components/search/SearchPalette", () => ({
-  SearchPalette: ({ onNavigate }: { onNavigate: (result: { entity_type: string; entity_id: number }) => void }) => (
+  SearchPalette: ({
+    onNavigate,
+  }: {
+    onNavigate: (result: { entity_type: string; entity_id: number }) => void;
+  }) => (
     <div>
-      <button type="button" onClick={() => onNavigate({ entity_type: "task", entity_id: 7 })}>
+      <button
+        type="button"
+        onClick={() => onNavigate({ entity_type: "task", entity_id: 7 })}
+      >
         Search: task result
       </button>
-      <button type="button" onClick={() => onNavigate({ entity_type: "project", entity_id: 3 })}>
+      <button
+        type="button"
+        onClick={() => onNavigate({ entity_type: "project", entity_id: 3 })}
+      >
         Search: project result
       </button>
-      <button type="button" onClick={() => onNavigate({ entity_type: "checkpoint", entity_id: 33 })}>
+      <button
+        type="button"
+        onClick={() => onNavigate({ entity_type: "checkpoint", entity_id: 33 })}
+      >
         Search: checkpoint result
       </button>
     </div>
@@ -98,20 +121,33 @@ vi.mock("./views/HomeView", () => ({
     onOpenGoal: (goalId: number) => void;
   }) => (
     <div>
-      <button type="button" onClick={() => onOpenNote(42)}>Open recent note</button>
-      <button type="button" onClick={() => onOpenTask(7)}>Open Home task</button>
-      <button type="button" onClick={() => onOpenGoal(19)}>Open Home goal</button>
+      <button type="button" onClick={() => onOpenNote(42)}>
+        Open recent note
+      </button>
+      <button type="button" onClick={() => onOpenTask(7)}>
+        Open Home task
+      </button>
+      <button type="button" onClick={() => onOpenGoal(19)}>
+        Open Home goal
+      </button>
     </div>
   ),
 }));
 vi.mock("./views/NotesView", () => ({ NotesView: notesViewModule }));
 vi.mock("./views/GoalsView", () => ({
-  GoalsView: ({ initialTarget }: { initialTarget?: { type: string; id: number } | null }) => (
-    <div>Goals (target: {initialTarget ? `${initialTarget.type}-${initialTarget.id}` : "none"})</div>
+  GoalsView: ({
+    initialTarget,
+  }: { initialTarget?: { type: string; id: number } | null }) => (
+    <div>
+      Goals (target:{" "}
+      {initialTarget ? `${initialTarget.type}-${initialTarget.id}` : "none"})
+    </div>
   ),
 }));
 vi.mock("./views/ProjectsView", () => ({
-  ProjectsView: ({ initialProjectId }: { initialProjectId?: number | null }) => (
+  ProjectsView: ({
+    initialProjectId,
+  }: { initialProjectId?: number | null }) => (
     <div>Projects (initial: {initialProjectId ?? "none"})</div>
   ),
 }));
@@ -120,8 +156,12 @@ vi.mock("./views/TasksView", () => ({
     <div>Tasks (initial: {initialTaskId ?? "none"})</div>
   ),
 }));
-vi.mock("./views/CalendarView", () => ({ CalendarView: () => <div>Calendar</div> }));
-vi.mock("./views/SettingsView", () => ({ SettingsView: () => <div>Settings</div> }));
+vi.mock("./views/CalendarView", () => ({
+  CalendarView: () => <div>Calendar</div>,
+}));
+vi.mock("./views/SettingsView", () => ({
+  SettingsView: () => <div>Settings</div>,
+}));
 
 describe("App recent note navigation", () => {
   beforeEach(() => {
@@ -142,14 +182,22 @@ describe("App recent note navigation", () => {
   it("routes search results to the owning view with the entity id", async () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Search: task result" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search: task result" }),
+    );
     expect(screen.getByText("Tasks (initial: 7)")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search: project result" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search: project result" }),
+    );
     expect(screen.getByText("Projects (initial: 3)")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Search: checkpoint result" }));
-    expect(await screen.findByText("Goals (target: checkpoint-33)")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search: checkpoint result" }),
+    );
+    expect(
+      await screen.findByText("Goals (target: checkpoint-33)"),
+    ).toBeInTheDocument();
   });
 
   it("routes exact Home task and goal ids into their owning views", async () => {
@@ -160,7 +208,9 @@ describe("App recent note navigation", () => {
 
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Open Home goal" }));
-    expect(await screen.findByText("Goals (target: goal-19)")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Goals (target: goal-19)"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -174,7 +224,9 @@ describe("App lazy route evaluation", () => {
   it("does not evaluate NotesView until the notes route is selected", async () => {
     render(<App />);
 
-    expect(await screen.findByRole("button", { name: "Home" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Home" }),
+    ).toBeInTheDocument();
 
     // NotesView should NOT have been called yet because activeView starts at "home"
     expect(notesViewModule).not.toHaveBeenCalled();

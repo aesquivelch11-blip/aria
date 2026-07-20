@@ -1,5 +1,10 @@
 import { forwardRef } from "react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type {
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
 import { cn } from "../../lib/utils";
 
 export type FieldDensity = "default" | "compact" | "roomy";
@@ -29,7 +34,12 @@ interface InputFieldProps {
   className?: string;
 }
 
-export function InputField({ id, label, children, className }: InputFieldProps) {
+export function InputField({
+  id,
+  label,
+  children,
+  className,
+}: InputFieldProps) {
   return (
     <div className={cn("space-y-1", className)}>
       <label htmlFor={id} className="field-label">
@@ -41,14 +51,20 @@ export function InputField({ id, label, children, className }: InputFieldProps) 
 }
 
 type TextInputProps = FieldStyleProps & InputHTMLAttributes<HTMLInputElement>;
-type TextareaProps = FieldStyleProps & TextareaHTMLAttributes<HTMLTextAreaElement>;
+type TextareaProps = FieldStyleProps &
+  TextareaHTMLAttributes<HTMLTextAreaElement>;
 type SelectProps = FieldStyleProps & SelectHTMLAttributes<HTMLSelectElement>;
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
   ({ className, density = "default", surface = "surface", ...props }, ref) => (
     <input
       ref={ref}
-      className={cn("field-input", FIELD_DENSITY[density], FIELD_SURFACE[surface], className)}
+      className={cn(
+        "field-input",
+        FIELD_DENSITY[density],
+        FIELD_SURFACE[surface],
+        className,
+      )}
       {...props}
     />
   ),
@@ -59,7 +75,13 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, density = "default", surface = "surface", ...props }, ref) => (
     <textarea
       ref={ref}
-      className={cn("field-input", FIELD_DENSITY[density], FIELD_SURFACE[surface], "resize-y", className)}
+      className={cn(
+        "field-input",
+        FIELD_DENSITY[density],
+        FIELD_SURFACE[surface],
+        "resize-y",
+        className,
+      )}
       {...props}
     />
   ),
@@ -70,7 +92,12 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, density = "default", surface = "surface", ...props }, ref) => (
     <select
       ref={ref}
-      className={cn("field-input", FIELD_DENSITY[density], FIELD_SURFACE[surface], className)}
+      className={cn(
+        "field-input",
+        FIELD_DENSITY[density],
+        FIELD_SURFACE[surface],
+        className,
+      )}
       {...props}
     />
   ),

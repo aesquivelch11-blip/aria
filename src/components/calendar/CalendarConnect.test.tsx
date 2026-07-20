@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarConnect } from "./CalendarConnect";
 
 const mocks = vi.hoisted(() => ({
@@ -19,14 +19,18 @@ beforeEach(() => {
 
 describe("CalendarConnect", () => {
   it("renders a stable, user-facing error without Error: prefix or raw exception text", async () => {
-    mocks.authenticateGoogleCalendar.mockRejectedValue(new Error("raw exception detail"));
+    mocks.authenticateGoogleCalendar.mockRejectedValue(
+      new Error("raw exception detail"),
+    );
     const onConnected = vi.fn();
     render(<CalendarConnect onConnected={onConnected} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Connect Calendar" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Couldn't connect Google Calendar. Try again.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Couldn't connect Google Calendar. Try again."),
+      ).toBeInTheDocument();
     });
     expect(screen.queryByText("Error:")).not.toBeInTheDocument();
     expect(screen.queryByText("raw exception detail")).not.toBeInTheDocument();
@@ -36,9 +40,13 @@ describe("CalendarConnect", () => {
     mocks.isGoogleCalendarConfigured.mockReturnValue(false);
     render(<CalendarConnect onConnected={vi.fn()} />);
 
-    expect(screen.getByText("Google Calendar isn't configured in this build.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Google Calendar isn't configured in this build."),
+    ).toBeInTheDocument();
     expect(screen.getByText(/VITE_GOOGLE_CLIENT_ID/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect Calendar" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Connect Calendar" }),
+    ).not.toBeInTheDocument();
     expect(mocks.authenticateGoogleCalendar).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(
       "Google Calendar isn't configured in this build.",

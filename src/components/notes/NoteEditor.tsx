@@ -1,17 +1,17 @@
-import { useEditor, EditorContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
-import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
 import Placeholder from "@tiptap/extension-placeholder";
+import TaskItem from "@tiptap/extension-task-item";
+import TaskList from "@tiptap/extension-task-list";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useState } from "react";
-import { NoteToolbar } from "./NoteToolbar";
 import {
   htmlToMarkdown,
   isAllowedNoteUrl,
   markdownToHtml,
   sanitizePastedHtml,
 } from "../../lib/markdown";
+import { NoteToolbar } from "./NoteToolbar";
 
 interface NoteEditorProps {
   content: string; // markdown
@@ -21,7 +21,13 @@ interface NoteEditorProps {
   onFontSizeChange?: (value: string) => void;
 }
 
-export function NoteEditor({ content, onChange, editable = true, fontSize, onFontSizeChange }: NoteEditorProps) {
+export function NoteEditor({
+  content,
+  onChange,
+  editable = true,
+  fontSize,
+  onFontSizeChange,
+}: NoteEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
 
@@ -58,15 +64,18 @@ export function NoteEditor({ content, onChange, editable = true, fontSize, onFon
       const currentMd = htmlToMarkdown(editor.getHTML());
       if (content !== currentMd) {
         // ponytail: {emitUpdate:false} skips the onUpdate→onChange loop during external content sync
-        editor.commands.setContent(markdownToHtml(content), { emitUpdate: false });
+        editor.commands.setContent(markdownToHtml(content), {
+          emitUpdate: false,
+        });
       }
     }
   }, [content, editor]);
 
-  if (!editor) return <div className="p-4 text-text-tertiary">Loading editor...</div>;
+  if (!editor)
+    return <div className="p-4 text-text-tertiary">Loading editor...</div>;
 
   return (
-    <div 
+    <div
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface-elevated"
       style={{ "--note-font-size": fontSize } as React.CSSProperties}
     >
@@ -77,14 +86,15 @@ export function NoteEditor({ content, onChange, editable = true, fontSize, onFon
             fontSize={fontSize}
             onFontSizeChange={onFontSizeChange}
             onEditLink={() => {
-              setLinkUrl((editor.getAttributes("link").href as string | undefined) ?? "");
+              setLinkUrl(
+                (editor.getAttributes("link").href as string | undefined) ?? "",
+              );
               setLinkOpen((current) => !current);
             }}
           />
           {linkOpen && (
             <div className="motion-inline-form-enter flex items-center gap-2 border-b border-border bg-surface-elevated px-3 py-2">
               <input
-                autoFocus
                 type="url"
                 value={linkUrl}
                 onChange={(event) => setLinkUrl(event.target.value)}
@@ -92,7 +102,13 @@ export function NoteEditor({ content, onChange, editable = true, fontSize, onFon
                   if (event.key === "Enter") {
                     event.preventDefault();
                     const url = linkUrl.trim();
-                    if (isAllowedNoteUrl(url)) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+                    if (isAllowedNoteUrl(url))
+                      editor
+                        .chain()
+                        .focus()
+                        .extendMarkRange("link")
+                        .setLink({ href: url })
+                        .run();
                     setLinkOpen(false);
                     setLinkUrl("");
                   }
@@ -111,7 +127,13 @@ export function NoteEditor({ content, onChange, editable = true, fontSize, onFon
                 disabled={!linkUrl.trim()}
                 onClick={() => {
                   const url = linkUrl.trim();
-                  if (isAllowedNoteUrl(url)) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+                  if (isAllowedNoteUrl(url))
+                    editor
+                      .chain()
+                      .focus()
+                      .extendMarkRange("link")
+                      .setLink({ href: url })
+                      .run();
                   setLinkOpen(false);
                   setLinkUrl("");
                 }}

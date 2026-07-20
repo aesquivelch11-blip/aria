@@ -26,7 +26,9 @@ describe("TaskFilter", () => {
   it("names controls and exposes the selected status", () => {
     renderFilter();
 
-    expect(screen.getByRole("group", { name: "Task status" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Task status" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^active$/i })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -36,7 +38,9 @@ describe("TaskFilter", () => {
       "false",
     );
     expect(screen.getByLabelText("Project")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Today only" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Today only" }),
+    ).toBeInTheDocument();
   });
 
   it("forwards status, project, and today-only changes", () => {

@@ -7,25 +7,38 @@ vi.mock("../../lib/notesPort", () => ({
   importNotesFromFolder: vi.fn(),
 }));
 
-import { exportNotesToFolder, importNotesFromFolder } from "../../lib/notesPort";
+import {
+  exportNotesToFolder,
+  importNotesFromFolder,
+} from "../../lib/notesPort";
 
 describe("ImportExportButtons errors", () => {
   it("shows a readable message (not [object Object]) on export failure", async () => {
-    vi.mocked(exportNotesToFolder).mockRejectedValueOnce(new Error("disk full"));
+    vi.mocked(exportNotesToFolder).mockRejectedValueOnce(
+      new Error("disk full"),
+    );
     render(<ImportExportButtons />);
     fireEvent.click(screen.getByRole("button", { name: /export/i }));
-    expect(await screen.findByText("Export failed: disk full")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Export failed: disk full"),
+    ).toBeInTheDocument();
   });
 
   it("shows a readable message on import failure", async () => {
-    vi.mocked(importNotesFromFolder).mockRejectedValueOnce(new Error("corrupt file"));
+    vi.mocked(importNotesFromFolder).mockRejectedValueOnce(
+      new Error("corrupt file"),
+    );
     render(<ImportExportButtons />);
     fireEvent.click(screen.getByRole("button", { name: /import/i }));
-    expect(await screen.findByText("Import failed: corrupt file")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Import failed: corrupt file"),
+    ).toBeInTheDocument();
   });
 
   it("renders the failed status in danger color", async () => {
-    vi.mocked(exportNotesToFolder).mockRejectedValueOnce(new Error("disk full"));
+    vi.mocked(exportNotesToFolder).mockRejectedValueOnce(
+      new Error("disk full"),
+    );
     render(<ImportExportButtons />);
     fireEvent.click(screen.getByRole("button", { name: /export/i }));
     const status = await screen.findByText(/Export failed/);
@@ -41,7 +54,11 @@ describe("ImportExportButtons errors", () => {
 
   it("renders export and import as icon-only controls", () => {
     render(<ImportExportButtons />);
-    expect(screen.getByRole("button", { name: "Export" })).toHaveTextContent("");
-    expect(screen.getByRole("button", { name: "Import" })).toHaveTextContent("");
+    expect(screen.getByRole("button", { name: "Export" })).toHaveTextContent(
+      "",
+    );
+    expect(screen.getByRole("button", { name: "Import" })).toHaveTextContent(
+      "",
+    );
   });
 });

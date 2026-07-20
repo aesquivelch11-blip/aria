@@ -1,9 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckSquare } from "lucide-react";
-import type { Task } from "../db/types";
-import * as tasksRepo from "../db/repositories/tasks";
-import { formatLocalDateKey } from "../lib/dateTime";
-import { formatDate, getGreeting } from "../lib/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarEventList } from "../components/calendar/CalendarEventList";
 import { DailyCheckInCard } from "../components/goals/DailyCheckInCard";
 import { GoalPulse } from "../components/home/GoalPulse";
@@ -18,6 +14,10 @@ import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
+import * as tasksRepo from "../db/repositories/tasks";
+import type { Task } from "../db/types";
+import { formatLocalDateKey } from "../lib/dateTime";
+import { formatDate, getGreeting } from "../lib/utils";
 
 export interface HomeViewProps {
   onOpenNote: (noteId: number) => void;
@@ -76,12 +76,16 @@ export function HomeView({
     const completedAt = completed === 1 ? new Date().toISOString() : null;
     setTodaysTasks((current) =>
       current.map((task) =>
-        task.id === id ? { ...task, completed, completed_at: completedAt } : task,
+        task.id === id
+          ? { ...task, completed, completed_at: completedAt }
+          : task,
       ),
     );
     setOverdueTasks((current) =>
       current.map((task) =>
-        task.id === id ? { ...task, completed, completed_at: completedAt } : task,
+        task.id === id
+          ? { ...task, completed, completed_at: completedAt }
+          : task,
       ),
     );
   };
@@ -121,10 +125,17 @@ export function HomeView({
   };
 
   const visibleOverdue = overdueTasks.slice(0, 6);
-  const visibleToday = todaysTasks.slice(0, Math.max(0, 6 - visibleOverdue.length));
+  const visibleToday = todaysTasks.slice(
+    0,
+    Math.max(0, 6 - visibleOverdue.length),
+  );
   const leadTask = visibleOverdue[0] ?? visibleToday[0] ?? null;
-  const remainingOverdue = visibleOverdue.filter((task) => task.id !== leadTask?.id);
-  const remainingToday = visibleToday.filter((task) => task.id !== leadTask?.id);
+  const remainingOverdue = visibleOverdue.filter(
+    (task) => task.id !== leadTask?.id,
+  );
+  const remainingToday = visibleToday.filter(
+    (task) => task.id !== leadTask?.id,
+  );
   const totalTaskCount = overdueTasks.length + todaysTasks.length;
 
   const renderTask = (task: Task, showDueMetadata: boolean) => (
@@ -145,7 +156,9 @@ export function HomeView({
         <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
           {formatDate(now)}
         </p>
-        <h2 className="mt-1 font-serif text-4xl text-text">{getGreeting(now)}</h2>
+        <h2 className="mt-1 font-serif text-4xl text-text">
+          {getGreeting(now)}
+        </h2>
       </header>
 
       <IntentionLine />
@@ -175,7 +188,8 @@ export function HomeView({
                     Today's tasks
                   </h3>
                   <p className="mt-1 text-xs text-text-tertiary">
-                    {totalTaskCount} {totalTaskCount === 1 ? "task" : "tasks"} in view
+                    {totalTaskCount} {totalTaskCount === 1 ? "task" : "tasks"}{" "}
+                    in view
                   </p>
                 </div>
                 {leadTask ? (
@@ -186,9 +200,16 @@ export function HomeView({
               </div>
 
               {tasksError && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2" role="alert">
+                <div
+                  className="mb-3 flex flex-wrap items-center justify-between gap-2"
+                  role="alert"
+                >
                   <p className="text-sm text-danger">{tasksError}</p>
-                  <Button type="button" variant="secondary" onClick={() => void loadTasks()}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void loadTasks()}
+                  >
                     Retry
                   </Button>
                 </div>
@@ -201,15 +222,20 @@ export function HomeView({
 
               {leadTask ? (
                 <>
-                  <section data-testid="home-task-lead" className="border-y border-border py-2">
+                  <section
+                    data-testid="home-task-lead"
+                    className="border-y border-border py-2"
+                  >
                     <p
                       className={
-                        leadTask.due_date && leadTask.due_date < formatLocalDateKey(now)
+                        leadTask.due_date &&
+                        leadTask.due_date < formatLocalDateKey(now)
                           ? "px-3 pt-1 text-sm font-medium text-warning"
                           : "px-3 pt-1 text-sm font-medium text-text-secondary"
                       }
                     >
-                      {leadTask.due_date && leadTask.due_date < formatLocalDateKey(now)
+                      {leadTask.due_date &&
+                      leadTask.due_date < formatLocalDateKey(now)
                         ? "Overdue — start here"
                         : "Start here"}
                     </p>
@@ -218,7 +244,9 @@ export function HomeView({
 
                   {remainingOverdue.length > 0 && (
                     <section className="mt-4">
-                      <h4 className="mb-1 px-3 text-sm font-medium text-warning">Also overdue</h4>
+                      <h4 className="mb-1 px-3 text-sm font-medium text-warning">
+                        Also overdue
+                      </h4>
                       <div className="divide-y divide-border">
                         {remainingOverdue.map((task) => renderTask(task, true))}
                       </div>

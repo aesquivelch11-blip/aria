@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: vi.fn(),
@@ -23,12 +23,17 @@ vi.mock("../db/repositories/projects", () => ({
   getProjectById: vi.fn(),
 }));
 
-import { sanitizeFilename, parseFrontmatter, exportNotesToFolder, importNotesFromFolder } from "./notesPort";
+import { open } from "@tauri-apps/plugin-dialog";
+import { readDir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
-import { open } from "@tauri-apps/plugin-dialog";
-import { writeTextFile, readTextFile, readDir } from "@tauri-apps/plugin-fs";
 import type { Note } from "../db/types";
+import {
+  exportNotesToFolder,
+  importNotesFromFolder,
+  parseFrontmatter,
+  sanitizeFilename,
+} from "./notesPort";
 
 describe("notesPort", () => {
   describe("sanitizeFilename", () => {
@@ -56,9 +61,15 @@ describe("notesPort", () => {
       expect(result.ariaId).toBeNull();
     });
     it("parses CRLF frontmatter and extracts aria-id", () => {
-      const content = "---\r\ntitle: Windows Note\r\naria-id: 7\r\n---\r\n\r\nBody";
+      const content =
+        "---\r\ntitle: Windows Note\r\naria-id: 7\r\n---\r\n\r\nBody";
       const result = parseFrontmatter(content);
-      expect(result).toEqual({ title: "Windows Note", body: "\r\nBody", ariaId: 7, ariaProjectId: undefined });
+      expect(result).toEqual({
+        title: "Windows Note",
+        body: "\r\nBody",
+        ariaId: 7,
+        ariaProjectId: undefined,
+      });
     });
     it("returns full content as body when no frontmatter", () => {
       const content = "Just plain text";
@@ -77,15 +88,35 @@ describe("notesPort", () => {
     it("writes unique filenames for duplicate titles", async () => {
       vi.mocked(open).mockResolvedValue("/export");
       vi.mocked(notesRepo.getAllNotes).mockResolvedValue([
-        { id: 1, title: "Same", content_markdown: "a", project_id: null, created_at: "", updated_at: "" },
-        { id: 2, title: "Same", content_markdown: "b", project_id: null, created_at: "", updated_at: "" },
+        {
+          id: 1,
+          title: "Same",
+          content_markdown: "a",
+          project_id: null,
+          created_at: "",
+          updated_at: "",
+        },
+        {
+          id: 2,
+          title: "Same",
+          content_markdown: "b",
+          project_id: null,
+          created_at: "",
+          updated_at: "",
+        },
       ] as Note[]);
 
       const count = await exportNotesToFolder();
 
       expect(count).toBe(2);
-      expect(writeTextFile).toHaveBeenCalledWith("/export/Same.md", expect.any(String));
-      expect(writeTextFile).toHaveBeenCalledWith("/export/Same-2.md", expect.any(String));
+      expect(writeTextFile).toHaveBeenCalledWith(
+        "/export/Same.md",
+        expect.any(String),
+      );
+      expect(writeTextFile).toHaveBeenCalledWith(
+        "/export/Same-2.md",
+        expect.any(String),
+      );
     });
   });
 
@@ -96,41 +127,62 @@ describe("notesPort", () => {
 
     it("updates existing note when aria-id matches", async () => {
       vi.mocked(open).mockResolvedValue("/import");
-      vi.mocked(readDir).mockResolvedValue([{ isFile: true, name: "note.md" }] as any);
-      vi.mocked(readTextFile).mockResolvedValue("---\ntitle: Updated\naria-id: 7\n---\n\nNew body");
+      vi.mocked(readDir).mockResolvedValue([
+        { isFile: true, name: "note.md" },
+      ] as any);
+      vi.mocked(readTextFile).mockResolvedValue(
+        "---\ntitle: Updated\naria-id: 7\n---\n\nNew body",
+      );
       vi.mocked(notesRepo.getNoteById).mockResolvedValue({ id: 7 } as Note);
 
       const count = await importNotesFromFolder();
 
-      expect(notesRepo.updateNote).toHaveBeenCalledWith(7, { title: "Updated", content_markdown: "\nNew body" });
+      expect(notesRepo.updateNote).toHaveBeenCalledWith(7, {
+        title: "Updated",
+        content_markdown: "\nNew body",
+      });
       expect(notesRepo.createNote).not.toHaveBeenCalled();
       expect(count).toBe(1);
     });
 
     it("creates new note when aria-id is absent", async () => {
       vi.mocked(open).mockResolvedValue("/import");
-      vi.mocked(readDir).mockResolvedValue([{ isFile: true, name: "note.md" }] as any);
-      vi.mocked(readTextFile).mockResolvedValue("---\ntitle: Fresh\n---\n\nBrand new body");
+      vi.mocked(readDir).mockResolvedValue([
+        { isFile: true, name: "note.md" },
+      ] as any);
+      vi.mocked(readTextFile).mockResolvedValue(
+        "---\ntitle: Fresh\n---\n\nBrand new body",
+      );
       vi.mocked(notesRepo.getNoteById).mockResolvedValue(null);
 
       const count = await importNotesFromFolder();
 
-      expect(notesRepo.createNote).toHaveBeenCalledWith({ title: "Fresh", content_markdown: "\nBrand new body", project_id: null });
+      expect(notesRepo.createNote).toHaveBeenCalledWith({
+        title: "Fresh",
+        content_markdown: "\nBrand new body",
+        project_id: null,
+      });
       expect(count).toBe(1);
     });
 
     it("parses a numeric and null aria-project-id", () => {
       expect(
-        parseFrontmatter("---\ntitle: Linked\naria-id: 7\naria-project-id: 9\n---\nBody"),
+        parseFrontmatter(
+          "---\ntitle: Linked\naria-id: 7\naria-project-id: 9\n---\nBody",
+        ),
       ).toMatchObject({ ariaProjectId: 9 });
       expect(
-        parseFrontmatter("---\ntitle: Loose\naria-id: 8\naria-project-id: null\n---\nBody"),
+        parseFrontmatter(
+          "---\ntitle: Loose\naria-id: 8\naria-project-id: null\n---\nBody",
+        ),
       ).toMatchObject({ ariaProjectId: null });
     });
 
     it("distinguishes old frontmatter with no project field", () => {
-      expect(parseFrontmatter("---\ntitle: Old\naria-id: 7\n---\nBody").ariaProjectId)
-        .toBeUndefined();
+      expect(
+        parseFrontmatter("---\ntitle: Old\naria-id: 7\n---\nBody")
+          .ariaProjectId,
+      ).toBeUndefined();
     });
 
     it("exports aria-project-id for linked and unlinked notes", async () => {
@@ -168,7 +220,9 @@ describe("notesPort", () => {
 
     it("restores a valid project link during import", async () => {
       vi.mocked(open).mockResolvedValue("/import");
-      vi.mocked(readDir).mockResolvedValue([{ isFile: true, name: "note.md" }] as never);
+      vi.mocked(readDir).mockResolvedValue([
+        { isFile: true, name: "note.md" },
+      ] as never);
       vi.mocked(readTextFile).mockResolvedValue(
         "---\ntitle: Linked\naria-id: 7\naria-project-id: 9\n---\nBody",
       );
@@ -199,7 +253,9 @@ describe("notesPort", () => {
 
     it("clears a missing project instead of creating a broken foreign key", async () => {
       vi.mocked(open).mockResolvedValue("/import");
-      vi.mocked(readDir).mockResolvedValue([{ isFile: true, name: "note.md" }] as never);
+      vi.mocked(readDir).mockResolvedValue([
+        { isFile: true, name: "note.md" },
+      ] as never);
       vi.mocked(readTextFile).mockResolvedValue(
         "---\ntitle: Missing\naria-id: 7\naria-project-id: 999\n---\nBody",
       );

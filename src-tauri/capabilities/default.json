@@ -5,8 +5,24 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "sql:default", "sql:allow-execute", "sql:allow-select", "sql:allow-load",
+    "sql:default",
+    "sql:allow-execute",
+    "sql:allow-select",
+    "sql:allow-load",
     "notification:default",
-    "global-shortcut:allow-is-registered", "global-shortcut:allow-register", "global-shortcut:allow-unregister"
+    "global-shortcut:allow-is-registered",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    "dialog:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "dialog:allow-confirm",
+    "fs:default",
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file",
+    "fs:allow-read-dir",
+    "fs:allow-mkdir",
+    "fs:allow-exists",
+    "autostart:default"
   ]
 }

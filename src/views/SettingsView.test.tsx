@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ThemeProvider } from "../stores/theme";
 import { AmbienceProvider } from "../stores/ambience";
+import { ThemeProvider } from "../stores/theme";
 import { SettingsView } from "./SettingsView";
 
 const mocks = vi.hoisted(() => ({
@@ -86,7 +86,9 @@ describe("SettingsView", () => {
     mocks.autostartDisable.mockResolvedValue(undefined);
     mocks.autostartIsEnabled.mockResolvedValue(false);
     mocks.registerCaptureHotkey.mockReset();
-    mocks.registerCaptureHotkey.mockImplementation((s: string) => Promise.resolve(s));
+    mocks.registerCaptureHotkey.mockImplementation((s: string) =>
+      Promise.resolve(s),
+    );
     mocks.getActiveCaptureHotkey.mockReset();
     mocks.getActiveCaptureHotkey.mockResolvedValue("Ctrl+Shift+Space");
     mocks.getMeta.mockImplementation(async (key: string) => {
@@ -104,11 +106,19 @@ describe("SettingsView", () => {
   it("renders one grouped surface with six named semantic sections", async () => {
     const { container } = renderSettings();
 
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
     expect(container.querySelectorAll("section")).toHaveLength(6);
-    expect(screen.getByRole("region", { name: "Appearance" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Quick capture" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Calendar" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Appearance" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Quick capture" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Calendar" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Startup" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Data" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "About" })).toBeInTheDocument();
@@ -120,27 +130,37 @@ describe("SettingsView", () => {
 
   it("preserves theme, startup, and calendar controls", async () => {
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Light" }));
     await waitFor(() => {
       expect(document.documentElement).toHaveAttribute("data-theme", "light");
     });
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Launch Aria on Windows startup" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Launch Aria on Windows startup" }),
+    );
     await waitFor(() => expect(mocks.autostartEnable).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(mocks.setMeta).toHaveBeenCalledWith("launch-on-startup", "true"),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Connect Calendar" }));
-    await waitFor(() => expect(mocks.authenticateGoogleCalendar).toHaveBeenCalled());
-    expect(await screen.findByText("Connected (read-only)")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.authenticateGoogleCalendar).toHaveBeenCalled(),
+    );
+    expect(
+      await screen.findByText("Connected (read-only)"),
+    ).toBeInTheDocument();
   });
 
   it("exports a backup and reports the result", async () => {
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Export data/ }));
 
@@ -151,7 +171,9 @@ describe("SettingsView", () => {
   it("toggles the rain ambience", async () => {
     localStorage.setItem("aria-ambience", "off");
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     const toggle = screen.getByRole("checkbox", { name: "Rain on the window" });
     expect(toggle).not.toBeChecked();
@@ -167,7 +189,9 @@ describe("SettingsView", () => {
 
   it("registers a newly recorded hotkey and persists it", async () => {
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     fireEvent.keyDown(window, { key: "K", ctrlKey: true, altKey: true });
@@ -185,7 +209,9 @@ describe("SettingsView", () => {
     mocks.registerCaptureHotkey.mockRejectedValue(new Error("taken"));
     mocks.getActiveCaptureHotkey.mockResolvedValue("Ctrl+Shift+Space");
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     fireEvent.keyDown(window, { key: "K", ctrlKey: true, altKey: true });
@@ -194,27 +220,35 @@ describe("SettingsView", () => {
       expect(mocks.getActiveCaptureHotkey).toHaveBeenCalled(),
     );
     expect(
-      await screen.findByText("That shortcut is unavailable. Active shortcut: Ctrl+Shift+Space."),
+      await screen.findByText(
+        "That shortcut is unavailable. Active shortcut: Ctrl+Shift+Space.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Ctrl+Shift+Space")).toBeInTheDocument();
   });
 
   it("restores a backup and reports the result", async () => {
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Import data/ }));
 
     await waitFor(() => expect(mocks.importAllData).toHaveBeenCalledTimes(1));
     expect(
-      await screen.findByText("Backup restored. Restart Aria to reload all views."),
+      await screen.findByText(
+        "Backup restored. Restart Aria to reload all views.",
+      ),
     ).toBeInTheDocument();
   });
 
   it("reports a cancelled restore", async () => {
     mocks.importAllData.mockResolvedValue(false);
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Import data/ }));
 
@@ -225,15 +259,23 @@ describe("SettingsView", () => {
     mocks.isGoogleCalendarConfigured.mockReturnValue(false);
     renderSettings();
 
-    expect(await screen.findByText(/Not configured.*missing.*VITE_GOOGLE_CLIENT_ID/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect Calendar" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /Not configured.*missing.*VITE_GOOGLE_CLIENT_ID/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Connect Calendar" }),
+    ).not.toBeInTheDocument();
     expect(mocks.isGoogleCalendarAuthenticated).not.toHaveBeenCalled();
   });
 
   it("removes the capture listener when unmounted before a key completes capture", async () => {
     const remove = vi.spyOn(window, "removeEventListener");
     const { unmount } = renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     unmount();
     expect(remove).toHaveBeenCalledWith("keydown", expect.any(Function));
@@ -242,10 +284,14 @@ describe("SettingsView", () => {
   it("does not register a second listener while recording", async () => {
     const addListener = vi.spyOn(window, "addEventListener");
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     fireEvent.click(screen.getByRole("button", { name: /press keys/i }));
-    const keydownCalls = addListener.mock.calls.filter(([type]) => type === "keydown");
+    const keydownCalls = addListener.mock.calls.filter(
+      ([type]) => type === "keydown",
+    );
     expect(keydownCalls).toHaveLength(1);
   });
 });
@@ -270,7 +316,11 @@ describe("SettingsView error handling", () => {
 
     renderSettings();
 
-    expect(await screen.findByText("Some settings couldn't be loaded. You can retry safely.")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Some settings couldn't be loaded. You can retry safely.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
@@ -279,11 +329,15 @@ describe("SettingsView error handling", () => {
     mocks.authenticateGoogleCalendar.mockRejectedValue(new Error("fail"));
 
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Connect Calendar" }));
 
-    expect(await screen.findByText("Couldn't connect Google Calendar.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn't connect Google Calendar."),
+    ).toBeInTheDocument();
   });
 
   it("restores previous startup checkbox state and shows error on toggle rejection", async () => {
@@ -292,15 +346,21 @@ describe("SettingsView error handling", () => {
     mocks.autostartEnable.mockRejectedValue(new Error("fail"));
 
     renderSettings();
-    await waitFor(() => expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.isGoogleCalendarAuthenticated).toHaveBeenCalled(),
+    );
 
-    const checkbox = screen.getByRole("checkbox", { name: "Launch Aria on Windows startup" });
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Launch Aria on Windows startup",
+    });
     expect(checkbox).not.toBeChecked();
 
     fireEvent.click(checkbox);
 
     await waitFor(() => {
-      expect(screen.getByText("Couldn't change the startup setting.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Couldn't change the startup setting."),
+      ).toBeInTheDocument();
     });
     expect(checkbox).not.toBeChecked();
   });
@@ -319,7 +379,9 @@ describe("SettingsView error handling", () => {
       });
       expect(checkbox).not.toBeChecked();
       const printed = errorSpy.mock.calls.flat().map(String).join(" ");
-      expect(printed).not.toContain("changing a controlled input to be uncontrolled");
+      expect(printed).not.toContain(
+        "changing a controlled input to be uncontrolled",
+      );
     } finally {
       errorSpy.mockRestore();
     }

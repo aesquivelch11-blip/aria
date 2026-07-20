@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 type Theme = "dark" | "light";
 
@@ -20,7 +26,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("aria-theme", theme);
   }, [theme]);
 
-  const toggleTheme = () => setThemeState((p) => (p === "dark" ? "light" : "dark"));
+  const toggleTheme = () =>
+    setThemeState((p) => (p === "dark" ? "light" : "dark"));
   const setTheme = (t: Theme) => setThemeState(t);
 
   return (
