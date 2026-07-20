@@ -65,4 +65,48 @@ describe("QuickTaskInput", () => {
     expect(screen.getByRole("button", { name: "Add task" })).toBeDisabled();
     expect(tasksRepo.createTask).not.toHaveBeenCalled();
   });
+
+  it("uses custom placeholder and custom due date when provided", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    mockExecute.mockResolvedValue({ lastInsertId: 99 });
+    vi.mocked(tasksRepo.createTask).mockImplementation(async (input) => {
+      await mockExecute(
+        "INSERT INTO tasks (title, notes, due_date, due_time, project_id, goal_id, reminder_at, recurrence_rule, tags) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        [
+          input.title,
+          input.notes,
+          input.due_date,
+          input.due_time,
+          input.project_id,
+          input.goal_id,
+          input.reminder_at,
+          input.recurrence_rule,
+          input.tags,
+        ],
+      );
+      return 99;
+    });
+    const onCreated = vi.fn();
+
+    render(
+      <QuickTaskInput
+        onCreated={onCreated}
+        dueDate="2026-07-21"
+        placeholder="Add a task due tomorrow"
+      />,
+    );
+
+    const input = screen.getByPlaceholderText("Add a task due tomorrow");
+    expect(input).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "Prepare report" } });
+    fireEvent.click(screen.getByRole("button", { name: /add task/i }));
+
+    await waitFor(() => {
+      expect(mockExecute).toHaveBeenCalledWith(
+        expect.stringContaining("INSERT INTO tasks"),
+        expect.arrayContaining(["Prepare report", "", "2026-07-21"]),
+      );
+    });
+  });
 });

@@ -7,9 +7,15 @@ import { Button } from "../ui/Button";
 
 export interface QuickTaskInputProps {
   onCreated: () => void | Promise<void>;
+  dueDate?: string;
+  placeholder?: string;
 }
 
-export function QuickTaskInput({ onCreated }: QuickTaskInputProps) {
+export function QuickTaskInput({
+  onCreated,
+  dueDate,
+  placeholder = "Add a task due today",
+}: QuickTaskInputProps) {
   const [title, setTitle] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +28,7 @@ export function QuickTaskInput({ onCreated }: QuickTaskInputProps) {
     const input: TaskInput = {
       title: trimmedTitle,
       notes: "",
-      due_date: formatLocalDateKey(),
+      due_date: dueDate ?? formatLocalDateKey(),
       due_time: null,
       project_id: null,
       goal_id: null,
@@ -59,7 +65,7 @@ export function QuickTaskInput({ onCreated }: QuickTaskInputProps) {
             setTitle(event.target.value);
             if (error) setError(null);
           }}
-          placeholder="Add a task due today"
+          placeholder={placeholder}
           className="min-w-0 flex-1 rounded-input border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-tertiary"
         />
         <Button type="submit" disabled={!title.trim() || submitting}>
