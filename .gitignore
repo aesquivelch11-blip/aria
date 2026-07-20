@@ -10,3 +10,4 @@ src-tauri/gen/
 graphify-out/
 .slim/deepwork/
 artifacts/quality/
+.worktrees/
