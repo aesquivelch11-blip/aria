@@ -24,7 +24,7 @@ export async function createTask(input: TaskInput): Promise<number> {
       input.tags,
     ],
   );
-  return (result as any).lastInsertId;
+  return (result as unknown as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getTaskById(id: number): Promise<Task | null> {
@@ -239,7 +239,9 @@ export async function getAllTags(): Promise<string[]> {
   for (const row of rows) {
     try {
       const parsed = JSON.parse(row.tags);
-      if (Array.isArray(parsed)) parsed.forEach((t) => allTags.add(t));
+      if (Array.isArray(parsed)) {
+        for (const t of parsed) allTags.add(t);
+      }
     } catch {
       /* skip malformed */
     }
