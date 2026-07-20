@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../db/repositories/habits", () => ({
@@ -9,6 +9,7 @@ vi.mock("../db/repositories/habits", () => ({
   logHabitDone: vi.fn(),
   clearHabitLog: vi.fn(),
   getLogs: vi.fn(),
+  getActiveHabitLogs: vi.fn(),
 }));
 
 import * as repo from "../db/repositories/habits";
@@ -24,10 +25,19 @@ const habit = {
   active: 1 as const,
 };
 
+const doneLog = {
+  id: 1,
+  habit_id: 1,
+  log_date: "2026-07-20",
+  done: 1 as const,
+  created_at: "2026-07-20T00:00:00",
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(repo.listActiveHabits).mockResolvedValue([habit]);
   vi.mocked(repo.getLogs).mockResolvedValue([]);
+  vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([]);
 });
 
 describe("HabitsView", () => {
@@ -52,5 +62,22 @@ describe("HabitsView", () => {
     expect(await screen.findByText("New habit")).toBeInTheDocument();
     expect(screen.getByText("Save")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
+  });
+
+  it("shows a completed row bead from the shared log cache", async () => {
+    vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([doneLog]);
+    render(<HabitsView />);
+    expect(await screen.findByRole("button", { name: /2026-07-20 done/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("toggles a known completion with one write and updates the detail immediately", async () => {
+    vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([doneLog]);
+    render(<HabitsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Meditate" }));
+    const beads = screen.getAllByRole("button", { name: /2026-07-20 done/ });
+    fireEvent.click(beads[0]);
+    await waitFor(() => expect(repo.clearHabitLog).toHaveBeenCalledWith(1, "2026-07-20"));
+    expect(repo.getLogs).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("button", { name: /2026-07-20 missed/ })[0]).toHaveAttribute("aria-pressed", "false");
   });
 });

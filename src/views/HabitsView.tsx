@@ -1,5 +1,5 @@
 import { Sparkles } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HabitBeads } from "../components/habits/HabitBeads";
 import { HabitForm, type HabitDraft } from "../components/habits/HabitForm";
 import { HabitMatrix, type MatrixGranularity } from "../components/habits/HabitMatrix";
@@ -9,15 +9,28 @@ import { Notice } from "../components/ui/Notice";
 import {
   createHabit,
   deleteHabit,
-  getLogs,
+  getActiveHabitLogs,
   listActiveHabits,
   logHabitDone,
   clearHabitLog,
   updateHabit,
 } from "../db/repositories/habits";
-import type { Habit } from "../db/types";
+import type { Habit, HabitLog } from "../db/types";
 import { computeChains } from "../lib/habitChains";
-import { formatLocalDateKey } from "../lib/dateTime";
+import { formatLocalDateKey, addLocalDays } from "../lib/dateTime";
+
+const EMPTY_DATES = new Set<string>();
+
+function logSets(logs: HabitLog[]): Map<number, Set<string>> {
+  const result = new Map<number, Set<string>>();
+  for (const log of logs) {
+    if (log.done !== 1) continue;
+    const dates = result.get(log.habit_id) ?? new Set<string>();
+    dates.add(log.log_date);
+    result.set(log.habit_id, dates);
+  }
+  return result;
+}
 
 function rangeForView(granularity: MatrixGranularity): string[] {
   const today = new Date();
@@ -37,32 +50,90 @@ function rangeForView(granularity: MatrixGranularity): string[] {
       : new Date(today.getFullYear(), today.getMonth() + (granularity === "quarter" ? 3 : 1), 0);
   // eslint-disable-next-line no-param-reassign
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    out.push(new Date(d).toISOString().slice(0, 10));
+    out.push(formatLocalDateKey(new Date(d)));
   }
   return out;
 }
 
 export function HabitsView() {
   const [habits, setHabits] = useState<Habit[]>([]);
+  const [doneByHabit, setDoneByHabit] = useState<Map<number, Set<string>>>(new Map());
   const [selected, setSelected] = useState<Habit | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [granularity, setGranularity] = useState<MatrixGranularity>("month");
+  const [pendingDates, setPendingDates] = useState<Set<string>>(new Set());
+  const doneByHabitRef = useRef(doneByHabit);
+  doneByHabitRef.current = doneByHabit;
   const today = formatLocalDateKey();
 
-  const refresh = useCallback(async () => {
-    setHabits(await listActiveHabits());
-  }, []);
+  const visibleRange = useMemo(() => {
+    const matrix = rangeForView(granularity);
+    const prefix: string[] = [];
+    const end = new Date();
+    const start = addLocalDays(end, -13);
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      prefix.push(formatLocalDateKey(new Date(d)));
+    }
+    const seen = new Set(prefix);
+    for (const d of matrix) {
+      if (!seen.has(d)) prefix.push(d);
+    }
+    return prefix;
+  }, [granularity]);
+
+  const loadData = useCallback(async () => {
+    const [h, logs] = await Promise.all([
+      listActiveHabits(),
+      getActiveHabitLogs(visibleRange[0], visibleRange.at(-1)!),
+    ]);
+    setHabits(h);
+    setDoneByHabit(logSets(logs));
+  }, [visibleRange]);
+
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void loadData();
+  }, [loadData]);
 
   async function toggle(habit: Habit, date: string) {
-    const logs = await getLogs(habit.id, date, date);
-    if (logs.length > 0 && logs[0].done === 1) await clearHabitLog(habit.id, date);
-    else await logHabitDone(habit.id, date);
-    if (selected?.id === habit.id) setSelected({ ...habit });
-    void refresh();
+    if (pendingDates.has(date)) return;
+    setPendingDates((prev) => new Set(prev).add(date));
+
+    const prevMap = doneByHabitRef.current;
+    const prevDates = prevMap.get(habit.id) ?? EMPTY_DATES;
+    const wasDone = prevDates.has(date);
+
+    // Optimistic update
+    const next = new Map(prevMap);
+    const nextDates = new Set(prevDates);
+    if (wasDone) {
+      nextDates.delete(date);
+    } else {
+      nextDates.add(date);
+    }
+    if (nextDates.size > 0) {
+      next.set(habit.id, nextDates);
+    } else {
+      next.delete(habit.id);
+    }
+    setDoneByHabit(next);
+
+    try {
+      if (wasDone) {
+        await clearHabitLog(habit.id, date);
+      } else {
+        await logHabitDone(habit.id, date);
+      }
+    } catch {
+      // Restore previous state
+      setDoneByHabit(new Map(prevMap));
+    } finally {
+      setPendingDates((prev) => {
+        const nextSet = new Set(prev);
+        nextSet.delete(date);
+        return nextSet;
+      });
+    }
   }
 
   async function save(draft: HabitDraft) {
@@ -71,9 +142,9 @@ export function HabitsView() {
     } else {
       await createHabit({ ...draft, active: 1 });
     }
+    await loadData();
     setFormOpen(false);
     setEditing(null);
-    void refresh();
   }
 
   const range = useMemo(() => rangeForView(granularity), [granularity]);
@@ -111,6 +182,7 @@ export function HabitsView() {
               key={habit.id}
               habit={habit}
               today={today}
+              doneDates={doneByHabit.get(habit.id) ?? EMPTY_DATES}
               onToggle={(date) => toggle(habit, date)}
               onOpen={() => setSelected(habit)}
               onEdit={() => {
@@ -119,7 +191,7 @@ export function HabitsView() {
               }}
               onDelete={async () => {
                 await deleteHabit(habit.id);
-                void refresh();
+                void loadData();
               }}
             />
           ))}
@@ -132,6 +204,7 @@ export function HabitsView() {
           granularity={granularity}
           range={range}
           today={today}
+          doneDates={doneByHabit.get(selected.id) ?? EMPTY_DATES}
           onGranularity={setGranularity}
           onToggle={(date) => toggle(selected, date)}
           onClose={() => setSelected(null)}
@@ -155,23 +228,21 @@ export function HabitsView() {
 function HabitRow(props: {
   habit: Habit;
   today: string;
+  doneDates: Set<string>;
   onToggle: (date: string) => void;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const { habit, today } = props;
+  const { habit, today, doneDates } = props;
   const range = useMemo(() => {
     const out: string[] = [];
     const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - 13);
+    const start = addLocalDays(end, -13);
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1))
-      out.push(new Date(d).toISOString().slice(0, 10));
+      out.push(formatLocalDateKey(new Date(d)));
     return out;
   }, []);
-  // ponytail: row strip shows scheduled shape without fetching real logs
-  const done = useMemo(() => new Set<string>(), []);
   return (
     <li className="flex items-center justify-between rounded-md border border-border bg-surface-elevated p-4 shadow-lift">
       <div>
@@ -180,7 +251,7 @@ function HabitRow(props: {
         </button>
         <div className="mt-2">
           <HabitBeads
-            beads={computeChains(habit, done, range).beads}
+            beads={computeChains(habit, doneDates, range).beads}
             today={today}
             onToggle={props.onToggle}
           />
@@ -199,24 +270,12 @@ function HabitDetail(props: {
   granularity: MatrixGranularity;
   range: string[];
   today: string;
+  doneDates: Set<string>;
   onGranularity: (g: MatrixGranularity) => void;
   onToggle: (date: string) => void;
   onClose: () => void;
 }) {
-  const { habit, granularity, range, today } = props;
-  const [doneDates, setDoneDates] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const logs = await getLogs(habit.id, range[0], range[range.length - 1]);
-      const set = new Set(logs.filter((l) => l.done === 1).map((l) => l.log_date));
-      if (active) setDoneDates(set);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [habit.id, range]);
-
+  const { habit, granularity, range, today, doneDates } = props;
   const chain = computeChains(habit, doneDates, range);
 
   return (
