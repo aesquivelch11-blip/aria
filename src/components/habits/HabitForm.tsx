@@ -4,6 +4,7 @@ import { InputField, TextInput, TextArea } from "../ui/InputField";
 import { Button } from "../ui/Button";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import type { Habit, HabitScheduleType } from "../../db/types";
+import { parseHabitSchedule } from "../../lib/habitChains";
 
 export interface HabitDraft {
   title: string;
@@ -14,19 +15,22 @@ export interface HabitDraft {
 
 interface HabitFormProps {
   initial?: Habit | null;
-  onSave: (draft: HabitDraft) => void;
+  onSave: (draft: HabitDraft) => Promise<void>;
   onClose: () => void;
 }
 
 const WEEKDAYS = [
-  { v: 0, label: "Sun" },
-  { v: 1, label: "Mon" },
-  { v: 2, label: "Tue" },
-  { v: 3, label: "Wed" },
-  { v: 4, label: "Thu" },
-  { v: 5, label: "Fri" },
-  { v: 6, label: "Sat" },
+  { v: 0, label: "Sun", ariaLabel: "Sunday" },
+  { v: 1, label: "Mon", ariaLabel: "Monday" },
+  { v: 2, label: "Tue", ariaLabel: "Tuesday" },
+  { v: 3, label: "Wed", ariaLabel: "Wednesday" },
+  { v: 4, label: "Thu", ariaLabel: "Thursday" },
+  { v: 5, label: "Fri", ariaLabel: "Friday" },
+  { v: 6, label: "Sat", ariaLabel: "Saturday" },
 ];
+
+const DEFAULT_DAYS = [1, 3, 5];
+const DEFAULT_FREQ_EVERY = 2;
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -38,21 +42,41 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [scheduleType, setScheduleType] =
-    useState<HabitScheduleType>(initial?.schedule_type ?? "fixed");
+  const parsedSchedule = initial ? parseHabitSchedule(initial) : null;
+  const initialDays =
+    initial?.schedule_type === "fixed" && parsedSchedule && "days" in parsedSchedule
+      ? parsedSchedule.days
+      : DEFAULT_DAYS;
+  const initialFreqEvery =
+    initial?.schedule_type === "frequency" && parsedSchedule && "every" in parsedSchedule
+      ? parsedSchedule.every ?? DEFAULT_FREQ_EVERY
+      : DEFAULT_FREQ_EVERY;
+  const initialTitle = initial?.title ?? "";
+  const initialDescription = initial?.description ?? "";
+  const initialScheduleType = initial?.schedule_type ?? "fixed";
 
-  const parsedConfig = initial ? JSON.parse(initial.schedule_config) : null;
-  const [days, setDays] = useState<number[]>(
-    initial?.schedule_type === "fixed" ? (parsedConfig?.days ?? []) : [1, 3, 5],
-  );
-  const [freqEvery, setFreqEvery] = useState(
-    initial?.schedule_type === "frequency" ? (parsedConfig?.every ?? 2) : 2,
-  );
+  const [title, setTitle] = useState(initialTitle);
+  const [description, setDescription] = useState(initialDescription);
+  const [scheduleType, setScheduleType] = useState<HabitScheduleType>(initialScheduleType);
+  const [days, setDays] = useState<number[]>(initialDays);
+  const [freqEvery, setFreqEvery] = useState(initialFreqEvery);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const hasValidFixedDays = scheduleType !== "fixed" || days.length > 0;
+  const hasValidFrequency =
+    scheduleType !== "frequency" ||
+    (Number.isInteger(freqEvery) && freqEvery >= 1 && freqEvery <= 30);
+  const canSave = title.trim().length > 0 && hasValidFixedDays && hasValidFrequency && !saving;
+  const dirty =
+    title !== initialTitle ||
+    description !== initialDescription ||
+    scheduleType !== initialScheduleType ||
+    JSON.stringify(days) !== JSON.stringify(initialDays) ||
+    freqEvery !== initialFreqEvery;
 
   const { requestDiscard, discardDialog } = useDiscardConfirmation({
-    dirty: title.length > 0,
+    dirty,
     onDiscard: onClose,
   });
 
@@ -98,18 +122,27 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
     };
   }, []);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    setSaveError(null);
     const schedule_config =
       scheduleType === "fixed"
         ? JSON.stringify({ days })
         : JSON.stringify({ per: "days", count: 1, every: freqEvery });
-    onSave({
-      title: title.trim(),
-      description: description.trim(),
-      schedule_type: scheduleType,
-      schedule_config,
-    });
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim(),
+        schedule_type: scheduleType,
+        schedule_config,
+      });
+    } catch {
+      setSaveError("Couldn't save this habit. Your changes are still here.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -121,7 +154,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-surface p-6 w-full max-w-md"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto bg-surface p-4 sm:p-6"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="mb-2 text-lg font-semibold text-text">
@@ -135,6 +168,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               surface="elevated"
+              disabled={saving}
             />
           </InputField>
           <InputField id="habit-description" label="Description (optional)">
@@ -143,10 +177,13 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               surface="elevated"
+              rows={2}
+              placeholder="What does this habit look like?"
+              disabled={saving}
             />
           </InputField>
-          <div>
-            <span className="text-sm text-tertiary">Schedule</span>
+          <fieldset disabled={saving}>
+            <legend className="text-sm text-tertiary">Schedule</legend>
             <div className="mt-2 flex gap-2">
               <button
                 type="button"
@@ -154,8 +191,8 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                 onClick={() => setScheduleType("fixed")}
                 className={`pressable rounded-sm border px-3 py-1 text-sm transition-colors duration-180 ${
                   scheduleType === "fixed"
-                    ? "border-accent bg-surface-elevated text-text"
-                    : "border-border text-text-secondary hover:bg-surface-elevated"
+                    ? "border-accent bg-accent text-accent-foreground"
+                    : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
                 }`}
               >
                 Fixed days
@@ -179,6 +216,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                   <button
                     key={d.v}
                     type="button"
+                    aria-label={d.ariaLabel}
                     aria-pressed={days.includes(d.v)}
                     onClick={() =>
                       setDays((prev) =>
@@ -189,8 +227,8 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                     }
                     className={`pressable rounded-sm border px-2 py-1 text-xs transition-colors duration-180 ${
                       days.includes(d.v)
-                        ? "border-accent bg-surface-elevated text-text"
-                        : "border-border text-text-secondary hover:bg-surface-elevated"
+                        ? "border-accent bg-accent text-accent-foreground"
+                        : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
                     }`}
                   >
                     {d.label}
@@ -213,17 +251,32 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                 <span className="text-text-secondary">days</span>
               </div>
             )}
-          </div>
+            {!hasValidFixedDays && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                Choose at least one day.
+              </p>
+            )}
+            {!hasValidFrequency && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                Choose a number between 1 and 30.
+              </p>
+            )}
+          </fieldset>
+          {saveError && (
+            <p role="alert" className="text-sm text-danger">
+              {saveError}
+            </p>
+          )}
           <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={requestDiscard}>
+            <Button type="button" variant="ghost" onClick={requestDiscard} disabled={saving}>
               Cancel
             </Button>
             <Button
               type="submit"
               variant="primary"
-              disabled={title.trim().length === 0}
+              disabled={!canSave}
             >
-              Save
+              {saving ? "Saving…" : "Save"}
             </Button>
           </div>
         </form>
