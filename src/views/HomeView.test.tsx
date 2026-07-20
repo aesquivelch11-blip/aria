@@ -13,6 +13,7 @@ import { HomeView } from "./HomeView";
 vi.mock("../db/repositories/tasks", () => ({
   getTodaysTasks: vi.fn(),
   getOverdueTasks: vi.fn(),
+  getTomorrowsTasks: vi.fn(),
   completeTask: vi.fn(),
 }));
 
@@ -146,6 +147,7 @@ describe("HomeView", () => {
     vi.clearAllMocks();
     vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue([todayTask]);
     vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getTomorrowsTasks).mockResolvedValue([]);
     vi.mocked(tasksRepo.completeTask).mockResolvedValue(undefined);
   });
 
@@ -307,5 +309,44 @@ describe("HomeView", () => {
     );
     expect(grid.closest(".max-w-7xl")).not.toBeNull();
     expect(grid.className).not.toMatch(/motion-.*-enter|animate-fade-in/);
+  });
+
+  it("renders Today/Tomorrow segmented toggle and switches view when clicked", async () => {
+    const mockToday = [
+      { id: 1, title: "Today task", completed: 0 },
+    ] as unknown as Task[];
+    const mockTomorrow = [
+      { id: 2, title: "Tomorrow task", completed: 0 },
+    ] as unknown as Task[];
+    vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue(mockToday);
+    vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getTomorrowsTasks).mockResolvedValue(mockTomorrow);
+
+    render(
+      <HomeView
+        onOpenNote={vi.fn()}
+        onOpenTask={vi.fn()}
+        onOpenTasks={vi.fn()}
+        onOpenGoal={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Today task")).toBeInTheDocument();
+    });
+
+    const tomorrowTab = screen.getByRole("tab", { name: "Tomorrow" });
+    expect(tomorrowTab).toBeInTheDocument();
+    expect(tomorrowTab).toHaveAttribute("aria-selected", "false");
+
+    fireEvent.click(tomorrowTab);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Tomorrow's tasks" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Tomorrow task")).toBeInTheDocument();
+      expect(tomorrowTab).toHaveAttribute("aria-selected", "true");
+    });
   });
 });

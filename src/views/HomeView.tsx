@@ -16,7 +16,7 @@ import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { SkeletonCard } from "../components/ui/Skeleton";
 import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
-import { formatLocalDateKey } from "../lib/dateTime";
+import { addLocalDays, formatLocalDateKey } from "../lib/dateTime";
 import { formatDate, getGreeting } from "../lib/utils";
 
 export interface HomeViewProps {
@@ -34,6 +34,8 @@ export function HomeView({
 }: HomeViewProps) {
   const [todaysTasks, setTodaysTasks] = useState<Task[]>([]);
   const [overdueTasks, setOverdueTasks] = useState<Task[]>([]);
+  const [tomorrowsTasks, setTomorrowsTasks] = useState<Task[]>([]);
+  const [activeTab, setActiveTab] = useState<"today" | "tomorrow">("today");
   const [tasksLoading, setTasksLoading] = useState(true);
   const [tasksError, setTasksError] = useState<string | null>(null);
   const [taskActionError, setTaskActionError] = useState<string | null>(null);
@@ -47,12 +49,14 @@ export function HomeView({
     if (showInitialSkeleton) setTasksLoading(true);
     setTasksError(null);
     try {
-      const [today, overdue] = await Promise.all([
+      const [today, overdue, tomorrow] = await Promise.all([
         tasksRepo.getTodaysTasks(),
         tasksRepo.getOverdueTasks(),
+        tasksRepo.getTomorrowsTasks(),
       ]);
       setTodaysTasks(today);
       setOverdueTasks(overdue);
+      setTomorrowsTasks(tomorrow);
     } catch {
       setTasksError("Couldn't load today's tasks.");
     } finally {
@@ -88,10 +92,17 @@ export function HomeView({
           : task,
       ),
     );
+    setTomorrowsTasks((current) =>
+      current.map((task) =>
+        task.id === id
+          ? { ...task, completed, completed_at: completedAt }
+          : task,
+      ),
+    );
   };
 
   const handleToggleComplete = async (id: number) => {
-    const task = [...overdueTasks, ...todaysTasks].find(
+    const task = [...overdueTasks, ...todaysTasks, ...tomorrowsTasks].find(
       (candidate) => candidate.id === id,
     );
     if (!task || task.completed === 1 || pendingTaskIds.has(id)) return;
@@ -105,6 +116,9 @@ export function HomeView({
       const timer = window.setTimeout(() => {
         setTodaysTasks((current) => current.filter((item) => item.id !== id));
         setOverdueTasks((current) => current.filter((item) => item.id !== id));
+        setTomorrowsTasks((current) =>
+          current.filter((item) => item.id !== id),
+        );
         setPendingTaskIds((current) => {
           const next = new Set(current);
           next.delete(id);
@@ -124,19 +138,30 @@ export function HomeView({
     }
   };
 
-  const visibleOverdue = overdueTasks.slice(0, 6);
-  const visibleToday = todaysTasks.slice(
-    0,
-    Math.max(0, 6 - visibleOverdue.length),
-  );
-  const leadTask = visibleOverdue[0] ?? visibleToday[0] ?? null;
+  const isTodayTab = activeTab === "today";
+  const visibleOverdue = isTodayTab ? overdueTasks.slice(0, 6) : [];
+  const visibleToday = isTodayTab
+    ? todaysTasks.slice(0, Math.max(0, 6 - visibleOverdue.length))
+    : [];
+  const visibleTomorrow = isTodayTab ? [] : tomorrowsTasks.slice(0, 6);
+
+  const leadTask = isTodayTab
+    ? (visibleOverdue[0] ?? visibleToday[0] ?? null)
+    : (visibleTomorrow[0] ?? null);
+
   const remainingOverdue = visibleOverdue.filter(
     (task) => task.id !== leadTask?.id,
   );
   const remainingToday = visibleToday.filter(
     (task) => task.id !== leadTask?.id,
   );
-  const totalTaskCount = overdueTasks.length + todaysTasks.length;
+  const remainingTomorrow = visibleTomorrow.filter(
+    (task) => task.id !== leadTask?.id,
+  );
+
+  const totalTaskCount = isTodayTab
+    ? overdueTasks.length + todaysTasks.length
+    : tomorrowsTasks.length;
 
   const renderTask = (task: Task, showDueMetadata: boolean) => (
     <TaskItem
@@ -169,9 +194,9 @@ export function HomeView({
       >
         <div data-testid="home-primary" className="min-w-0 space-y-8">
           {tasksLoading ? (
-            <section role="status" aria-label="Loading Home tasks">
+            <output className="block" aria-label="Loading Home tasks">
               <SkeletonCard />
-            </section>
+            </output>
           ) : tasksError && totalTaskCount === 0 ? (
             <Card variant="elevated">
               <LoadErrorNotice
@@ -183,9 +208,45 @@ export function HomeView({
             <Card variant="elevated" data-testid="home-task-surface">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm text-text-secondary">Next up</p>
-                  <h3 className="text-xl font-semibold tracking-tight text-text">
-                    Today's tasks
+                  <div className="flex items-center gap-3">
+                    <p className="text-sm text-text-secondary">Next up</p>
+                    <div
+                      role="tablist"
+                      aria-label="Task timeline view"
+                      className="inline-flex items-center rounded-full bg-surface-muted p-1"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "today"}
+                        onClick={() => setActiveTab("today")}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          activeTab === "today"
+                            ? "bg-surface text-text shadow-sm"
+                            : "text-text-secondary hover:text-text"
+                        }`}
+                      >
+                        Today
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "tomorrow"}
+                        onClick={() => setActiveTab("tomorrow")}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          activeTab === "tomorrow"
+                            ? "bg-surface text-text shadow-sm"
+                            : "text-text-secondary hover:text-text"
+                        }`}
+                      >
+                        Tomorrow
+                      </button>
+                    </div>
+                  </div>
+                  <h3 className="mt-1 text-xl font-semibold tracking-tight text-text">
+                    {activeTab === "today"
+                      ? "Today's tasks"
+                      : "Tomorrow's tasks"}
                   </h3>
                   <p className="mt-1 text-xs text-text-tertiary">
                     {totalTaskCount} {totalTaskCount === 1 ? "task" : "tasks"}{" "}
@@ -228,18 +289,20 @@ export function HomeView({
                   >
                     <p
                       className={
+                        isTodayTab &&
                         leadTask.due_date &&
                         leadTask.due_date < formatLocalDateKey(now)
                           ? "px-3 pt-1 text-sm font-medium text-warning"
                           : "px-3 pt-1 text-sm font-medium text-text-secondary"
                       }
                     >
-                      {leadTask.due_date &&
+                      {isTodayTab &&
+                      leadTask.due_date &&
                       leadTask.due_date < formatLocalDateKey(now)
                         ? "Overdue — start here"
                         : "Start here"}
                     </p>
-                    {renderTask(leadTask, true)}
+                    {renderTask(leadTask, isTodayTab)}
                   </section>
 
                   {remainingOverdue.length > 0 && (
@@ -264,6 +327,19 @@ export function HomeView({
                     </section>
                   )}
 
+                  {remainingTomorrow.length > 0 && (
+                    <section className="mt-4">
+                      <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
+                        Tomorrow
+                      </h4>
+                      <div className="divide-y divide-border">
+                        {remainingTomorrow.map((task) =>
+                          renderTask(task, false),
+                        )}
+                      </div>
+                    </section>
+                  )}
+
                   {totalTaskCount > 6 && (
                     <Button
                       type="button"
@@ -278,13 +354,31 @@ export function HomeView({
               ) : (
                 <EmptyState
                   icon={CheckSquare}
-                  title="A clear day"
-                  description="No tasks scheduled for today. Add one below or leave the space open."
+                  title={
+                    activeTab === "today" ? "A clear day" : "Tomorrow is clear"
+                  }
+                  description={
+                    activeTab === "today"
+                      ? "No tasks scheduled for today. Add one below or leave the space open."
+                      : "No tasks scheduled for tomorrow yet. Add one below to get a head start."
+                  }
                 />
               )}
 
               <div className="mt-4 border-t border-border pt-4">
-                <QuickTaskInput onCreated={() => loadTasks()} />
+                <QuickTaskInput
+                  onCreated={() => loadTasks()}
+                  dueDate={
+                    activeTab === "tomorrow"
+                      ? formatLocalDateKey(addLocalDays(new Date(), 1))
+                      : undefined
+                  }
+                  placeholder={
+                    activeTab === "tomorrow"
+                      ? "Add a task due tomorrow"
+                      : undefined
+                  }
+                />
               </div>
             </Card>
           )}
