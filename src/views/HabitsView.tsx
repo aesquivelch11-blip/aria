@@ -21,6 +21,27 @@ import { formatLocalDateKey, addLocalDays } from "../lib/dateTime";
 
 const EMPTY_DATES = new Set<string>();
 
+function withDoneDate(
+  source: Map<number, Set<string>>,
+  habitId: number,
+  date: string,
+  done: boolean,
+): Map<number, Set<string>> {
+  const next = new Map(source);
+  const dates = new Set(source.get(habitId) ?? EMPTY_DATES);
+  if (done) {
+    dates.add(date);
+  } else {
+    dates.delete(date);
+  }
+  if (dates.size > 0) {
+    next.set(habitId, dates);
+  } else {
+    next.delete(habitId);
+  }
+  return next;
+}
+
 function logSets(logs: HabitLog[]): Map<number, Set<string>> {
   const result = new Map<number, Set<string>>();
   for (const log of logs) {
@@ -62,10 +83,10 @@ export function HabitsView() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [granularity, setGranularity] = useState<MatrixGranularity>("month");
-  const [pendingDates, setPendingDates] = useState<Set<string>>(new Set());
   const [toggleError, setToggleError] = useState<string | null>(null);
   const doneByHabitRef = useRef(doneByHabit);
   doneByHabitRef.current = doneByHabit;
+  const pendingToggleKeysRef = useRef<Set<string>>(new Set());
   const today = formatLocalDateKey();
 
   const visibleRange = useMemo(() => {
@@ -86,7 +107,7 @@ export function HabitsView() {
   const loadData = useCallback(async () => {
     const [h, logs] = await Promise.all([
       listActiveHabits(),
-      getActiveHabitLogs(visibleRange[0], visibleRange.at(-1)!),
+      getActiveHabitLogs(visibleRange[0], visibleRange[visibleRange.length - 1]),
     ]);
     setHabits(h);
     setDoneByHabit(logSets(logs));
@@ -97,27 +118,18 @@ export function HabitsView() {
   }, [loadData]);
 
   async function toggle(habit: Habit, date: string) {
+    const key = `${habit.id}:${date}`;
+    if (pendingToggleKeysRef.current.has(key)) return;
+    pendingToggleKeysRef.current.add(key);
     setToggleError(null);
-    if (pendingDates.has(date)) return;
-    setPendingDates((prev) => new Set(prev).add(date));
 
     const prevMap = doneByHabitRef.current;
     const prevDates = prevMap.get(habit.id) ?? EMPTY_DATES;
     const wasDone = prevDates.has(date);
 
     // Optimistic update
-    const next = new Map(prevMap);
-    const nextDates = new Set(prevDates);
-    if (wasDone) {
-      nextDates.delete(date);
-    } else {
-      nextDates.add(date);
-    }
-    if (nextDates.size > 0) {
-      next.set(habit.id, nextDates);
-    } else {
-      next.delete(habit.id);
-    }
+    const next = withDoneDate(prevMap, habit.id, date, !wasDone);
+    doneByHabitRef.current = next;
     setDoneByHabit(next);
 
     try {
@@ -127,15 +139,13 @@ export function HabitsView() {
         await logHabitDone(habit.id, date);
       }
     } catch {
-      // Restore previous state
-      setDoneByHabit(new Map(prevMap));
+      // Restore only this habit/date so other in-flight optimistic updates survive.
+      const restored = withDoneDate(doneByHabitRef.current, habit.id, date, wasDone);
+      doneByHabitRef.current = restored;
+      setDoneByHabit(restored);
       setToggleError("Couldn't update this date.");
     } finally {
-      setPendingDates((prev) => {
-        const nextSet = new Set(prev);
-        nextSet.delete(date);
-        return nextSet;
-      });
+      pendingToggleKeysRef.current.delete(key);
     }
   }
 

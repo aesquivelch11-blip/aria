@@ -25,6 +25,12 @@ const habit = {
   active: 1 as const,
 };
 
+const secondHabit = {
+  ...habit,
+  id: 2,
+  title: "Read",
+};
+
 const doneLog = {
   id: 1,
   habit_id: 1,
@@ -82,5 +88,36 @@ describe("HabitsView", () => {
     await waitFor(() => expect(repo.clearHabitLog).toHaveBeenCalledWith(1, "2026-07-20"));
     expect(repo.getLogs).not.toHaveBeenCalled();
     expect(screen.getAllByRole("button", { name: /2026-07-20, missed/ })[0]).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("allows the same date to be toggled for two different habits", async () => {
+    vi.mocked(repo.listActiveHabits).mockResolvedValue([habit, secondHabit]);
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    vi.mocked(repo.logHabitDone)
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { releaseFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { releaseSecond = resolve; }));
+
+    render(<HabitsView />);
+    await screen.findByText("Read");
+    const beads = screen.getAllByRole("button", { name: /2026-07-20, missed/ });
+    fireEvent.click(beads[0]);
+    fireEvent.click(beads[1]);
+
+    await waitFor(() => expect(repo.logHabitDone).toHaveBeenCalledTimes(2));
+    releaseFirst();
+    releaseSecond();
+  });
+
+  it("rolls back an optimistic toggle and announces persistence failures", async () => {
+    vi.mocked(repo.logHabitDone).mockRejectedValueOnce(new Error("offline"));
+    render(<HabitsView />);
+    const bead = await screen.findByRole("button", { name: /2026-07-20, missed/ });
+
+    fireEvent.click(bead);
+
+    expect(bead).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update this date.");
+    expect(bead).toHaveAttribute("aria-pressed", "false");
   });
 });
