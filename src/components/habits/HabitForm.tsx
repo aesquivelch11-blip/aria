@@ -89,6 +89,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   const { requestDiscard, discardDialog } = useDiscardConfirmation({
     dirty,
     onDiscard: onClose,
+    enabled: !saving,
   });
 
   function handleDialogKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -155,7 +156,11 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      <DialogBackdrop onMouseDown={requestDiscard} />
+      <DialogBackdrop
+        onMouseDown={() => {
+          if (!saving) requestDiscard();
+        }}
+      />
       <DialogSurface
         ref={dialogRef}
         role="dialog"
@@ -221,7 +226,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                 className="grid grid-cols-2 gap-2"
               >
                 <label
-                  className={`pressable rounded-button border px-3 py-2 text-sm font-medium transition-colors duration-180 ${
+                  className={`pressable cursor-pointer rounded-button border px-3 py-2 text-sm font-medium transition-[border-color,outline] duration-[var(--motion-duration-base)] has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent ${
                     scheduleType === "fixed"
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
@@ -233,12 +238,12 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                     value="fixed"
                     checked={scheduleType === "fixed"}
                     onChange={() => setScheduleType("fixed")}
-                    className="sr-only"
+                    className="sr-only focus-visible:outline-none"
                   />
                   <span className="block text-center">Specific days</span>
                 </label>
                 <label
-                  className={`pressable rounded-button border px-3 py-2 text-sm font-medium transition-colors duration-180 ${
+                  className={`pressable cursor-pointer rounded-button border px-3 py-2 text-sm font-medium transition-[border-color,outline] duration-[var(--motion-duration-base)] has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent ${
                     scheduleType === "frequency"
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
@@ -250,7 +255,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                     value="frequency"
                     checked={scheduleType === "frequency"}
                     onChange={() => setScheduleType("frequency")}
-                    className="sr-only"
+                    className="sr-only focus-visible:outline-none"
                   />
                   <span className="block text-center">Every N days</span>
                 </label>

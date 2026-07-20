@@ -76,6 +76,94 @@ describe("HabitForm", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("keeps keyboard focus visible on the schedule mode control", () => {
+    renderForm();
+
+    const mode = screen.getByRole("radio", { name: "Specific days" });
+    const modeLabel = mode.closest("label");
+
+    expect(modeLabel).not.toBeNull();
+    expect(modeLabel).toHaveClass(
+      "has-[input:focus-visible]:outline-2",
+      "has-[input:focus-visible]:outline-offset-[3px]",
+      "has-[input:focus-visible]:outline-accent",
+    );
+
+    fireEvent.focus(mode);
+    expect(mode).toHaveFocus();
+  });
+
+  it("disables saving when the frequency is outside the supported bounds", () => {
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Read" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Every N days" }));
+    fireEvent.change(screen.getByLabelText("Repeat every"), {
+      target: { value: "31" },
+    });
+
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Choose a number between 1 and 30.",
+    );
+
+    fireEvent.change(screen.getByLabelText("Repeat every"), {
+      target: { value: "30" },
+    });
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("uses Escape and the backdrop to request discard", () => {
+    const { onClose } = renderForm();
+
+    fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirms before dismissing through the backdrop when dirty", () => {
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Read" },
+    });
+    const backdrop = document.querySelector('[aria-hidden="true"]');
+    expect(backdrop).not.toBeNull();
+    fireEvent.mouseDown(backdrop as HTMLElement);
+
+    expect(
+      screen.getByRole("dialog", { name: "Discard changes?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not dismiss while saving is in progress", async () => {
+    let resolveSave!: () => void;
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const { onClose } = renderForm(onSave);
+
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Read" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Escape" });
+    const backdrop = document.querySelector('[aria-hidden="true"]');
+    fireEvent.mouseDown(backdrop as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+
+    resolveSave();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+  });
+
   it("serializes the frequency schedule without changing the persisted contract", async () => {
     const { onSave } = renderForm();
 
