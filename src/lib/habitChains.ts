@@ -123,9 +123,9 @@ export function resolveScheduledDays(
       const sorted = [...range].sort();
       const anchor = habit.created_at?.slice(0, 10) ?? sorted[0];
       if (!anchor) return [];
-      const anchorTime = new Date(`${anchor}T00:00:00`).getTime();
+      const anchorTime = new Date(`${anchor}T00:00:00Z`).getTime();
       for (const d of range) {
-        const t = new Date(`${d}T00:00:00`).getTime();
+        const t = new Date(`${d}T00:00:00Z`).getTime();
         const delta = Math.round((t - anchorTime) / 86400000);
         if (delta >= 0 && delta % every === 0) scheduled.add(d);
       }
