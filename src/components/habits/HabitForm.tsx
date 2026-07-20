@@ -57,10 +57,11 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   }
 
   return (
-    <DialogBackdrop onMouseDown={requestDiscard}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <DialogBackdrop onMouseDown={requestDiscard} />
       <DialogSurface
         aria-label={initial ? "Edit habit" : "New habit"}
-        className="w-full max-w-md"
+        className="bg-surface p-6 w-full max-w-md"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-semibold">
@@ -158,6 +159,6 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
         </div>
         {discardDialog}
       </DialogSurface>
-    </DialogBackdrop>
+    </div>
   );
 }
