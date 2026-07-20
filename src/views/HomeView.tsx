@@ -213,7 +213,7 @@ export function HomeView({
                     <div
                       role="tablist"
                       aria-label="Task timeline view"
-                      className="inline-flex items-center rounded-full bg-surface-muted p-1"
+                      className="inline-flex items-center rounded-full bg-surface-elevated border border-border p-0.5"
                     >
                       <button
                         type="button"
