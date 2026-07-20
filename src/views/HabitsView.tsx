@@ -63,6 +63,7 @@ export function HabitsView() {
   const [editing, setEditing] = useState<Habit | null>(null);
   const [granularity, setGranularity] = useState<MatrixGranularity>("month");
   const [pendingDates, setPendingDates] = useState<Set<string>>(new Set());
+  const [toggleError, setToggleError] = useState<string | null>(null);
   const doneByHabitRef = useRef(doneByHabit);
   doneByHabitRef.current = doneByHabit;
   const today = formatLocalDateKey();
@@ -96,6 +97,7 @@ export function HabitsView() {
   }, [loadData]);
 
   async function toggle(habit: Habit, date: string) {
+    setToggleError(null);
     if (pendingDates.has(date)) return;
     setPendingDates((prev) => new Set(prev).add(date));
 
@@ -127,6 +129,7 @@ export function HabitsView() {
     } catch {
       // Restore previous state
       setDoneByHabit(new Map(prevMap));
+      setToggleError("Couldn't update this date.");
     } finally {
       setPendingDates((prev) => {
         const nextSet = new Set(prev);
@@ -176,7 +179,9 @@ export function HabitsView() {
           onAction={() => setFormOpen(true)}
         />
       ) : (
-        <ul className="space-y-3">
+        <>
+          {toggleError && <Notice role="alert">{toggleError}</Notice>}
+          <ul className="space-y-3">
           {habits.map((habit) => (
             <HabitRow
               key={habit.id}
@@ -196,6 +201,7 @@ export function HabitsView() {
             />
           ))}
         </ul>
+        </>
       )}
 
       {selected && (
