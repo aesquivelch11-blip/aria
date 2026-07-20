@@ -220,9 +220,9 @@ export function HomeView({
                         role="tab"
                         aria-selected={activeTab === "today"}
                         onClick={() => setActiveTab("today")}
-                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-200 ${
                           activeTab === "today"
-                            ? "bg-surface text-text shadow-sm"
+                            ? "bg-surface text-text shadow-lift"
                             : "text-text-secondary hover:text-text"
                         }`}
                       >
@@ -233,9 +233,9 @@ export function HomeView({
                         role="tab"
                         aria-selected={activeTab === "tomorrow"}
                         onClick={() => setActiveTab("tomorrow")}
-                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-200 ${
                           activeTab === "tomorrow"
-                            ? "bg-surface text-text shadow-sm"
+                            ? "bg-surface text-text shadow-lift"
                             : "text-text-secondary hover:text-text"
                         }`}
                       >
