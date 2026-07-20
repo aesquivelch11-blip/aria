@@ -262,7 +262,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
               </div>
 
               {scheduleType === "fixed" ? (
-                <fieldset className="space-y-2 rounded-button border border-border bg-surface-elevated/50 p-3">
+                <fieldset className="space-y-2 rounded-button border border-border bg-surface-elevated p-3">
                   <legend className="sr-only">Days of week</legend>
                   <p className="text-xs text-text-tertiary">Repeat on</p>
                   <div className="grid grid-cols-7 gap-1.5">
