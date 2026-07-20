@@ -11,6 +11,7 @@ import {
   getTasksByGoal,
   getTasksByProject,
   getTodaysTasks,
+  getTomorrowsTasks,
   normalizeLegacyReminderTimestamps,
   resetReminderClaim,
   updateTask,
@@ -51,6 +52,17 @@ describe("tasks repository", () => {
     const { mockSelect } = await import("../../test/mocks/tauri-sql");
     mockSelect.mockResolvedValue([{ id: 1, title: "Task 1", completed: 0 }]);
     const result = await getTodaysTasks();
+    expect(result).toHaveLength(1);
+    expect(mockSelect).toHaveBeenCalledWith(
+      expect.stringContaining("WHERE due_date = $1 AND completed = 0"),
+      expect.any(Array),
+    );
+  });
+
+  it("getTomorrowsTasks returns incomplete tasks with due_date = tomorrow", async () => {
+    const { mockSelect } = await import("../../test/mocks/tauri-sql");
+    mockSelect.mockResolvedValue([{ id: 10, title: "Tomorrow Task", completed: 0 }]);
+    const result = await getTomorrowsTasks();
     expect(result).toHaveLength(1);
     expect(mockSelect).toHaveBeenCalledWith(
       expect.stringContaining("WHERE due_date = $1 AND completed = 0"),

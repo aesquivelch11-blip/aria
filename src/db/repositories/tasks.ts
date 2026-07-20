@@ -1,4 +1,4 @@
-import { formatLocalDateKey } from "../../lib/dateTime";
+import { addLocalDays, formatLocalDateKey } from "../../lib/dateTime";
 import { getNextOccurrence, parseRecurrenceRule } from "../../lib/recurrence";
 import { getDb, withTransaction } from "../index";
 import type { DatabaseClient } from "../index";
@@ -48,6 +48,15 @@ export async function getTodaysTasks(): Promise<Task[]> {
   return db.select<Task[]>(
     "SELECT * FROM tasks WHERE due_date = $1 AND completed = 0 ORDER BY sort_order",
     [today],
+  );
+}
+
+export async function getTomorrowsTasks(): Promise<Task[]> {
+  const db = await getDb();
+  const tomorrow = formatLocalDateKey(addLocalDays(new Date(), 1));
+  return db.select<Task[]>(
+    "SELECT * FROM tasks WHERE due_date = $1 AND completed = 0 ORDER BY sort_order",
+    [tomorrow],
   );
 }
 
