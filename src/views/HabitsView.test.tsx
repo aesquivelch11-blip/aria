@@ -67,17 +67,20 @@ describe("HabitsView", () => {
   it("shows a completed row bead from the shared log cache", async () => {
     vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([doneLog]);
     render(<HabitsView />);
-    expect(await screen.findByRole("button", { name: /2026-07-20 done/ })).toHaveAttribute("aria-pressed", "true");
+    const bead = await screen.findByRole("button", { name: /2026-07-20, done/ });
+    expect(bead).toHaveAttribute("aria-pressed", "true");
+    // label prop includes habit title
+    expect(bead).toHaveAccessibleName(/Meditate/);
   });
 
   it("toggles a known completion with one write and updates the detail immediately", async () => {
     vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([doneLog]);
     render(<HabitsView />);
     fireEvent.click(await screen.findByRole("button", { name: "Meditate" }));
-    const beads = screen.getAllByRole("button", { name: /2026-07-20 done/ });
+    const beads = screen.getAllByRole("button", { name: /2026-07-20, done/ });
     fireEvent.click(beads[0]);
     await waitFor(() => expect(repo.clearHabitLog).toHaveBeenCalledWith(1, "2026-07-20"));
     expect(repo.getLogs).not.toHaveBeenCalled();
-    expect(screen.getAllByRole("button", { name: /2026-07-20 missed/ })[0]).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getAllByRole("button", { name: /2026-07-20, missed/ })[0]).toHaveAttribute("aria-pressed", "false");
   });
 });

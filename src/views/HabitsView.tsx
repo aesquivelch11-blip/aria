@@ -257,6 +257,7 @@ function HabitRow(props: {
         </button>
         <div className="mt-2">
           <HabitBeads
+            label={habit.title}
             beads={computeChains(habit, doneDates, range).beads}
             today={today}
             onToggle={props.onToggle}
@@ -312,7 +313,7 @@ function HabitDetail(props: {
         ))}
       </div>
       <div className="mt-4">
-        <HabitBeads beads={chain.beads} today={today} onToggle={props.onToggle} />
+        <HabitBeads beads={chain.beads} label={habit.title} today={today} onToggle={props.onToggle} />
         <div className="mt-4">
           <HabitMatrix beads={chain.beads} granularity={granularity} />
         </div>
