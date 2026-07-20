@@ -41,9 +41,11 @@ export function parseHabitSchedule(
   const { per, count, every } = config as Record<string, unknown>;
   if (
     (per !== "week" && per !== "days") ||
+    typeof count !== "number" ||
     !Number.isInteger(count) ||
     count < 1 ||
-    (every !== undefined && (!Number.isInteger(every) || every < 1))
+    (every !== undefined &&
+      (typeof every !== "number" || !Number.isInteger(every) || every < 1))
   ) {
     return null;
   }
