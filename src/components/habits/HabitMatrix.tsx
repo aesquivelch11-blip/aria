@@ -43,7 +43,7 @@ export function HabitMatrix({ beads, granularity }: HabitMatrixProps) {
     const year = Number(yearStr);
     const month = Number(monthStr) - 1; // 0-indexed
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const firstWeekday = new Date(`${mk}-01T00:00:00`).getUTCDay(); // 0=Sun .. 6=Sat
+    const firstWeekday = new Date(year, month, 1).getDay(); // 0=Sun .. 6=Sat
 
     return {
       monthKey: mk,
@@ -76,7 +76,7 @@ export function HabitMatrix({ beads, granularity }: HabitMatrixProps) {
         for (let d = 1; d <= section.daysInMonth; d++) {
           const date = `${section.monthKey}-${String(d).padStart(2, "0")}`;
           const bead = byDate.get(date);
-          const isFirstWeek = d <= 7;
+          const isFirstWeek = d <= 7 - section.firstWeekday;
 
           cells.push(
             <button

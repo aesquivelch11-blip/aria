@@ -265,8 +265,8 @@ function HabitRow(props: {
         </div>
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={props.onEdit} className="pressable rounded-sm px-2 py-1 text-xs text-secondary">Edit</button>
-        <button type="button" onClick={props.onDelete} className="pressable rounded-sm px-2 py-1 text-xs text-secondary">Delete</button>
+        <button type="button" onClick={props.onEdit} className="pressable rounded-sm px-2 py-1 text-xs text-text-secondary">Edit</button>
+        <button type="button" onClick={props.onDelete} className="pressable rounded-sm px-2 py-1 text-xs text-text-secondary">Delete</button>
       </div>
     </li>
   );
@@ -289,9 +289,9 @@ function HabitDetail(props: {
     <section className="mt-6 rounded-md border border-border bg-surface-elevated p-6 shadow-lift" aria-live="polite">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">{habit.title}</h3>
-        <button type="button" onClick={props.onClose} className="pressable rounded-sm px-2 py-1 text-sm text-secondary">Close</button>
+        <button type="button" onClick={props.onClose} className="pressable rounded-sm px-2 py-1 text-sm text-text-secondary">Close</button>
       </div>
-      <p className="mt-1 text-sm text-secondary">
+      <p className="mt-1 text-sm text-text-secondary">
         current {chain.currentChain} · longest {chain.longestChain}
       </p>
       {chain.atRisk && (
