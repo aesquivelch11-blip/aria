@@ -362,8 +362,8 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
             </Button>
           </footer>
         </form>
-        {discardDialog}
       </DialogSurface>
+      {discardDialog}
     </div>
   );
 }

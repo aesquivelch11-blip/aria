@@ -49,6 +49,9 @@ describe("HabitForm", () => {
     expect(
       screen.getByRole("dialog", { name: "Discard changes?" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "New habit" })).not.toContainElement(
+      screen.getByRole("dialog", { name: "Discard changes?" }),
+    );
   });
 
   it("provides an explicit close control that closes a pristine form", () => {
