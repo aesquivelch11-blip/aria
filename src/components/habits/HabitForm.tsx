@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
 import { InputField, TextInput, TextArea } from "../ui/InputField";
+import { Button } from "../ui/Button";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import type { Habit, HabitScheduleType } from "../../db/types";
 
@@ -123,10 +124,10 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
         className="bg-surface p-6 w-full max-w-md"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <h2 id={titleId} className="text-lg font-semibold">
+        <h2 id={titleId} className="mb-2 text-lg font-semibold text-text">
           {initial ? "Edit habit" : "New habit"}
         </h2>
-        <form onSubmit={submit} className="mt-4 space-y-4">
+        <form onSubmit={submit} className="space-y-4">
           <InputField id="habit-title" label="Title">
             <TextInput
               id="habit-title"
@@ -145,13 +146,17 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
             />
           </InputField>
           <div>
-            <span className="text-sm text-secondary">Schedule</span>
+            <span className="text-sm text-tertiary">Schedule</span>
             <div className="mt-2 flex gap-2">
               <button
                 type="button"
                 aria-pressed={scheduleType === "fixed"}
                 onClick={() => setScheduleType("fixed")}
-                className="pressable rounded-sm px-3 py-1 text-sm"
+                className={`pressable rounded-sm border px-3 py-1 text-sm transition-colors duration-180 ${
+                  scheduleType === "fixed"
+                    ? "border-accent bg-surface-elevated text-text"
+                    : "border-border text-text-secondary hover:bg-surface-elevated"
+                }`}
               >
                 Fixed days
               </button>
@@ -159,7 +164,11 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                 type="button"
                 aria-pressed={scheduleType === "frequency"}
                 onClick={() => setScheduleType("frequency")}
-                className="pressable rounded-sm px-3 py-1 text-sm"
+                className={`pressable rounded-sm border px-3 py-1 text-sm transition-colors duration-180 ${
+                  scheduleType === "frequency"
+                    ? "border-accent bg-surface-elevated text-text"
+                    : "border-border text-text-secondary hover:bg-surface-elevated"
+                }`}
               >
                 Every N days
               </button>
@@ -178,7 +187,11 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                           : [...prev, d.v].sort(),
                       )
                     }
-                    className="pressable rounded-sm border border-border px-2 py-1 text-xs"
+                    className={`pressable rounded-sm border px-2 py-1 text-xs transition-colors duration-180 ${
+                      days.includes(d.v)
+                        ? "border-accent bg-surface-elevated text-text"
+                        : "border-border text-text-secondary hover:bg-surface-elevated"
+                    }`}
                   >
                     {d.label}
                   </button>
@@ -186,34 +199,32 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
               </div>
             ) : (
               <div className="mt-2 flex items-center gap-2 text-sm">
-                <span>Every</span>
-                <input
+                <span className="text-text-secondary">Every</span>
+                <TextInput
                   type="number"
                   min={1}
                   max={30}
-                  value={freqEvery}
+                  value={String(freqEvery)}
                   onChange={(e) => setFreqEvery(Number(e.target.value))}
-                  className="w-16 rounded-sm border border-border bg-surface-elevated px-2 py-1"
+                  surface="elevated"
+                  density="compact"
+                  className="w-16"
                 />
-                <span>days</span>
+                <span className="text-text-secondary">days</span>
               </div>
             )}
           </div>
           <div className="mt-6 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={requestDiscard}
-              className="pressable rounded-sm px-3 py-1.5 text-sm"
-            >
+            <Button type="button" variant="ghost" onClick={requestDiscard}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
               disabled={title.trim().length === 0}
-              className="pressable rounded-sm bg-accent px-3 py-1.5 text-sm text-accent-foreground"
             >
               Save
-            </button>
+            </Button>
           </div>
         </form>
         {discardDialog}
