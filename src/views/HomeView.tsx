@@ -83,27 +83,19 @@ export function HomeView({
 
   const markTaskCompleted = (id: number, completed: 0 | 1) => {
     const completedAt = completed === 1 ? new Date().toISOString() : null;
-    setTodaysTasks((current) =>
-      current.map((task) =>
-        task.id === id
-          ? { ...task, completed, completed_at: completedAt }
-          : task,
-      ),
-    );
-    setOverdueTasks((current) =>
-      current.map((task) =>
-        task.id === id
-          ? { ...task, completed, completed_at: completedAt }
-          : task,
-      ),
-    );
-    setTomorrowsTasks((current) =>
-      current.map((task) =>
-        task.id === id
-          ? { ...task, completed, completed_at: completedAt }
-          : task,
-      ),
-    );
+    for (const setTasks of [
+      setTodaysTasks,
+      setOverdueTasks,
+      setTomorrowsTasks,
+    ]) {
+      setTasks((current) =>
+        current.map((task) =>
+          task.id === id
+            ? { ...task, completed, completed_at: completedAt }
+            : task,
+        ),
+      );
+    }
   };
 
   const handleToggleComplete = async (id: number) => {
