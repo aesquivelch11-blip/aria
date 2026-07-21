@@ -12,3 +12,6 @@ graphify-out/
 artifacts/quality/
 .worktrees/
 .superpowers/sdd/
+
+# AI tooling scratch
+.ai/
