@@ -64,30 +64,29 @@ describe("HabitsView", () => {
     render(<HabitsView />);
     await screen.findByText("Meditate");
     screen.getByRole("button", { name: "New habit" }).click();
-    // DialogBackdrop has aria-hidden, so use heading text to verify dialog opened
     expect(await screen.findByText("New habit")).toBeInTheDocument();
     expect(screen.getByText("Save")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
   });
 
-  it("shows a completed row bead from the shared log cache", async () => {
+  it("shows a completed grid cell from the shared log cache", async () => {
     vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([doneLog]);
     render(<HabitsView />);
-    const bead = await screen.findByRole("button", { name: /2026-07-20, done/ });
-    expect(bead).toHaveAttribute("aria-pressed", "true");
-    // label prop includes habit title
-    expect(bead).toHaveAccessibleName(/Meditate/);
+    const cell = await screen.findByRole("button", { name: /2026-07-20, done/ });
+    expect(cell).toHaveAttribute("aria-pressed", "true");
+    expect(cell).toHaveAccessibleName(/Meditate/);
   });
 
-  it("toggles a known completion with one write and updates the detail immediately", async () => {
+  it("toggles a known completion with one write and updates the grid immediately", async () => {
     vi.mocked(repo.getActiveHabitLogs).mockResolvedValue([doneLog]);
     render(<HabitsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Meditate" }));
-    const beads = screen.getAllByRole("button", { name: /2026-07-20, done/ });
-    fireEvent.click(beads[0]);
+    const cell = await screen.findByRole("button", { name: "Meditate, 2026-07-20, done" });
+    fireEvent.click(cell);
     await waitFor(() => expect(repo.clearHabitLog).toHaveBeenCalledWith(1, "2026-07-20"));
     expect(repo.getLogs).not.toHaveBeenCalled();
-    expect(screen.getAllByRole("button", { name: /2026-07-20, missed/ })[0]).toHaveAttribute("aria-pressed", "false");
+    expect(
+      await screen.findByRole("button", { name: "Meditate, 2026-07-20, missed, streak broken" }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 
   it("allows the same date to be toggled for two different habits", async () => {
@@ -100,10 +99,10 @@ describe("HabitsView", () => {
 
     render(<HabitsView />);
     await screen.findByText("Read");
-    const meditateBead = screen.getByRole("button", { name: "Meditate, 2026-07-20, missed" });
-    const readBead = screen.getByRole("button", { name: "Read, 2026-07-20, missed" });
-    fireEvent.click(meditateBead);
-    fireEvent.click(readBead);
+    const meditateCell = screen.getByRole("button", { name: "Meditate, 2026-07-20, missed, streak broken" });
+    const readCell = screen.getByRole("button", { name: "Read, 2026-07-20, missed, streak broken" });
+    fireEvent.click(meditateCell);
+    fireEvent.click(readCell);
 
     await waitFor(() => expect(repo.logHabitDone).toHaveBeenCalledTimes(2));
     expect(repo.logHabitDone).toHaveBeenNthCalledWith(1, 1, "2026-07-20");
@@ -115,12 +114,35 @@ describe("HabitsView", () => {
   it("rolls back an optimistic toggle and announces persistence failures", async () => {
     vi.mocked(repo.logHabitDone).mockRejectedValueOnce(new Error("offline"));
     render(<HabitsView />);
-    const bead = await screen.findByRole("button", { name: /2026-07-20, missed/ });
+    const cell = await screen.findByRole("button", { name: /2026-07-20, missed/ });
 
-    fireEvent.click(bead);
+    fireEvent.click(cell);
 
-    expect(bead).toHaveAttribute("aria-pressed", "true");
+    expect(cell).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update this date.");
-    expect(bead).toHaveAttribute("aria-pressed", "false");
+    expect(cell).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows a confirmation dialog before deleting a habit and calls deleteHabit on confirm", async () => {
+    render(<HabitsView />);
+    await screen.findByText("Meditate");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Meditate" }));
+    expect(await screen.findByText("Delete habit?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(repo.deleteHabit).toHaveBeenCalledWith(1));
+  });
+
+  it("reloads habit logs for a different month when Previous month is clicked", async () => {
+    render(<HabitsView />);
+    await screen.findByText("Meditate");
+    const callsBefore = vi.mocked(repo.getActiveHabitLogs).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    await waitFor(() =>
+      expect(vi.mocked(repo.getActiveHabitLogs).mock.calls.length).toBeGreaterThan(callsBefore),
+    );
+    const allCalls = vi.mocked(repo.getActiveHabitLogs).mock.calls;
+    const lastArgs = allCalls[allCalls.length - 1];
+    const firstArgs = vi.mocked(repo.getActiveHabitLogs).mock.calls[0];
+    expect(lastArgs).not.toEqual(firstArgs);
   });
 });
