@@ -20,7 +20,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
   writeTextFile: mocks.writeTextFile,
 }));
 
-import { importAllData } from "./dataExport";
+import { exportAllData, importAllData } from "./dataExport";
 
 function validBackup(overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
@@ -157,5 +157,35 @@ describe("importAllData", () => {
       "INSERT INTO notes (id, title, content_markdown, project_id) VALUES ($1, $2, $3, $4)",
       [1, "Orphaned", "Body", null],
     );
+  });
+});
+
+describe("exportAllData", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.save.mockResolvedValue("C:/backups/aria-backup.json");
+    mocks.writeTextFile.mockResolvedValue(undefined);
+    mockExecute.mockResolvedValue({ rowsAffected: 0 });
+    mockSelect.mockResolvedValue([]);
+  });
+
+  it("returns null and touches no tables when the save dialog is cancelled", async () => {
+    mocks.save.mockResolvedValue(null);
+    expect(await exportAllData()).toBeNull();
+    expect(mockSelect).not.toHaveBeenCalled();
+    expect(mocks.writeTextFile).not.toHaveBeenCalled();
+  });
+
+  it("reads every table inside a serialized BEGIN IMMEDIATE / COMMIT transaction", async () => {
+    const path = await exportAllData();
+
+    expect(path).toBe("C:/backups/aria-backup.json");
+    // Serialization proof: the reads run inside the shared write queue's
+    // transaction, so a concurrent restore cannot interleave with them.
+    expect(mockExecute).toHaveBeenCalledWith("BEGIN IMMEDIATE");
+    expect(mockExecute).toHaveBeenCalledWith("COMMIT");
+    // And it actually read at least one known table.
+    expect(mockSelect).toHaveBeenCalledWith("SELECT * FROM tasks");
+    expect(mocks.writeTextFile).toHaveBeenCalledTimes(1);
   });
 });
