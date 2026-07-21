@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import {
   parseHabitSchedule,
   resolveScheduledDays,
@@ -82,6 +82,17 @@ describe("resolveScheduledDays", () => {
     expect(sched.sort()).toEqual(
       ["2026-07-13", "2026-07-15", "2026-07-17"].sort(),
     );
+  });
+
+  it("fixed: does not schedule days before habit creation", () => {
+    // 2026-07-13 (Mon) .. 2026-07-19 (Sun); Mon/Wed/Fri scheduled, created Thu
+    const range = daysInRange("2026-07-13", "2026-07-19");
+    const habit: HabitLike = {
+      schedule_type: "fixed",
+      schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+      created_at: "2026-07-16T09:00:00Z",
+    };
+    expect(resolveScheduledDays(habit, range)).toEqual(["2026-07-17"]);
   });
 
   it("fixed daily: all days scheduled", () => {
@@ -205,5 +216,35 @@ describe("computeChains", () => {
     // Missed only 2026-07-15 (single) -> one continuous chain of 5
     expect(longestChain).toBe(5);
     expect(currentChain).toBe(5);
+  });
+});
+
+describe("weekday timezone correctness (regression)", () => {
+  // Force a UTC+ timezone so a local-parse / UTC-read mismatch surfaces.
+  // Node re-reads process.env.TZ for subsequent Date operations.
+  const originalTZ = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "Asia/Tokyo"; // UTC+9
+  });
+  afterAll(() => {
+    process.env.TZ = originalTZ;
+  });
+
+  it("schedules a fixed-day habit on the correct local weekday under UTC+", () => {
+    // 2026-07-15 is a Wednesday (weekday 3). Habit is fixed to Wednesdays only.
+    // Range is hardcoded (Mon 2026-07-13 .. Sun 2026-07-19) because the
+    // daysInRange helper is itself timezone-sensitive and would emit shifted
+    // keys under a forced non-UTC timezone.
+    const range = [
+      "2026-07-13", // Mon
+      "2026-07-14", // Tue
+      "2026-07-15", // Wed
+      "2026-07-16", // Thu
+      "2026-07-17", // Fri
+      "2026-07-18", // Sat
+      "2026-07-19", // Sun
+    ];
+
+    expect(resolveScheduledDays(fixed([3]), range)).toEqual(["2026-07-15"]);
   });
 });
