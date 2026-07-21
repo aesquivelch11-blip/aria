@@ -226,7 +226,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                 className="grid grid-cols-2 gap-2"
               >
                 <label
-                  className={`pressable cursor-pointer rounded-button border px-3 py-2 text-sm font-medium transition-[border-color,outline] duration-[var(--motion-duration-base)] has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent ${
+                  className={`pressable cursor-pointer rounded-button border px-3 py-2 text-sm font-medium transition-[border-color,outline] duration-180 has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent ${
                     scheduleType === "fixed"
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
@@ -243,7 +243,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                   <span className="block text-center">Specific days</span>
                 </label>
                 <label
-                  className={`pressable cursor-pointer rounded-button border px-3 py-2 text-sm font-medium transition-[border-color,outline] duration-[var(--motion-duration-base)] has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent ${
+                  className={`pressable cursor-pointer rounded-button border px-3 py-2 text-sm font-medium transition-[border-color,outline] duration-180 has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent ${
                     scheduleType === "frequency"
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
