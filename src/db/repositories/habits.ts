@@ -98,3 +98,18 @@ export async function getLogs(
     [habitId, from, to],
   );
 }
+
+export async function getActiveHabitLogs(
+  from: string,
+  to: string,
+): Promise<HabitLog[]> {
+  return (await getDb()).select<HabitLog[]>(
+    `SELECT habit_logs.*
+     FROM habit_logs
+     INNER JOIN habits ON habits.id = habit_logs.habit_id
+     WHERE habits.active = 1
+       AND habit_logs.log_date BETWEEN $1 AND $2
+     ORDER BY habit_logs.habit_id, habit_logs.log_date`,
+    [from, to],
+  );
+}

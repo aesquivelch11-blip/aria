@@ -14,6 +14,7 @@ import {
   logHabitDone,
   clearHabitLog,
   getLogs,
+  getActiveHabitLogs,
 } from "./habits";
 
 // Prime getDb: the first call to getDb() triggers initializeDb which does a
@@ -126,5 +127,21 @@ describe("habits repository", () => {
     await logHabitDone(id, "2026-07-15");
     const logs = await getLogs(id, "2026-07-01", "2026-07-31");
     expect(logs).toHaveLength(1);
+  });
+
+  it("gets logs for active habits in one date-range query", async () => {
+    const logRow = {
+      id: 1,
+      habit_id: 1,
+      log_date: "2026-07-15",
+      done: 1 as const,
+      created_at: "2026-07-20T00:00:00",
+    };
+    mockSelect.mockResolvedValue([logRow]);
+    await getActiveHabitLogs("2026-07-01", "2026-07-31");
+    expect(mockSelect).toHaveBeenLastCalledWith(
+      expect.stringContaining("INNER JOIN habits"),
+      ["2026-07-01", "2026-07-31"],
+    );
   });
 });

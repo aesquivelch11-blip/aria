@@ -5,11 +5,13 @@ import { useEscapeKey } from "./useEscapeKey";
 interface UseDiscardConfirmationOptions {
   dirty: boolean;
   onDiscard: () => void;
+  enabled?: boolean;
 }
 
 export function useDiscardConfirmation({
   dirty,
   onDiscard,
+  enabled = true,
 }: UseDiscardConfirmationOptions) {
   const [showDialog, setShowDialog] = useState(false);
 
@@ -21,7 +23,7 @@ export function useDiscardConfirmation({
     }
   }, [dirty, onDiscard]);
 
-  useEscapeKey(requestDiscard, { ignoreFormFields: false });
+  useEscapeKey(requestDiscard, { enabled, ignoreFormFields: false });
 
   const discardDialog = showDialog ? (
     <ConfirmDialog

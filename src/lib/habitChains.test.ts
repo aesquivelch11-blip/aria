@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  parseHabitSchedule,
   resolveScheduledDays,
   type HabitLike,
 } from "./habitChains";
@@ -14,6 +15,15 @@ const freqWeek = (count: number): HabitLike => ({
   schedule_config: JSON.stringify({ per: "week", count }),
 });
 
+const everyDays = (
+  every: number,
+  createdAt = "2026-07-01T09:00:00Z",
+): HabitLike => ({
+  schedule_type: "frequency",
+  schedule_config: JSON.stringify({ per: "days", count: 1, every }),
+  created_at: createdAt,
+});
+
 function daysInRange(start: string, end: string): string[] {
   const out: string[] = [];
   const d = new Date(`${start}T00:00:00`);
@@ -26,6 +36,45 @@ function daysInRange(start: string, end: string): string[] {
 }
 
 describe("resolveScheduledDays", () => {
+  it("returns every third day from the habit creation date", () => {
+    const range = daysInRange("2026-07-01", "2026-07-08");
+
+    expect(resolveScheduledDays(everyDays(3), range)).toEqual([
+      "2026-07-01",
+      "2026-07-04",
+      "2026-07-07",
+    ]);
+  });
+
+  it("keeps every-N-days cadence stable when viewing a later range", () => {
+    const range = daysInRange("2026-07-10", "2026-07-16");
+
+    expect(resolveScheduledDays(everyDays(3), range)).toEqual([
+      "2026-07-10",
+      "2026-07-13",
+      "2026-07-16",
+    ]);
+  });
+
+  it("does not reset every-N-days cadence at the start of a viewed range", () => {
+    const range = daysInRange("2026-07-11", "2026-07-16");
+
+    expect(resolveScheduledDays(everyDays(3), range)).toEqual([
+      "2026-07-13",
+      "2026-07-16",
+    ]);
+  });
+
+  it("returns no days for malformed schedule JSON", () => {
+    const habit: HabitLike = {
+      schedule_type: "fixed",
+      schedule_config: "{not json",
+    };
+
+    expect(parseHabitSchedule(habit)).toBeNull();
+    expect(resolveScheduledDays(habit, daysInRange("2026-07-01", "2026-07-07"))).toEqual([]);
+  });
+
   it("fixed: includes only selected weekdays", () => {
     // 2026-07-13 (Mon) .. 2026-07-19 (Sun); pick Mon/Wed/Fri = 1,3,5
     const range = daysInRange("2026-07-13", "2026-07-19");

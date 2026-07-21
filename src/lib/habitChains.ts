@@ -1,6 +1,7 @@
 export interface HabitLike {
   schedule_type: "fixed" | "frequency";
   schedule_config: string; // JSON
+  created_at?: string;
 }
 
 export interface HabitFixedConfig {
@@ -12,10 +13,45 @@ export interface HabitFrequencyConfig {
   every?: number;
 }
 
-function parseConfig(habit: HabitLike): HabitFixedConfig | HabitFrequencyConfig {
-  return JSON.parse(habit.schedule_config) as
-    | HabitFixedConfig
-    | HabitFrequencyConfig;
+export function parseHabitSchedule(
+  habit: HabitLike,
+): HabitFixedConfig | HabitFrequencyConfig | null {
+  let config: unknown;
+  try {
+    config = JSON.parse(habit.schedule_config);
+  } catch {
+    return null;
+  }
+
+  if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    return null;
+  }
+
+  if (habit.schedule_type === "fixed") {
+    const { days } = config as Record<string, unknown>;
+    if (
+      !Array.isArray(days) ||
+      !days.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+    ) {
+      return null;
+    }
+    return { days };
+  }
+
+  const { per, count, every } = config as Record<string, unknown>;
+  if (
+    (per !== "week" && per !== "days") ||
+    typeof count !== "number" ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    (every !== undefined &&
+      (typeof every !== "number" || !Number.isInteger(every) || every < 1))
+  ) {
+    return null;
+  }
+  return every === undefined
+    ? { per, count }
+    : { per, count, every };
 }
 
 function weekdayOf(dateKey: string): number {
@@ -55,7 +91,8 @@ export function resolveScheduledDays(
   habit: HabitLike,
   range: string[],
 ): string[] {
-  const config = parseConfig(habit);
+  const config = parseHabitSchedule(habit);
+  if (!config) return [];
   const scheduled = new Set<string>();
 
   if (habit.schedule_type === "fixed") {
@@ -83,14 +120,14 @@ export function resolveScheduledDays(
         }
       }
     } else {
-      // per: "days", every N days, anchored from epoch-ish start (created day)
+      // per: "days", every N days, anchored from the habit's creation day.
       const every = Math.max(1, cfg.every ?? cfg.count);
-      // Anchor: earliest date in range acts as day 0 of the cadence.
       const sorted = [...range].sort();
-      const anchor = sorted[0];
-      const anchorTime = new Date(`${anchor}T00:00:00`).getTime();
+      const anchor = habit.created_at?.slice(0, 10) ?? sorted[0];
+      if (!anchor) return [];
+      const anchorTime = new Date(`${anchor}T00:00:00Z`).getTime();
       for (const d of range) {
-        const t = new Date(`${d}T00:00:00`).getTime();
+        const t = new Date(`${d}T00:00:00Z`).getTime();
         const delta = Math.round((t - anchorTime) / 86400000);
         if (delta >= 0 && delta % every === 0) scheduled.add(d);
       }
@@ -121,8 +158,9 @@ export function computeChains(
   range: string[],
 ): ChainResult {
   const scheduled = resolveScheduledDays(habit, range);
+  const scheduledDates = new Set(scheduled);
   const beads: Bead[] = range.map((date) => {
-    const isScheduled = scheduled.includes(date);
+    const isScheduled = scheduledDates.has(date);
     return {
       date,
       scheduled: isScheduled,
