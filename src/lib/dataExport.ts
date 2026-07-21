@@ -1,6 +1,6 @@
 import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
-import { getDb, withRestoreExclusive } from "../db";
+import { withRestoreExclusive, withTransaction } from "../db";
 import { BACKUP_TABLES, validateBackup } from "./backupSchema";
 import { formatLocalDateKey } from "./dateTime";
 
@@ -29,11 +29,14 @@ export async function exportAllData(): Promise<string | null> {
   });
   if (!path) return null;
 
-  const db = await getDb();
   const data: Record<string, unknown[]> = {};
-  for (const table of TABLES) {
-    data[table] = await db.select(`SELECT * FROM ${table}`);
-  }
+  // Route reads through the shared write queue so a concurrent restore
+  // (withRestoreExclusive) cannot interleave and produce a torn backup.
+  await withTransaction(async (db) => {
+    for (const table of TABLES) {
+      data[table] = await db.select(`SELECT * FROM ${table}`);
+    }
+  });
 
   await writeTextFile(
     path,
