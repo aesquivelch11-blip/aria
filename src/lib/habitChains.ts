@@ -55,11 +55,11 @@ export function parseHabitSchedule(
 }
 
 function weekdayOf(dateKey: string): number {
-  return new Date(`${dateKey}T00:00:00`).getUTCDay();
+  return new Date(`${dateKey}T00:00:00Z`).getUTCDay();
 }
 
 function isoWeekStart(dateKey: string): string {
-  const d = new Date(`${dateKey}T00:00:00`);
+  const d = new Date(`${dateKey}T00:00:00Z`);
   const day = d.getUTCDay();
   const diff = (day + 6) % 7; // make Monday day 0
   d.setUTCDate(d.getUTCDate() - diff);
@@ -98,7 +98,9 @@ export function resolveScheduledDays(
   if (habit.schedule_type === "fixed") {
     const cfg = config as HabitFixedConfig;
     const days = new Set(cfg.days);
+    const createdDate = habit.created_at?.slice(0, 10);
     for (const d of range) {
+      if (createdDate && d < createdDate) continue;
       if (days.has(weekdayOf(d))) scheduled.add(d);
     }
   } else {
@@ -111,7 +113,7 @@ export function resolveScheduledDays(
         const wk = isoWeekStart(d);
         if (seenWeeks.has(wk)) continue;
         seenWeeks.add(wk);
-        const wkStart = new Date(`${wk}T00:00:00`);
+        const wkStart = new Date(`${wk}T00:00:00Z`);
         for (const pick of picks) {
           const day = new Date(wkStart);
           day.setUTCDate(wkStart.getUTCDate() + pick);
