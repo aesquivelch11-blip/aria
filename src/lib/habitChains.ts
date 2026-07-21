@@ -199,17 +199,10 @@ export function computeChains(
     }
   }
 
-  // atRisk: exactly one consecutive scheduled miss ending at the last scheduled bead
+  // atRisk: exactly one consecutive scheduled miss ending at the last scheduled
+  // bead. Schedules ending with a break or >1 miss aren't "at risk" — they're
+  // broken or resigned.
   const lastSched = schedBeads[schedBeads.length - 1];
-  if (
-    lastSched &&
-    !lastSched.done &&
-    consecutiveScheduledMisses === 1 &&
-    !breakOpen
-  ) {
-    // ponytail: schedules ending with a break or >1 miss aren't "at risk" — they're broken or resigned
-  }
-
   const broken = beads.some((b) => b.isBreak);
   const atRisk =
     !!lastSched &&
