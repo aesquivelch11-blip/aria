@@ -175,6 +175,7 @@ export function KanbanBoard({
     <div
       role="region"
       aria-label="Kanban board"
+      tabIndex={0}
       className="overflow-x-auto pb-2"
     >
       {/* Keep three usable drag targets at Aria's 800px Tauri minimum. This board intentionally scrolls instead of compressing below 720px. */}

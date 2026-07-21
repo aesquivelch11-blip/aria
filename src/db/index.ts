@@ -66,6 +66,7 @@ async function initializeDb(load: DatabaseLoader): Promise<DatabaseClient> {
   try {
     const database = await load();
     await database.execute("PRAGMA foreign_keys = ON");
+    await database.execute("PRAGMA busy_timeout = 5000");
     const rows = await database.select<{ foreign_keys: number }[]>(
       "PRAGMA foreign_keys",
     );

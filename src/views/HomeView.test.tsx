@@ -311,6 +311,37 @@ describe("HomeView", () => {
     expect(grid.className).not.toMatch(/motion-.*-enter|animate-fade-in/);
   });
 
+  it("labels the count with what's actually rendered when tasks exceed the 6-item cap", async () => {
+    const manyTasks = Array.from({ length: 8 }, (_, i) => ({
+      ...todayTask,
+      id: 100 + i,
+      title: `Task ${i}`,
+    }));
+    vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue(manyTasks);
+    renderHome();
+
+    await screen.findByText("Task 0");
+    expect(screen.getByText("6 tasks in view")).toBeInTheDocument();
+  });
+
+  it("refreshes the greeting/date when the clock rolls to a new minute", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-17T23:59:00"));
+    renderHome();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Friday, July 17")).toBeInTheDocument();
+
+    vi.setSystemTime(new Date("2026-07-18T00:01:00"));
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+
+    expect(screen.getByText("Saturday, July 18")).toBeInTheDocument();
+  });
+
   it("renders Today/Tomorrow segmented toggle and switches view when clicked", async () => {
     const mockToday = [
       { id: 1, title: "Today task", completed: 0 },

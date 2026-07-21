@@ -32,8 +32,10 @@ export function AmbienceLayer() {
   if (mode !== "rain") return null;
 
   return (
+    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative canvas, not in the tab order; hidden from assistive tech by design
     <canvas
       ref={canvasRef}
+      aria-hidden="true"
       data-testid="ambience-rain"
       className="pointer-events-none absolute inset-0 h-full w-full"
     />

@@ -53,7 +53,8 @@ describe("calendar_events transaction seam", () => {
 
     const sqls = mockExecute.mock.calls.map(([s]) => s) as string[];
     expect(sqls[0]).toBe("PRAGMA foreign_keys = ON");
-    expect(sqls[1]).toBe("BEGIN IMMEDIATE");
+    expect(sqls[1]).toBe("PRAGMA busy_timeout = 5000");
+    expect(sqls[2]).toBe("BEGIN IMMEDIATE");
     expect(
       sqls.some((s) => s.startsWith("DELETE FROM calendar_events_cache")),
     ).toBe(true);

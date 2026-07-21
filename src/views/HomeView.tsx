@@ -43,7 +43,12 @@ export function HomeView({
     () => new Set(),
   );
   const completionTimersRef = useRef<Map<number, number>>(new Map());
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   const loadTasks = useCallback(async (showInitialSkeleton = false) => {
     if (showInitialSkeleton) setTasksLoading(true);
@@ -162,6 +167,9 @@ export function HomeView({
   const totalTaskCount = isTodayTab
     ? overdueTasks.length + todaysTasks.length
     : tomorrowsTasks.length;
+  const visibleTaskCount = isTodayTab
+    ? visibleOverdue.length + visibleToday.length
+    : visibleTomorrow.length;
 
   const renderTask = (task: Task, showDueMetadata: boolean) => (
     <TaskItem
@@ -249,8 +257,8 @@ export function HomeView({
                       : "Tomorrow's tasks"}
                   </h3>
                   <p className="mt-1 text-xs text-text-tertiary">
-                    {totalTaskCount} {totalTaskCount === 1 ? "task" : "tasks"}{" "}
-                    in view
+                    {visibleTaskCount}{" "}
+                    {visibleTaskCount === 1 ? "task" : "tasks"} in view
                   </p>
                 </div>
                 {leadTask ? (

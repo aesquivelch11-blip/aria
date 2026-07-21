@@ -30,6 +30,7 @@ describe("getDb", () => {
     const { default: Database } = await import("@tauri-apps/plugin-sql");
     expect(Database.load).toHaveBeenCalledTimes(1);
     expect(mockExecute).toHaveBeenCalledWith("PRAGMA foreign_keys = ON");
+    expect(mockExecute).toHaveBeenCalledWith("PRAGMA busy_timeout = 5000");
     expect(mockSelect).toHaveBeenCalledWith("PRAGMA foreign_keys");
   });
 
@@ -124,7 +125,7 @@ describe("getDb", () => {
       cause: failure,
     });
 
-    expect(execute).toHaveBeenNthCalledWith(2, "BEGIN IMMEDIATE");
-    expect(execute).toHaveBeenNthCalledWith(3, "ROLLBACK");
+    expect(execute).toHaveBeenNthCalledWith(3, "BEGIN IMMEDIATE");
+    expect(execute).toHaveBeenNthCalledWith(4, "ROLLBACK");
   });
 });
