@@ -122,6 +122,10 @@ export function createDatabaseContext(load: DatabaseLoader) {
   }
 
   const withTransaction = serialize;
+  // ponytail: alias, not a true exclusive gate. It serializes callers that opt
+  // into the queue, but repository writes that call getDb() directly still run
+  // outside it during a restore. Upgrade path if that races: a reader/writer
+  // lock every getDb() consumer respects. Kept as the named seam for that work.
   const withRestoreExclusive = serialize;
 
   return { getDb, withTransaction, withRestoreExclusive };
