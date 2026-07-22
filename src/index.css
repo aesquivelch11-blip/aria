@@ -364,6 +364,13 @@ textarea:focus-visible,
   }
 }
 
+/*
+ * Motion guard: animation-fill-mode: both/forwards + a transform keyframe
+ * leaves a persistent transform that creates a CSS containing block, which
+ * traps position:fixed descendants. Prefer fill-mode: backwards unless
+ * a persistent resting transform is genuinely required.
+ */
+
 .animate-fade-in,
 .motion-overlay-enter {
   animation: aria-fade-in var(--motion-duration-base)
@@ -372,22 +379,22 @@ textarea:focus-visible,
 
 .motion-dialog-enter {
   animation: aria-dialog-enter var(--motion-duration-slow)
-    var(--motion-ease-emphasized) both;
+    var(--motion-ease-emphasized) backwards;
 }
 
 .motion-inline-form-enter {
   animation: aria-inline-form-enter var(--motion-duration-base)
-    var(--motion-ease-standard) both;
+    var(--motion-ease-standard) backwards;
 }
 
 .motion-note-editor-enter {
   animation: aria-note-editor-enter var(--motion-duration-base)
-    var(--motion-ease-standard) both;
+    var(--motion-ease-standard) backwards;
 }
 
 .motion-disclosure-enter {
   animation: aria-disclosure-enter var(--motion-duration-base)
-    var(--motion-ease-standard) both;
+    var(--motion-ease-standard) backwards;
 }
 
 .motion-disclosure-icon {
@@ -400,7 +407,7 @@ textarea:focus-visible,
 
 .motion-task-check-enter {
   animation: aria-task-check-enter var(--motion-duration-fast)
-    var(--motion-ease-standard) both;
+    var(--motion-ease-standard) backwards;
 }
 
 .motion-task-check-ripple {
@@ -413,12 +420,12 @@ textarea:focus-visible,
    .motion-route-enter (180ms) entrance. Do not delete. */
 .motion-view-enter {
   animation: aria-view-enter var(--motion-duration-slow)
-    var(--motion-ease-emphasized) both;
+    var(--motion-ease-emphasized) backwards;
 }
 
 .motion-icon-swap {
   animation: aria-icon-swap var(--motion-duration-base)
-    var(--motion-ease-emphasized) both;
+    var(--motion-ease-emphasized) backwards;
 }
 
 .motion-glow-pulse {
@@ -476,7 +483,7 @@ textarea:focus-visible,
 
 .motion-route-enter {
   animation: aria-route-enter var(--motion-duration-base)
-    var(--motion-ease-standard) both;
+    var(--motion-ease-standard) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

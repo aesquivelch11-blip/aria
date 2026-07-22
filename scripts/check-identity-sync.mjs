@@ -5,8 +5,8 @@ const css = await readFile(
   new URL("../src/index.css", import.meta.url),
   "utf8",
 );
-const rain = await readFile(
-  new URL("../src/components/ambience/rainScene.ts", import.meta.url),
+const ambience = await readFile(
+  new URL("../src/components/ambience/AmbienceLayer.tsx", import.meta.url),
   "utf8",
 );
 const mark = await readFile(
@@ -29,25 +29,29 @@ if (fills[1] !== dark.accent)
     `native mark glyph expected ${dark.accent}, received ${fills[1] ?? "missing"}`,
   );
 
-function readScrim(paletteName) {
-  const block = rain.match(
-    new RegExp(
-      `export const ${paletteName}_PALETTE[\\s\\S]*?scrim:\\s*"(#[0-9a-f]{6})"`,
-      "i",
-    ),
-  );
-  return block?.[1].toLowerCase();
+/** Convert an rgba(r, g, b, a) string to its hex equivalent (#rrggbb). */
+function rgbaToHex(rgba) {
+  const match = rgba.match(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*[\d.]+\s*\)/);
+  if (!match) return null;
+  const r = Number.parseInt(match[1], 10);
+  const g = Number.parseInt(match[2], 10);
+  const b = Number.parseInt(match[3], 10);
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
 }
 
-const darkScrim = readScrim("DARK");
-const lightScrim = readScrim("LIGHT");
-if (darkScrim !== dark.bg)
+const darkScrimMatch = ambience.match(/dark:\s*"(rgba\([^)]+\))"/);
+const lightScrimMatch = ambience.match(/light:\s*"(rgba\([^)]+\))"/);
+
+const darkScrimHex = darkScrimMatch ? rgbaToHex(darkScrimMatch[1]) : null;
+const lightScrimHex = lightScrimMatch ? rgbaToHex(lightScrimMatch[1]) : null;
+
+if (darkScrimHex !== dark.bg)
   failures.push(
-    `dark rain scrim expected ${dark.bg}, received ${darkScrim ?? "missing"}`,
+    `dark rain scrim expected ${dark.bg}, received ${darkScrimHex ?? "missing"}`,
   );
-if (lightScrim !== light.bg)
+if (lightScrimHex !== light.bg)
   failures.push(
-    `light rain scrim expected ${light.bg}, received ${lightScrim ?? "missing"}`,
+    `light rain scrim expected ${light.bg}, received ${lightScrimHex ?? "missing"}`,
   );
 
 if (failures.length) {

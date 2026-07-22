@@ -80,7 +80,7 @@ export function HabitGrid({
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-10 min-w-[160px] border-b border-border bg-surface-elevated px-3 py-2 text-left text-xs font-medium text-text-tertiary"
+                className="sticky left-0 z-10 min-w-[180px] max-w-[240px] border-b border-border bg-surface-elevated px-3 py-2 text-left text-xs font-medium text-text-tertiary"
               >
                 Habit
               </th>
@@ -116,10 +116,10 @@ export function HabitGrid({
 
               return (
                 <tr key={habit.id} className="border-b border-border last:border-b-0">
-                  <th scope="row" className="sticky left-0 z-10 bg-surface-elevated px-3 py-2 font-normal">
+                  <th scope="row" className="sticky left-0 z-10 bg-surface-elevated px-3 py-2 align-top font-normal">
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="max-w-[110px] truncate text-sm font-medium"
+                        className="line-clamp-2 min-w-0 text-sm font-medium"
                         title={habit.title}
                       >
                         {habit.title}
