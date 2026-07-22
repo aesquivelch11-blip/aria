@@ -1,43 +1,98 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAmbience } from "../../stores/ambience";
 import { useTheme } from "../../stores/theme";
-import { DARK_PALETTE, LIGHT_PALETTE, startRainScene } from "./rainScene";
+import { DARK_GLASS, LIGHT_GLASS, startRainGlass } from "./rainGlass";
+
+const BACKDROP_URL: Record<"dark" | "light", string> = {
+  dark: "/ambience/rain-dark.webp",
+  light: "/ambience/rain-light.webp",
+};
+
+const SCRIM_COLOR: Record<"dark" | "light", string> = {
+  dark: "rgba(23, 25, 23, 0.42)",
+  light: "rgba(243, 244, 242, 0.38)",
+};
 
 /**
  * Ambient scene behind the app content. Renders nothing unless the user
- * turned ambience on. The canvas is decorative: aria-hidden and
- * pointer-transparent. Under prefers-reduced-motion the scene renders a
- * single static frame with no animation loop.
+ * turned ambience on. The pane is decorative: aria-hidden and
+ * pointer-transparent. Falls back to a static backdrop image when WebGL2
+ * is unavailable, prefers-reduced-motion is set, or the WebGL context is
+ * lost after starting.
  */
 export function AmbienceLayer() {
   const { mode } = useAmbience();
   const { theme } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [fallback, setFallback] = useState(false);
+
+  const imageUrl = BACKDROP_URL[theme];
+  const palette = theme === "dark" ? DARK_GLASS : LIGHT_GLASS;
+  const scrim = SCRIM_COLOR[theme];
+
+  // Reset the fallback flag on every mode/theme change so a fresh WebGL
+  // attempt happens after a theme switch, even if a prior attempt fell
+  // back (context loss, reduced motion, etc). This must be a separate
+  // effect from the one below: if it lived in the same effect, a change
+  // straight from "fallback" back to "canvas" would read a stale (still
+  // unmounted) canvasRef.current on the same pass.
+  useEffect(() => {
+    setFallback(false);
+  }, [mode, theme]);
 
   useEffect(() => {
-    if (mode !== "rain") return;
+    if (mode !== "rain" || fallback) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
+
     const reduced =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const handle = startRainScene(
-      canvas,
-      theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE,
-      { animate: !reduced },
-    );
+    if (reduced) {
+      setFallback(true);
+      return;
+    }
+
+    const handle = startRainGlass(canvas, {
+      imageUrl,
+      palette,
+      onContextLost: () => setFallback(true),
+    });
+    if (!handle) {
+      setFallback(true);
+      return;
+    }
     return () => handle.destroy();
-  }, [mode, theme]);
+  }, [mode, fallback, imageUrl, palette]);
 
   if (mode !== "rain") return null;
 
   return (
-    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative canvas, not in the tab order; hidden from assistive tech by design
-    <canvas
-      ref={canvasRef}
+    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative pane, not in the tab order; hidden from assistive tech by design
+    <div
       aria-hidden="true"
       data-testid="ambience-rain"
-      className="pointer-events-none absolute inset-0 h-full w-full"
-    />
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      {fallback ? (
+        <img
+          data-testid="ambience-rain-still"
+          src={imageUrl}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <canvas
+          ref={canvasRef}
+          data-testid="ambience-rain-canvas"
+          className="h-full w-full"
+        />
+      )}
+      <div
+        data-testid="ambience-scrim"
+        className="absolute inset-0"
+        style={{ backgroundColor: scrim }}
+      />
+    </div>
   );
 }
