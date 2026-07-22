@@ -51,7 +51,7 @@ uniform float u_tintStrength;
 
 out vec4 outColor;
 
-const float REFRACT_STRENGTH = 0.035;
+const float REFRACT_STRENGTH = 0.14;
 
 const float STATIC_DENSITY = 11.0;
 const float STATIC_OCCUPANCY = 0.62;
@@ -112,7 +112,7 @@ void staticDroplets(vec2 aspectUv, out float clarity, out vec2 offset, out float
   float mask = 1.0 - smoothstep(radius * 0.4, radius, d);
   clarity = mask;
   rim = smoothstep(radius * 0.75, radius, d) * (1.0 - smoothstep(radius, radius * 1.2, d));
-  offset = (localUv - center) * REFRACT_STRENGTH * 0.6 * mask;
+  offset = (localUv - center) * REFRACT_STRENGTH * mask;
 }
 
 // Runner droplets: within vertical cell columns, a droplet slides downward
@@ -199,12 +199,12 @@ void main() {
   vec2 dropletOffset = staticOffset + r1Offset + r2Offset;
   float rim = clamp(staticRim + r1Rim + r2Rim, 0.0, 1.0);
 
-  vec4 fog = textureLod(u_tex, coverUv, 3.0);
-  vec4 sharp = textureLod(u_tex, coverUv + dropletOffset, 1.0);
+  vec4 fog = textureLod(u_tex, coverUv, 2.0);
+  vec4 sharp = textureLod(u_tex, coverUv + dropletOffset, 0.0);
   vec4 color = mix(fog, sharp, clarity);
 
   color.rgb = mix(color.rgb, color.rgb * u_tint, u_tintStrength);
-  color.rgb += rim * 0.18;
+  color.rgb += rim * 0.06;
 
   outColor = vec4(color.rgb, 1.0);
 }
