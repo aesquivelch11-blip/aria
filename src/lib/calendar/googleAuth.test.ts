@@ -28,13 +28,15 @@ describe("googleAuth", () => {
     process.env.VITE_GOOGLE_CLIENT_ID = orig;
   });
 
-  it("invokes connect_google_calendar with client ID", async () => {
+  it("invokes connect_google_calendar with client ID and secret", async () => {
     process.env.VITE_GOOGLE_CLIENT_ID = "test-client-id";
+    process.env.VITE_GOOGLE_CLIENT_SECRET = "test-client-secret";
     mockInvoke.mockResolvedValueOnce(true);
     const result = await startAuthFlow();
     expect(result).toBe(true);
     expect(mockInvoke).toHaveBeenCalledWith("connect_google_calendar", {
       clientId: "test-client-id",
+      clientSecret: "test-client-secret",
     });
   });
 

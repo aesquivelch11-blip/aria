@@ -46,6 +46,18 @@ export function TasksView({
   );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingTaskIds, setPendingTaskIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const completionTimersRef = useRef<Map<number, number>>(new Map());
+
+  useEffect(() => {
+    const timers = completionTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -118,9 +130,52 @@ export function TasksView({
 
   const handleToggleComplete = async (id: number) => {
     const task = tasks.find((t) => t.id === id);
-    if (task && task.completed === 0) await tasksRepo.completeTask(id);
-    else await tasksRepo.uncompleteTask(id);
-    loadData();
+    if (!task || pendingTaskIds.has(id)) return;
+    const completing = task.completed === 0;
+
+    setActionError(null);
+    setPendingTaskIds((current) => new Set(current).add(id));
+    setTasks((current) =>
+      current.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              completed: completing ? 1 : 0,
+              completed_at: completing ? new Date().toISOString() : null,
+            }
+          : t,
+      ),
+    );
+
+    try {
+      if (completing) await tasksRepo.completeTask(id);
+      else await tasksRepo.uncompleteTask(id);
+      const timer = window.setTimeout(() => {
+        setPendingTaskIds((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+        completionTimersRef.current.delete(id);
+        loadData();
+      }, 220);
+      completionTimersRef.current.set(id, timer);
+    } catch (error) {
+      setTasks((current) =>
+        current.map((t) =>
+          t.id === id
+            ? { ...t, completed: task.completed, completed_at: task.completed_at }
+            : t,
+        ),
+      );
+      setPendingTaskIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+      setActionError(`Couldn't update "${task.title}". Try again.`);
+      console.error("Task toggle failed:", error);
+    }
   };
 
   const handleSave = async (data: TaskFormData) => {
@@ -321,6 +376,7 @@ export function TasksView({
               onToggleComplete={handleToggleComplete}
               onClick={handleTaskClick}
               onReorder={handleReorder}
+              pendingTaskIds={pendingTaskIds}
             />
           </Card>
         </div>

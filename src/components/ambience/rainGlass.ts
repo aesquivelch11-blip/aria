@@ -35,10 +35,12 @@ void main() {
 }
 `;
 
-// GLSL ES 3.00 droplet-refraction shader. Hash/noise are written out below —
-// no textures used for noise. Layers: static clinging droplets (no motion),
-// plus two runner layers (different cell scale/speed) that slide down their
-// column over u_time, leave a fading trail, and wipe the fog behind them.
+// GLSL ES 3.00 droplet-refraction shader, ported from the approved PNW
+// drizzle reference (pnw-rain-window.html): static clinging condensation
+// plus two runner-drop layers (near/far) that slide down under gravity,
+// wiggle, and leave thinning trails that wipe the fog behind them. Rain
+// height-field drives screen-space normals for refraction + focus (sharp in
+// drop heads, defocused over wet trail haze).
 const FRAGMENT_SRC = `#version 300 es
 precision highp float;
 
@@ -51,162 +53,157 @@ uniform float u_tintStrength;
 
 out vec4 outColor;
 
-const float REFRACT_STRENGTH = 0.14;
+const float TIME_SCALE = 0.18;
+const float MAX_BLUR = 6.0;
+const float MIN_BLUR = 1.25;
+const float REFRACT = 0.9;
+const float GRAIN = 0.010;
 
-const float STATIC_DENSITY = 11.0;
-const float STATIC_OCCUPANCY = 0.62;
-const float STATIC_RADIUS_MIN = 0.16;
-const float STATIC_RADIUS_MAX = 0.30;
+#define S(a, b, t) smoothstep(a, b, t)
 
-const float RUNNER1_COLUMNS = 13.0;
-const float RUNNER1_CELL_HEIGHT = 0.30;
-const float RUNNER1_SPEED = 0.07;
-const float RUNNER1_RADIUS = 0.22;
-const float RUNNER1_TRAIL_LEN = 2.6;
-const float RUNNER1_WIGGLE = 0.12;
-
-const float RUNNER2_COLUMNS = 21.0;
-const float RUNNER2_CELL_HEIGHT = 0.20;
-const float RUNNER2_SPEED = 0.12;
-const float RUNNER2_RADIUS = 0.16;
-const float RUNNER2_TRAIL_LEN = 3.4;
-const float RUNNER2_WIGGLE = 0.18;
-
-float hash11(float p) {
+float N11(float p) {
   p = fract(p * 0.1031);
   p *= p + 33.33;
   p *= p + p;
   return fract(p);
 }
 
-float hash21(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
+vec3 N13(float p) {
+  vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.11369, 0.13787));
+  p3 += dot(p3, p3.yzx + 19.19);
+  return fract(vec3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x));
 }
 
-vec2 hash22(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.xx + p3.yz) * p3.zy);
+float Saw(float b, float t) {
+  return S(0.0, b, t) * S(1.0, b, t);
 }
 
-// Static droplets clinging to the pane: fine grid, ~62% occupancy, small
-// refraction, no motion.
-void staticDroplets(vec2 aspectUv, out float clarity, out vec2 offset, out float rim) {
-  clarity = 0.0;
-  offset = vec2(0.0);
-  rim = 0.0;
+// Static condensation: tiny droplets clinging to the pane, slowly fading
+// in/out as new moisture condenses.
+float StaticDrops(vec2 uv, float t) {
+  uv *= 40.0;
+  vec2 id = floor(uv);
+  uv = fract(uv) - 0.5;
+  vec3 n = N13(id.x * 107.45 + id.y * 3543.654);
+  vec2 p = (n.xy - 0.5) * 0.7;
+  float d = length(uv - p);
+  float fade = Saw(0.025, fract(t + n.z));
+  return S(0.3, 0.0, d) * fract(n.z * 10.0) * fade;
+}
 
-  vec2 cell = aspectUv * STATIC_DENSITY;
-  vec2 cellId = floor(cell);
-  vec2 localUv = fract(cell) - 0.5;
-  float seed = hash21(cellId);
-  if (seed > STATIC_OCCUPANCY) {
-    return;
+// Running drops: per-cell drops that wiggle down the pane under gravity,
+// leaving a thinning trail of micro-droplets behind them. Returns (height,
+// trailMask).
+vec2 DropLayer(vec2 uv, float t) {
+  vec2 UV = uv;
+  // Downward scroll. MUST exceed the drop head's peak in-cell rise rate
+  // (Saw slope 1.5/0.85 x 0.9 amplitude / gridY 2 ~= 0.79), otherwise heads
+  // briefly creep upward mid-cycle. 0.85 keeps every drop falling.
+  uv.y += t * 0.85;
+  vec2 a = vec2(6.0, 1.0);
+  vec2 grid = a * 2.0;
+  vec2 id = floor(uv * grid);
+  uv.y += N11(id.x); // de-sync columns
+  id = floor(uv * grid);
+  vec3 n = N13(id.x * 35.2 + id.y * 2376.1);
+  vec2 st = fract(uv * grid) - vec2(0.5, 0.0);
+
+  float x = n.x - 0.5;
+  float y = UV.y * 20.0;
+  float wiggle = sin(y + sin(y)); // meandering path
+  x += wiggle * (0.5 - abs(x)) * (n.z - 0.5);
+  x *= 0.7;
+  float ti = fract(t + n.z);
+  y = (Saw(0.85, ti) - 0.5) * 0.9 + 0.5; // accelerate, pause, release
+
+  vec2 p = vec2(x, y);
+  float d = length((st - p) * a.yx);
+  float mainDrop = S(0.4, 0.0, d);
+
+  // Trail: wide at the head, dissolving behind; only above the drop.
+  float r = sqrt(S(1.0, y, st.y));
+  float cd = abs(st.x - x);
+  float trail = S(0.23 * r, 0.15 * r * r, cd);
+  float trailFront = S(-0.02, 0.02, st.y - y);
+  trail *= trailFront * r * r;
+
+  // Micro-droplets the runner sheds along its trail.
+  float trail2 = S(0.2 * r, 0.0, cd);
+  float yy = fract(UV.y * 10.0) + (st.y - 0.5);
+  float dd = length(st - vec2(x, yy));
+  float droplets = S(0.3, 0.0, dd) * trail2 * trailFront;
+
+  return vec2(mainDrop + droplets * r * trailFront, trail);
+}
+
+// Combined rain height-field. Each layer gets a different parallax weight so
+// drops sit at visibly different depths on the pane.
+vec2 RainField(vec2 uv, vec2 par, float t) {
+  float s = StaticDrops(uv + par * 0.4, t) * 1.1; // clinging film
+  vec2 m1 = DropLayer(uv + par, t) * 0.9; // near runners
+  vec2 m2 = DropLayer((uv + par * 0.65) * 1.85, t) * 0.55; // far runners
+  float c = S(0.3, 1.0, s + m1.x + m2.x); // soft merge
+  return vec2(c, max(m1.y, m2.y * 0.8));
+}
+
+// 16-tap golden-angle disc blur -- the wet-pane defocus.
+vec3 BlurSample(vec2 uv, float radius) {
+  vec2 px = radius / u_res;
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i);
+    float a = fi * 2.39996;
+    float r = sqrt((fi + 0.5) / 16.0);
+    acc += texture(u_tex, uv + vec2(cos(a), sin(a)) * r * px).rgb;
   }
-
-  vec2 center = (hash22(cellId + 4.2) - 0.5) * 0.5;
-  float radius = mix(STATIC_RADIUS_MIN, STATIC_RADIUS_MAX, hash11(dot(cellId, vec2(13.1, 71.7))));
-  float d = length(localUv - center);
-  float mask = 1.0 - smoothstep(radius * 0.4, radius, d);
-  clarity = mask;
-  rim = smoothstep(radius * 0.75, radius, d) * (1.0 - smoothstep(radius, radius * 1.2, d));
-  offset = (localUv - center) * REFRACT_STRENGTH * mask;
-}
-
-// Runner droplets: within vertical cell columns, a droplet slides downward
-// as u_time advances, with a per-column x-wiggle and a fading trail above it
-// that raises clarity (wipes the fog).
-void runnerLayer(
-  vec2 aspectUv,
-  float columns,
-  float cellHeight,
-  float speed,
-  float radius,
-  float trailLen,
-  float wiggle,
-  out float clarity,
-  out vec2 offset,
-  out float rim
-) {
-  clarity = 0.0;
-  offset = vec2(0.0);
-  rim = 0.0;
-
-  float colId = floor(aspectUv.x * columns);
-  float colSeed = hash11(colId + columns * 71.0);
-  float xWiggle = sin(u_time * 0.6 + colSeed * 6.2831) * wiggle / columns;
-  float colCenterX = (colId + 0.5) / columns + xWiggle;
-
-  float scroll = aspectUv.y / cellHeight + u_time * speed / cellHeight;
-  float cellId = floor(scroll);
-  float cellSeed = hash21(vec2(colId, cellId));
-  if (cellSeed > 0.5) {
-    return;
-  }
-
-  float localY = fract(scroll);
-  // dx in column-local units (column spans [-0.5, 0.5]) so the head can never
-  // outgrow its column and clip at the boundary.
-  float dx = (aspectUv.x - colCenterX) * columns;
-  float dropDist = length(vec2(dx, localY));
-
-  float head = 1.0 - smoothstep(radius * 0.3, radius, dropDist);
-  rim = smoothstep(radius * 0.75, radius, dropDist) * (1.0 - smoothstep(radius, radius * 1.2, dropDist));
-  offset = vec2(dx, -localY) * REFRACT_STRENGTH * head;
-
-  float trail = clamp(1.0 - localY / trailLen, 0.0, 1.0) * (1.0 - smoothstep(0.0, radius * 1.6, abs(dx)));
-  clarity = max(head, trail * 0.6);
+  return acc / 16.0;
 }
 
 void main() {
-  vec2 fragUv = gl_FragCoord.xy / u_res;
+  vec2 vUv = gl_FragCoord.xy / u_res;
+  float aspect = u_res.x / u_res.y;
+  vec2 cuv = (vUv - 0.5) * vec2(aspect, 1.0);
 
-  float canvasAspect = u_res.x / u_res.y;
+  // Whisper of autonomous drift so the pane feels alive even untouched.
+  vec2 par = vec2(sin(u_time * 0.13), cos(u_time * 0.11)) * 0.004;
+
+  float t = u_time * TIME_SCALE;
+
+  // Rain height-field -> screen-space normals (cheap, smooth).
+  vec2 drops = RainField(cuv, par, t);
+  vec2 n = vec2(dFdx(drops.x), dFdy(drops.x));
+
+  // Focus: sharp inside drop heads, defocused over wet trails.
+  float focus = mix(MAX_BLUR - drops.y, MIN_BLUR, S(0.1, 0.2, drops.x));
+
+  // Cover-fit the plate to the viewport, then let it drift against the
+  // drops (background moves least -> layered depth).
   float texAspect = u_texRes.x / u_texRes.y;
-  vec2 scale = canvasAspect > texAspect
-    ? vec2(1.0, canvasAspect / texAspect)
-    : vec2(texAspect / canvasAspect, 1.0);
-  vec2 coverUv = (fragUv - 0.5) * scale + 0.5;
+  vec2 scale = aspect > texAspect
+    ? vec2(1.0, aspect / texAspect)
+    : vec2(texAspect / aspect, 1.0);
+  vec2 bgUv = (vUv - 0.5) * scale + 0.5 + par * 0.35;
 
-  vec2 aspectUv = vec2(fragUv.x * canvasAspect, fragUv.y);
+  // Refraction: droplets act as lenses, flipping the scene inside.
+  vec2 refr = clamp(-n * REFRACT, vec2(-0.06), vec2(0.06));
+  vec3 col = BlurSample(bgUv + refr, focus * 1.5);
 
-  float staticClarity;
-  vec2 staticOffset;
-  float staticRim;
-  staticDroplets(aspectUv, staticClarity, staticOffset, staticRim);
+  // Faint condensation haze along trails.
+  col = mix(col, vec3(0.42, 0.47, 0.50), drops.y * 0.06);
 
-  float r1Clarity;
-  vec2 r1Offset;
-  float r1Rim;
-  runnerLayer(
-    aspectUv, RUNNER1_COLUMNS, RUNNER1_CELL_HEIGHT, RUNNER1_SPEED,
-    RUNNER1_RADIUS, RUNNER1_TRAIL_LEN, RUNNER1_WIGGLE,
-    r1Clarity, r1Offset, r1Rim
-  );
+  // Glass material: soft interior reflections -- a diagonal ambient sheen
+  // and a faint bounce off the interior sill below (stands in for the
+  // per-droplet specular highlight).
+  float sheen = S(0.55, 0.0, abs(vUv.x + vUv.y * 0.35 - 0.95)) * 0.05;
+  float sill = S(0.22, 0.0, vUv.y) * 0.04;
+  col += (sheen + sill) * vec3(0.75, 0.85, 0.95);
 
-  float r2Clarity;
-  vec2 r2Offset;
-  float r2Rim;
-  runnerLayer(
-    aspectUv, RUNNER2_COLUMNS, RUNNER2_CELL_HEIGHT, RUNNER2_SPEED,
-    RUNNER2_RADIUS, RUNNER2_TRAIL_LEN, RUNNER2_WIGGLE,
-    r2Clarity, r2Offset, r2Rim
-  );
+  col = mix(col, col * u_tint, u_tintStrength);
 
-  float clarity = clamp(staticClarity + r1Clarity + r2Clarity, 0.0, 1.0);
-  vec2 dropletOffset = staticOffset + r1Offset + r2Offset;
-  float rim = clamp(staticRim + r1Rim + r2Rim, 0.0, 1.0);
+  // Film grain.
+  col += (N11(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + fract(u_time) * 43.7) - 0.5) * GRAIN;
 
-  vec4 fog = textureLod(u_tex, coverUv, 2.0);
-  vec4 sharp = textureLod(u_tex, coverUv + dropletOffset, 0.0);
-  vec4 color = mix(fog, sharp, clarity);
-
-  color.rgb = mix(color.rgb, color.rgb * u_tint, u_tintStrength);
-  color.rgb += rim * 0.06;
-
-  outColor = vec4(color.rgb, 1.0);
+  outColor = vec4(col, 1.0);
 }
 `;
 

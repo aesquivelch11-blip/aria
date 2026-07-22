@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import * as calendarEventsRepo from "../../db/repositories/calendar_events";
 import { localDateBoundsToUtcIso } from "../dateTime";
-import { getClientId, isGoogleCalendarConfigured } from "./googleAuth";
+import {
+  getClientId,
+  getClientSecret,
+  isGoogleCalendarConfigured,
+} from "./googleAuth";
 export {
   isGoogleCalendarConfigured,
   isAuthenticated as isGoogleCalendarAuthenticated,
@@ -54,11 +58,12 @@ export async function fetchAndCacheEventsForDate(
   const { timeMin, timeMax } = localDateBoundsToUtcIso(date);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clientId = getClientId();
+  const clientSecret = getClientSecret();
 
   const result = await invoke<GoogleCalendarEventsResult>(
     "get_google_calendar_events",
     {
-      request: { clientId, timeMin, timeMax, timeZone },
+      request: { clientId, clientSecret, timeMin, timeMax, timeZone },
     },
   );
 
@@ -122,7 +127,7 @@ export interface CalendarLoadOptions {
   force?: boolean;
 }
 
-const DAY_FRESH_MS = 5 * 60_000;
+const DAY_FRESH_MS = 2 * 60_000;
 const inFlightByDate = new Map<string, Promise<CalendarDayResult>>();
 
 function withTimeout(signal?: AbortSignal): AbortSignal {

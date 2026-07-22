@@ -171,8 +171,8 @@ describe("KanbanBoard", () => {
         onTaskClick={vi.fn()}
       />,
     );
-    const card = screen.getByText("Task A").parentElement;
-    expect(card).toHaveClass("motion-sortable-item");
+    const card = screen.getByText("Task A").closest(".motion-sortable-item");
+    expect(card).toBeInTheDocument();
     expect(card?.getAttribute("style") ?? "").not.toContain("transition");
   });
 
@@ -188,6 +188,26 @@ describe("KanbanBoard", () => {
     expect(capturedDndProps.sensors[0].options).toEqual({
       activationConstraint: { distance: 6 },
     });
+  });
+
+  it("keeps the drag handle separate from the clickable card body", () => {
+    const onTaskClick = vi.fn();
+    render(
+      <KanbanBoard
+        tasks={sampleTasks}
+        onMoveTask={vi.fn()}
+        onTaskClick={onTaskClick}
+      />,
+    );
+
+    const handle = screen.getByRole("button", {
+      name: "Reorder task: Task A",
+    });
+    const body = screen.getByRole("button", { name: "Open task: Task A" });
+    expect(handle).not.toBe(body);
+
+    fireEvent.click(body);
+    expect(onTaskClick).toHaveBeenCalledWith(sampleTasks[0]);
   });
 
   it("announces drag state with task and column names", () => {

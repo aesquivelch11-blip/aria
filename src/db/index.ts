@@ -80,28 +80,54 @@ async function initializeDb(load: DatabaseLoader): Promise<DatabaseClient> {
 }
 
 export function createDatabaseContext(load: DatabaseLoader) {
-  let dbPromise: Promise<DatabaseClient> | null = null;
+  let rawPromise: Promise<DatabaseClient> | null = null;
 
-  function getDb(): Promise<DatabaseClient> {
-    dbPromise ??= initializeDb(load).catch((error) => {
-      dbPromise = null;
+  function getRawDb(): Promise<DatabaseClient> {
+    rawPromise ??= initializeDb(load).catch((error) => {
+      rawPromise = null;
       throw error;
     });
-    return dbPromise;
+    return rawPromise;
   }
 
-  let writeTail: Promise<void> = Promise.resolve();
-  function serialize<T>(work: DatabaseWork<T>): Promise<T> {
-    const result = writeTail.then(() => withTransactionNow(work));
-    writeTail = result.then(
+  // Single global gate. Every getDb() consumer — reads AND writes — and every
+  // transaction runs through it, so tauri-plugin-sql's connection pool only ever
+  // checks out one connection at a time and reuses it. That is the invariant a
+  // multi-statement transaction depends on: a raw `BEGIN IMMEDIATE`/`COMMIT`
+  // pair is only correct when every statement lands on the same pooled
+  // connection. Without this gate a raw BEGIN leaked the SQLite write lock onto
+  // an idle pooled connection (sqlx never rolls back raw transactions on
+  // release — its ping is a no-op and transaction_depth stays 0), which locked
+  // out every subsequent write app-wide with "database is locked".
+  // ponytail: full exclusive gate, reads included. Upgrade path if read
+  // concurrency ever matters: a reader/writer lock where transactions take the
+  // exclusive side and standalone statements share.
+  let tail: Promise<unknown> = Promise.resolve();
+  function runExclusive<T>(work: () => Promise<T>): Promise<T> {
+    const result = tail.then(work);
+    tail = result.then(
       () => undefined,
       () => undefined,
     );
     return result;
   }
 
+  let lockedClient: DatabaseClient | null = null;
+  async function getDb(): Promise<DatabaseClient> {
+    const raw = await getRawDb();
+    lockedClient ??= {
+      execute: (query: string, bindValues?: unknown[]) =>
+        runExclusive(() => raw.execute(query, bindValues)),
+      select: <T>(query: string, bindValues?: unknown[]) =>
+        runExclusive(() => raw.select<T>(query, bindValues)),
+    };
+    return lockedClient;
+  }
+
   async function withTransactionNow<T>(work: DatabaseWork<T>): Promise<T> {
-    const database = await getDb();
+    // Uses the raw client, not the gated one: the caller already holds the gate
+    // for the whole transaction, so the inner statements must not re-enter it.
+    const database = await getRawDb();
     let began = false;
     try {
       await database.execute("BEGIN IMMEDIATE");
@@ -121,12 +147,10 @@ export function createDatabaseContext(load: DatabaseLoader) {
     }
   }
 
-  const withTransaction = serialize;
-  // ponytail: alias, not a true exclusive gate. It serializes callers that opt
-  // into the queue, but repository writes that call getDb() directly still run
-  // outside it during a restore. Upgrade path if that races: a reader/writer
-  // lock every getDb() consumer respects. Kept as the named seam for that work.
-  const withRestoreExclusive = serialize;
+  function withTransaction<T>(work: DatabaseWork<T>): Promise<T> {
+    return runExclusive(() => withTransactionNow(work));
+  }
+  const withRestoreExclusive = withTransaction;
 
   return { getDb, withTransaction, withRestoreExclusive };
 }

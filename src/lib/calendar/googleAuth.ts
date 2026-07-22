@@ -5,6 +5,12 @@ export function getClientId(): string {
   return import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 }
 
+// Google "Desktop app" clients require the secret at the token endpoint even
+// with PKCE; it is not confidential for installed apps.
+export function getClientSecret(): string {
+  return import.meta.env.VITE_GOOGLE_CLIENT_SECRET ?? "";
+}
+
 export function isGoogleCalendarConfigured(): boolean {
   return getClientId().trim().length > 0;
 }
@@ -18,6 +24,7 @@ export async function startAuthFlow(): Promise<boolean> {
   if (authInFlight) return authInFlight;
   const promise = invoke<boolean>("connect_google_calendar", {
     clientId: getClientId(),
+    clientSecret: getClientSecret(),
   });
   authInFlight = promise;
   try {

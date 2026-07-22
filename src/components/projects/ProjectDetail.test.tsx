@@ -218,3 +218,29 @@ it("persists a project reorder with one batch repository call", async () => {
   expect(tasksRepo.updateTaskOrder).toHaveBeenCalledWith([3, 1, 2]);
   expect(tasksRepo.updateSortOrder).not.toHaveBeenCalled();
 });
+
+it("restores task order and reports a failed reorder", async () => {
+  const task1: Task = { ...sampleTask, id: 1, sort_order: 0 };
+  const task2: Task = { ...sampleTask, id: 2, sort_order: 1, title: "Task 2" };
+  vi.mocked(tasksRepo.getTasksByProject).mockResolvedValueOnce([
+    task1,
+    task2,
+  ]);
+  vi.mocked(tasksRepo.updateTaskOrder).mockRejectedValueOnce(
+    new Error("write failed"),
+  );
+
+  await renderDetail();
+  const callsBeforeReorder = vi.mocked(tasksRepo.getTasksByProject).mock.calls
+    .length;
+  await act(async () => {
+    await taskListOnReorder?.([task2, task1]);
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Task order couldn't be saved. Reload and try again.",
+  );
+  expect(tasksRepo.getTasksByProject).toHaveBeenCalledTimes(
+    callsBeforeReorder + 1,
+  );
+});

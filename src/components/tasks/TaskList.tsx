@@ -25,16 +25,19 @@ interface TaskListProps {
   onToggleComplete: (id: number) => void;
   onClick: (task: Task) => void;
   onReorder: (tasks: Task[]) => void;
+  pendingTaskIds?: Set<number>;
 }
 
 function SortableTask({
   task,
   onToggleComplete,
   onClick,
+  pending,
 }: {
   task: Task;
   onToggleComplete: (id: number) => void;
   onClick: (task: Task) => void;
+  pending?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useSortable({ id: task.id });
@@ -54,6 +57,7 @@ function SortableTask({
         task={task}
         onToggleComplete={onToggleComplete}
         onClick={onClick}
+        pending={pending}
         dragHandle={
           <button
             type="button"
@@ -75,6 +79,7 @@ export function TaskList({
   onToggleComplete,
   onClick,
   onReorder,
+  pendingTaskIds,
 }: TaskListProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -109,6 +114,7 @@ export function TaskList({
               task={task}
               onToggleComplete={onToggleComplete}
               onClick={onClick}
+              pending={pendingTaskIds?.has(task.id)}
             />
           ))}
         </div>

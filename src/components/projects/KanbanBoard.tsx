@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Calendar } from "lucide-react";
+import { Calendar, GripVertical } from "lucide-react";
 import type { Task } from "../../db/types";
 import { cn } from "../../lib/utils";
 
@@ -42,21 +42,34 @@ function KanbanCard({ task, onClick }: { task: Task; onClick: () => void }) {
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform) }}
       data-dragging={isDragging || undefined}
-      {...attributes}
-      {...listeners}
-      onClick={onClick}
       className={cn(
-        "motion-sortable-item cursor-pointer rounded-button border border-border bg-surface-elevated p-3 hover:border-accent",
+        "motion-sortable-item flex items-start gap-1 rounded-button border border-border bg-surface-elevated p-3 hover:border-accent",
         isDragging && "relative z-10 opacity-80 shadow-lift",
       )}
     >
-      <p className="text-sm text-text">{task.title}</p>
-      {task.due_date && (
-        <div className="mt-1 flex items-center gap-1 text-xs text-text-tertiary">
-          <Calendar size={10} strokeWidth={1.5} />
-          {task.due_date}
-        </div>
-      )}
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        aria-label={`Reorder task: ${task.title}`}
+        className="-m-1 flex h-6 w-6 flex-shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary hover:bg-surface hover:text-text active:cursor-grabbing"
+      >
+        <GripVertical aria-hidden="true" size={14} strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`Open task: ${task.title}`}
+        className="min-w-0 flex-1 text-left"
+      >
+        <p className="text-sm text-text">{task.title}</p>
+        {task.due_date && (
+          <div className="mt-1 flex items-center gap-1 text-xs text-text-tertiary">
+            <Calendar size={10} strokeWidth={1.5} />
+            {task.due_date}
+          </div>
+        )}
+      </button>
     </div>
   );
 }

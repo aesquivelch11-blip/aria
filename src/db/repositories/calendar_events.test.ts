@@ -53,7 +53,7 @@ describe("calendar_events repository", () => {
         `INSERT INTO calendar_events_cache
           (google_event_id, title, start_time, end_time, date_key, all_day)
          VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT(google_event_id) DO UPDATE SET
+         ON CONFLICT(google_event_id, date_key) DO UPDATE SET
           title = $2, start_time = $3, end_time = $4, date_key = $5,
           all_day = $6, updated_at = datetime('now')`,
         `INSERT INTO calendar_sync_state (date_key, synced_at)

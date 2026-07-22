@@ -57,6 +57,7 @@ struct GoogleCalendarApiResponse {
 #[serde(rename_all = "camelCase")]
 pub struct GoogleCalendarEventsRequest {
     pub client_id: String,
+    pub client_secret: String,
     pub time_min: String,
     pub time_max: String,
     pub time_zone: String,
@@ -166,15 +167,25 @@ async fn wait_for_google_authorization(app: AppHandle, client_id: &str) -> Resul
     }).await.map_err(|error| error.to_string())?
 }
 
-async fn exchange_code(client_id: &str, authorization: &OAuthAuthorization) -> Result<TokenResponse, String> {
+fn http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .expect("Failed to create HTTP client")
+}
+
+async fn exchange_code(client_id: &str, client_secret: &str, authorization: &OAuthAuthorization) -> Result<TokenResponse, String> {
+    // Google "Desktop app" OAuth clients require client_secret at the token
+    // endpoint even with PKCE. The secret is not confidential for installed apps.
     let params: Vec<(&str, &str)> = vec![
         ("code", authorization.code.as_str()),
         ("client_id", client_id),
+        ("client_secret", client_secret),
         ("redirect_uri", authorization.redirect_uri.as_str()),
         ("grant_type", "authorization_code"),
         ("code_verifier", authorization.code_verifier.as_str()),
     ];
-    let response = reqwest::Client::new()
+    let response = http_client()
         .post(TOKEN_URL)
         .form(&params)
         .send()
@@ -186,7 +197,7 @@ async fn exchange_code(client_id: &str, authorization: &OAuthAuthorization) -> R
     response.json::<TokenResponse>().await.map_err(|e| e.to_string())
 }
 
-async fn refresh_access_token(client_id: &str) -> Result<Option<String>, String> {
+async fn refresh_access_token(client_id: &str, client_secret: &str) -> Result<Option<String>, String> {
     let refresh_token = match credentials::get_refresh_token()? {
         Some(t) => t,
         None => return Ok(None),
@@ -194,9 +205,10 @@ async fn refresh_access_token(client_id: &str) -> Result<Option<String>, String>
     let params: Vec<(&str, &str)> = vec![
         ("refresh_token", refresh_token.as_str()),
         ("client_id", client_id),
+        ("client_secret", client_secret),
         ("grant_type", "refresh_token"),
     ];
-    let response = reqwest::Client::new()
+    let response = http_client()
         .post(TOKEN_URL)
         .form(&params)
         .send()
@@ -214,9 +226,9 @@ async fn refresh_access_token(client_id: &str) -> Result<Option<String>, String>
 }
 
 #[tauri::command]
-pub async fn connect_google_calendar(app: AppHandle, client_id: String) -> Result<bool, String> {
+pub async fn connect_google_calendar(app: AppHandle, client_id: String, client_secret: String) -> Result<bool, String> {
     let authorization = wait_for_google_authorization(app, &client_id).await?;
-    let token = exchange_code(&client_id, &authorization).await?;
+    let token = exchange_code(&client_id, &client_secret, &authorization).await?;
     let refresh = token.refresh_token.ok_or("Google did not return a refresh token")?;
     credentials::store_refresh_token(&refresh)?;
     Ok(true)
@@ -234,7 +246,7 @@ pub fn disconnect_google_calendar() -> Result<(), String> {
 
 #[tauri::command]
 pub async fn get_google_calendar_events(request: GoogleCalendarEventsRequest) -> Result<GoogleCalendarEventsResult, String> {
-    let Some(access_token) = refresh_access_token(&request.client_id).await? else {
+    let Some(access_token) = refresh_access_token(&request.client_id, &request.client_secret).await? else {
         return Ok(GoogleCalendarEventsResult::AuthExpired);
     };
     let params: Vec<(&str, &str)> = vec![
@@ -245,7 +257,7 @@ pub async fn get_google_calendar_events(request: GoogleCalendarEventsRequest) ->
         ("orderBy", "startTime"),
         ("maxResults", "50"),
     ];
-    let response = reqwest::Client::new()
+    let response = http_client()
         .get(CALENDAR_API)
         .bearer_auth(access_token)
         .query(&params)

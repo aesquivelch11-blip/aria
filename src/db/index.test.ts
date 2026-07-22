@@ -107,6 +107,47 @@ describe("getDb", () => {
     ).toHaveLength(2);
   });
 
+  it("does not dispatch a standalone write inside an open transaction", async () => {
+    const { createDatabaseContext } = await import("./index");
+    const calls: string[] = [];
+    const execute = vi.fn(async (sql: string) => {
+      calls.push(sql);
+    });
+    const select = vi.fn().mockResolvedValue([{ foreign_keys: 1 }]);
+    const load = vi.fn().mockResolvedValue({ execute, select });
+    const context = createDatabaseContext(load);
+
+    let releaseWork!: () => void;
+    const txn = context.withTransaction(async (db) => {
+      await db.execute("UPDATE inside-txn");
+      await new Promise<void>((resolve) => {
+        releaseWork = resolve;
+      });
+    });
+    // Let the transaction reach its mid-flight hang (BEGIN issued, COMMIT not).
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    const standalone = (await context.getDb()).execute("UPDATE standalone");
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    // The transaction is still open. A standalone write issued now must NOT have
+    // been dispatched to the connection: over a real pool it would land on a
+    // different pooled connection and BUSY-lock against the transaction's write
+    // lock. The global gate must hold it back until COMMIT.
+    expect(calls).toContain("BEGIN IMMEDIATE");
+    expect(calls).not.toContain("COMMIT");
+    expect(calls).not.toContain("UPDATE standalone");
+
+    releaseWork();
+    await txn;
+    await standalone;
+
+    // After release, the standalone write runs strictly after COMMIT.
+    expect(calls.indexOf("UPDATE standalone")).toBeGreaterThan(
+      calls.indexOf("COMMIT"),
+    );
+  });
+
   it("rolls back a transaction and maps the original failure", async () => {
     const { createDatabaseContext } = await import("./index");
     const execute = vi.fn().mockResolvedValue(undefined);

@@ -51,6 +51,17 @@ describe("calendar_events transaction seam", () => {
       operation: "transaction",
     });
 
+    // The two error-diagnostics (recordOperation) writes are fired as
+    // `void` inside mapDatabaseError and run through the same exclusive DB gate,
+    // so they settle after the awaited rejection. Flush them before counting.
+    await vi.waitFor(() =>
+      expect(
+        (mockExecute.mock.calls.map(([s]) => s) as string[]).filter((s) =>
+          s.startsWith("INSERT INTO _meta"),
+        ),
+      ).toHaveLength(2),
+    );
+
     const sqls = mockExecute.mock.calls.map(([s]) => s) as string[];
     expect(sqls[0]).toBe("PRAGMA foreign_keys = ON");
     expect(sqls[1]).toBe("PRAGMA busy_timeout = 5000");
@@ -61,10 +72,9 @@ describe("calendar_events transaction seam", () => {
     expect(
       sqls.some((s) => s.startsWith("INSERT INTO calendar_events_cache")),
     ).toBe(true);
-    expect(sqls.filter((s) => s.startsWith("INSERT INTO _meta"))).toHaveLength(
-      2,
-    );
-    expect(sqls[sqls.length - 1]).not.toBe("COMMIT");
-    expect(sqls.some((s) => s === "ROLLBACK")).toBe(true);
+    // COMMIT must never appear; ROLLBACK must, and it precedes the deferred
+    // diagnostics, so assert ordering rather than last-call position.
+    expect(sqls).not.toContain("COMMIT");
+    expect(sqls).toContain("ROLLBACK");
   });
 });

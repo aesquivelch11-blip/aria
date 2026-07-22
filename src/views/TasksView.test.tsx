@@ -317,6 +317,34 @@ it("confirms deletion of the task being edited", async () => {
   await waitFor(() => expect(tasksRepo.deleteTask).toHaveBeenCalledWith(7));
 });
 
+it("reverts an optimistic complete and shows an error when completeTask fails", async () => {
+  vi.mocked(tasksRepo.getAllTasks).mockResolvedValue([sampleTask]);
+  vi.mocked(tasksRepo.getAllTags).mockResolvedValue([]);
+  vi.mocked(tasksRepo.completeTask).mockReset();
+  vi.mocked(tasksRepo.completeTask).mockRejectedValueOnce(
+    new Error("db locked"),
+  );
+  render(<TasksView />);
+
+  const toggle = await screen.findByRole("button", { name: "Mark as done" });
+  fireEvent.click(toggle);
+
+  // Optimistic: flips immediately, before the write settles.
+  expect(
+    await screen.findByRole("button", { name: "Mark as not done" }),
+  ).toBeInTheDocument();
+
+  // Write fails: reverts the checkbox and surfaces an error.
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Mark as done" }),
+    ).toBeInTheDocument(),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    `Couldn't update "${sampleTask.title}". Try again.`,
+  );
+});
+
 function orderedTask(
   id: number,
   title: string,

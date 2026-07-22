@@ -7,7 +7,7 @@ import {
   StickyNote,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as bigGoalsRepo from "../../db/repositories/big_goals";
 import * as notesRepo from "../../db/repositories/notes";
 import * as tasksRepo from "../../db/repositories/tasks";
@@ -54,6 +54,18 @@ export function ProjectDetail({
   );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingTaskIds, setPendingTaskIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const completionTimersRef = useRef<Map<number, number>>(new Map());
+
+  useEffect(() => {
+    const timers = completionTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   const loadTasks = async () => {
     try {
@@ -79,12 +91,52 @@ export function ProjectDetail({
 
   const handleToggleComplete = async (id: number) => {
     const task = tasks.find((t) => t.id === id);
-    if (task?.completed === 0) {
-      await tasksRepo.completeTask(id);
-    } else {
-      await tasksRepo.uncompleteTask(id);
+    if (!task || pendingTaskIds.has(id)) return;
+    const completing = task.completed === 0;
+
+    setActionError(null);
+    setPendingTaskIds((current) => new Set(current).add(id));
+    setTasks((current) =>
+      current.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              completed: completing ? 1 : 0,
+              completed_at: completing ? new Date().toISOString() : null,
+            }
+          : t,
+      ),
+    );
+
+    try {
+      if (completing) await tasksRepo.completeTask(id);
+      else await tasksRepo.uncompleteTask(id);
+      const timer = window.setTimeout(() => {
+        setPendingTaskIds((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+        completionTimersRef.current.delete(id);
+        loadTasks();
+      }, 220);
+      completionTimersRef.current.set(id, timer);
+    } catch (error) {
+      setTasks((current) =>
+        current.map((t) =>
+          t.id === id
+            ? { ...t, completed: task.completed, completed_at: task.completed_at }
+            : t,
+        ),
+      );
+      setPendingTaskIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+      setActionError(`Couldn't update "${task.title}". Try again.`);
+      console.error("Task toggle failed:", error);
     }
-    loadTasks();
   };
 
   const handleMoveTask = async (taskId: number, newStatus: string) => {
@@ -129,7 +181,14 @@ export function ProjectDetail({
 
   const handleReorder = async (reordered: Task[]) => {
     setTasks(reordered);
-    await tasksRepo.updateTaskOrder(reordered.map((t) => t.id));
+    setActionError(null);
+    try {
+      await tasksRepo.updateTaskOrder(reordered.map((t) => t.id));
+    } catch (error) {
+      setActionError("Task order couldn't be saved. Reload and try again.");
+      console.error("Task reorder failed:", error);
+      await loadTasks();
+    }
   };
 
   const handleDeleteTask = async (id: number) => {
@@ -251,6 +310,7 @@ export function ProjectDetail({
               setShowForm(true);
             }}
             onReorder={handleReorder}
+            pendingTaskIds={pendingTaskIds}
           />
         </Card>
       ) : (

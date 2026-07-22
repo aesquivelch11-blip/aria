@@ -15,6 +15,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 vi.mock("./googleAuth", () => ({
   getClientId: vi.fn(() => "test-client-id"),
+  getClientSecret: vi.fn(() => "test-client-secret"),
   isGoogleCalendarConfigured: vi.fn(() => true),
   startAuthFlow: vi.fn(),
   isAuthenticated: vi.fn(),
@@ -68,6 +69,7 @@ describe("Google Calendar network sync", () => {
     expect(mockInvoke).toHaveBeenCalledWith("get_google_calendar_events", {
       request: {
         clientId: "test-client-id",
+        clientSecret: "test-client-secret",
         timeMin: expectedBounds.timeMin,
         timeMax: expectedBounds.timeMax,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -198,7 +200,7 @@ describe("Google Calendar fallback", () => {
     vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
       {
         date_key: "2026-07-16",
-        synced_at: "2026-07-16T13:00:00.000Z",
+        synced_at: "2026-07-16T13:03:30.000Z",
       },
     );
 

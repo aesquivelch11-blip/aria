@@ -29,12 +29,12 @@ export function CalendarEventList({
   const generationRef = useRef(0);
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, force = false) => {
       const gen = ++generationRef.current;
       setLoading(true);
       setError(null);
       try {
-        const res = await getEventsForDate(date, { signal });
+        const res = await getEventsForDate(date, { signal, force });
         if (gen !== generationRef.current) return;
         setResult(res);
       } catch (error) {
@@ -91,7 +91,7 @@ export function CalendarEventList({
           variant="ghost"
           aria-label="Refresh calendar"
           disabled={loading || reconnecting}
-          onClick={() => void load()}
+          onClick={() => void load(undefined, true)}
         >
           <RefreshCw aria-hidden="true" size={14} strokeWidth={1.5} />
           {loading && result !== null ? "Refreshing…" : "Refresh"}
