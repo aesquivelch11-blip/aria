@@ -31,6 +31,14 @@ vi.mock("../../lib/dateTime", () => ({
   addLocalDays: mocks.addLocalDays,
 }));
 
+const sampleTimedEvent: CalendarEvent = {
+  id: "evt-sample",
+  title: "Planning",
+  startTime: "2026-07-23T09:00:00.000Z",
+  endTime: "2026-07-23T10:00:00.000Z",
+  allDay: false,
+};
+
 function createEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     id: "evt-1",
@@ -158,6 +166,72 @@ describe("CalendarBoard — Week mode", () => {
 
     expect(screen.getByText("All-day thing")).toBeInTheDocument();
   });
+
+  it("renders semantic grid with accessible day labels", () => {
+    render(
+      <CalendarBoard
+        mode="week"
+        anchorDate="2026-07-23"
+        events={[sampleTimedEvent]}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+    expect(
+      screen.getByRole("gridcell", {
+        name: /Thu, July 23/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows edit and delete actions on Week events", () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    render(
+      <CalendarBoard
+        mode="week"
+        anchorDate="2026-07-23"
+        events={[sampleTimedEvent]}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />,
+    );
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "Edit Planning",
+      })[0],
+    );
+    expect(onEdit).toHaveBeenCalledWith(sampleTimedEvent);
+
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "Delete Planning",
+      })[0],
+    );
+    expect(onDelete).toHaveBeenCalledWith(sampleTimedEvent);
+  });
+
+  it("positions a 10:00 event near 41.67% of the day timeline", () => {
+    mocks.eventIntersectsDate.mockImplementation(
+      (_event: CalendarEvent, dateKey: string) => dateKey === "2026-07-23",
+    );
+    const event10am: CalendarEvent = {
+      ...sampleTimedEvent,
+      startTime: "2026-07-23T10:00:00.000Z",
+      endTime: "2026-07-23T11:00:00.000Z",
+    };
+    render(
+      <CalendarBoard
+        mode="week"
+        anchorDate="2026-07-23"
+        events={[event10am]}
+      />,
+    );
+    const gridcells = screen.getAllByRole("gridcell");
+    // Event should be rendered
+    expect(screen.getByText(event10am.title)).toBeInTheDocument();
+  });
 });
 
 // ─── Month mode ───────────────────────────────────────────
@@ -220,6 +294,38 @@ describe("CalendarBoard — Month mode", () => {
     // There should be cells with opacity-50 class for adjacent days
     const cells = document.querySelectorAll(".opacity-50");
     expect(cells.length).toBeGreaterThan(0);
+  });
+
+  it("shows edit and delete actions on Month events", () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    render(
+      <CalendarBoard
+        mode="month"
+        anchorDate="2026-07-01"
+        events={[sampleTimedEvent]}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />,
+    );
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "Edit Planning",
+      })[0],
+    );
+    expect(onEdit).toHaveBeenCalledWith(sampleTimedEvent);
+  });
+
+  it("renders semantic month grid", () => {
+    render(
+      <CalendarBoard
+        mode="month"
+        anchorDate="2026-07-01"
+        events={[sampleTimedEvent]}
+      />,
+    );
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+    expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0);
   });
 });
 

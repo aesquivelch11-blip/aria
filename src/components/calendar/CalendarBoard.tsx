@@ -80,7 +80,6 @@ function isCurrentMonth(dateKey: string, anchorDate: string): boolean {
 
 interface EventCardProps {
   event: CalendarEvent;
-  compact?: boolean;
   onEdit?: (event: CalendarEvent) => void;
   onDelete?: (event: CalendarEvent) => void;
   onRetry?: (event: CalendarEvent) => void;
@@ -88,7 +87,6 @@ interface EventCardProps {
 
 function EventCard({
   event,
-  compact = false,
   onEdit,
   onDelete,
   onRetry,
@@ -100,7 +98,7 @@ function EventCard({
   return (
     <div
       className={cn(
-        "rounded px-2 py-1 text-xs",
+        "group/event rounded px-2 py-1 text-xs",
         isFailed
           ? "border border-danger-border bg-danger-surface"
           : "bg-accent-surface-selected",
@@ -110,12 +108,12 @@ function EventCard({
         <span className="min-w-0 truncate font-medium text-text">
           {event.title}
         </span>
-        {(onEdit || onDelete) && !compact && (
-          <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/event:opacity-100">
+        {(onEdit || onDelete) && (
+          <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/event:opacity-100 focus-within:opacity-100">
             {onEdit && (
               <button
                 type="button"
-                aria-label="Edit"
+                aria-label={`Edit ${event.title}`}
                 className="rounded p-0.5 text-text-tertiary hover:text-text"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -138,7 +136,7 @@ function EventCard({
             {onDelete && (
               <button
                 type="button"
-                aria-label="Delete"
+                aria-label={`Delete ${event.title}`}
                 className="rounded p-0.5 text-text-tertiary hover:text-danger"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -301,14 +299,16 @@ function WeekView({
   }, [events, ...dayKeys]);
 
   return (
-    <div>
-      {/* Header row — day names with date numbers */}
-      <div className="grid grid-cols-7 gap-px">
+    <div role="grid" aria-label="Week calendar">
+      {/* Header row */}
+      <div role="row" className="grid grid-cols-7 gap-px">
         {dayKeys.map((dk) => {
           const { name, date } = formatDayHeader(dk);
+          const dateObj = parseDate(dk);
           return (
             <div
               key={dk}
+              role="columnheader"
               className="bg-surface px-2 py-2 text-center text-xs font-medium text-text"
             >
               <div>{name}</div>
@@ -319,15 +319,19 @@ function WeekView({
       </div>
 
       {/* Day columns */}
-      <div className="grid grid-cols-7 gap-px">
+      <div role="row" className="grid grid-cols-7 gap-px">
         {dayKeys.map((dk) => {
           const dayEvents = eventsByDay.get(dk) ?? [];
           const allDay = dayEvents.filter((e) => e.allDay);
           const timed = dayEvents.filter((e) => !e.allDay);
+          const dateObj = parseDate(dk);
+          const monthName = dateObj.toLocaleDateString(undefined, { month: "long" });
 
           return (
             <div
               key={dk}
+              role="gridcell"
+              aria-label={`${DAY_NAMES[dateObj.getDay()]}, ${monthName} ${dateObj.getDate()}`}
               className="min-h-[120px] border-t border-border bg-surface px-1 py-1"
             >
               {allDay.length > 0 && (
@@ -336,7 +340,6 @@ function WeekView({
                     <EventCard
                       key={event.id}
                       event={event}
-                      compact
                       onEdit={onEdit}
                       onDelete={onDelete}
                       onRetry={onRetry}
@@ -345,25 +348,29 @@ function WeekView({
                 </div>
               )}
 
-              <div className="space-y-0.5">
+              <div className="relative min-h-[720px] border-t border-border bg-surface px-1 py-1">
                 {timed.map((event) => {
-                  const offset = eventTimedOffset(event);
+                  const offset = eventTimedOffset(event, dk);
+                  if (!offset) return null;
+
+                  const top = Math.max(
+                    0,
+                    Math.min(100, (offset.startMinutes / 1440) * 100),
+                  );
+                  const duration = Math.max(1, offset.endMinutes - offset.startMinutes);
+                  const height = Math.max(
+                    4,
+                    Math.min(100 - top, (duration / 1440) * 100),
+                  );
+
                   return (
                     <div
                       key={event.id}
-                      style={
-                        offset
-                          ? {
-                              marginTop: `${
-                                (offset.startMinutes / (24 * 60)) * 100
-                              }%`,
-                            }
-                          : undefined
-                      }
+                      className="absolute inset-x-1"
+                      style={{ top: `${top}%`, height: `${height}%` }}
                     >
                       <EventCard
                         event={event}
-                        compact
                         onEdit={onEdit}
                         onDelete={onDelete}
                         onRetry={onRetry}
@@ -415,12 +422,13 @@ function MonthView({
   }, [events, weeks]);
 
   return (
-    <div>
+    <div role="grid" aria-label="Month calendar">
       {/* Day name header row */}
-      <div className="grid grid-cols-7">
+      <div role="row" className="grid grid-cols-7">
         {DAY_NAMES.map((name) => (
           <div
             key={name}
+            role="columnheader"
             className="px-1 py-2 text-center text-xs font-medium text-text-secondary"
           >
             {name}
@@ -430,7 +438,7 @@ function MonthView({
 
       {/* Week rows */}
       {weeks.map((week) => (
-        <div key={week[0]} className="grid grid-cols-7">
+        <div key={week[0]} role="row" className="grid grid-cols-7">
           {week.map((dk) => {
             const inMonth = isCurrentMonth(dk, anchorDate);
             const dayEvents = eventsByDay.get(dk) ?? [];
@@ -442,6 +450,8 @@ function MonthView({
             return (
               <div
                 key={dk}
+                role="gridcell"
+                aria-label={parseDate(dk).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
                 className={cn(
                   "min-h-[80px] border-b border-r border-border px-1 py-1",
                   !inMonth && "opacity-50",
@@ -455,7 +465,6 @@ function MonthView({
                     <EventCard
                       key={event.id}
                       event={event}
-                      compact
                       onEdit={onEdit}
                       onDelete={onDelete}
                       onRetry={onRetry}
