@@ -236,4 +236,154 @@ describe("validateBackup", () => {
       expect(result.data.tasks).toHaveLength(1);
     });
   });
+
+  describe("calendar_entries", () => {
+    it("accepts a valid calendar entry with all fields", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          calendar_entries: [
+            {
+              id: 1,
+              google_event_id: "g-1",
+              title: "Team standup",
+              notes: "Daily sync",
+              start_time: "2026-07-22T09:00:00Z",
+              end_time: "2026-07-22T09:30:00Z",
+              date_key: "2026-07-22",
+              end_date_key: null,
+              all_day: 0,
+              attendees_json: '["alice@example.com"]',
+              meet_requested: 0,
+              meet_url: null,
+              sync_status: "pending",
+              sync_error: null,
+              created_at: "2026-07-22T08:00:00Z",
+              updated_at: "2026-07-22T08:00:00Z",
+              deleted_at: null,
+            },
+          ],
+        },
+      });
+      expect(result.data.calendar_entries).toHaveLength(1);
+    });
+
+    it("accepts pending/failed/deleting entries with deleted_at", () => {
+      const result = validateBackup({
+        version: 2,
+        data: {
+          calendar_entries: [
+            {
+              id: 1,
+              title: "Pending",
+              start_time: "2026-07-22T09:00:00Z",
+              end_time: "2026-07-22T09:30:00Z",
+              date_key: "2026-07-22",
+              sync_status: "pending",
+              deleted_at: null,
+            },
+            {
+              id: 2,
+              title: "Failed",
+              start_time: "2026-07-22T10:00:00Z",
+              end_time: "2026-07-22T11:00:00Z",
+              date_key: "2026-07-22",
+              sync_status: "failed",
+              sync_error: "offline",
+              deleted_at: null,
+            },
+            {
+              id: 3,
+              title: "Deleting",
+              start_time: "2026-07-22T12:00:00Z",
+              end_time: "2026-07-22T13:00:00Z",
+              date_key: "2026-07-22",
+              sync_status: "deleting",
+              deleted_at: "2026-07-22T14:00:00Z",
+            },
+          ],
+        },
+      });
+      expect(result.data.calendar_entries).toHaveLength(3);
+    });
+
+    it("rejects invalid sync_status", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            calendar_entries: [
+              {
+                id: 1,
+                title: "Bad",
+                start_time: "2026-07-22T09:00:00Z",
+                end_time: "2026-07-22T09:30:00Z",
+                date_key: "2026-07-22",
+                sync_status: "unknown",
+              },
+            ],
+          },
+        }),
+      ).toThrow("sync_status must be one of");
+    });
+
+    it("rejects malformed attendees_json", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            calendar_entries: [
+              {
+                id: 1,
+                title: "Bad attendees",
+                start_time: "2026-07-22T09:00:00Z",
+                end_time: "2026-07-22T09:30:00Z",
+                date_key: "2026-07-22",
+                attendees_json: "not-json",
+              },
+            ],
+          },
+        }),
+      ).toThrow("attendees_json must be a valid JSON string");
+    });
+
+    it("rejects attendees_json that is not an array of strings", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            calendar_entries: [
+              {
+                id: 1,
+                title: "Bad attendees",
+                start_time: "2026-07-22T09:00:00Z",
+                end_time: "2026-07-22T09:30:00Z",
+                date_key: "2026-07-22",
+                attendees_json: JSON.stringify([42]),
+              },
+            ],
+          },
+        }),
+      ).toThrow("attendees_json");
+    });
+
+    it("rejects invalid date_key", () => {
+      expect(() =>
+        validateBackup({
+          version: 2,
+          data: {
+            calendar_entries: [
+              {
+                id: 1,
+                title: "Bad date",
+                start_time: "2026-07-22T09:00:00Z",
+                end_time: "2026-07-22T09:30:00Z",
+                date_key: "2026/07/22",
+              },
+            ],
+          },
+        }),
+      ).toThrow("must be YYYY-MM-DD");
+    });
+  });
 });

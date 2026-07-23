@@ -94,6 +94,10 @@ export async function fetchAndCacheEventsForDate(
       end_time: event.endTime,
       date_key: date,
       all_day: event.allDay ? 1 : 0,
+      notes: "",
+      attendees_json: "[]",
+      meet_url: null,
+      end_date_key: null,
     })),
     syncedAt,
   );

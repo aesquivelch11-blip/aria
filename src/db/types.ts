@@ -1,4 +1,5 @@
 export type SqliteBoolean = 0 | 1;
+export type CalendarSyncStatus = "pending" | "synced" | "failed" | "deleting";
 export type KanbanStatus = "todo" | "in_progress" | "done";
 
 export interface Task {
@@ -151,12 +152,58 @@ export interface CalendarEventCache {
   end_time: string;
   date_key: string;
   all_day: 0 | 1;
+  notes: string;
+  attendees_json: string;
+  meet_url: string | null;
+  end_date_key: string | null;
   updated_at: string;
 }
 
 export interface CalendarSyncState {
   date_key: string;
   synced_at: string;
+}
+
+export interface CalendarEntry {
+  id: number;
+  google_event_id: string | null;
+  title: string;
+  notes: string;
+  start_time: string;
+  end_time: string;
+  date_key: string;
+  end_date_key: string | null;
+  all_day: SqliteBoolean;
+  attendees_json: string;
+  meet_requested: SqliteBoolean;
+  meet_url: string | null;
+  sync_status: CalendarSyncStatus;
+  sync_error: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export type CalendarEntryInput = Omit<
+  CalendarEntry,
+  "id" | "created_at" | "updated_at"
+>;
+
+export type CalendarEntryPatch = Partial<
+  Pick<
+    CalendarEntry,
+    | "title" | "notes" | "start_time" | "end_time" | "date_key" | "end_date_key"
+    | "all_day" | "attendees_json" | "meet_requested" | "meet_url"
+    | "google_event_id" | "sync_status" | "sync_error" | "deleted_at"
+  >
+>;
+
+export interface CalendarSyncCoverage {
+  start_date_key: string;
+  end_date_key: string;
+  time_zone: string;
+  synced_at: string;
+  complete: SqliteBoolean;
 }
 
 export type TaskPatch = Pick<
@@ -244,7 +291,8 @@ export type BackupTableName =
   | "check_ins"
   | "tasks"
   | "habits"
-  | "habit_logs";
+  | "habit_logs"
+  | "calendar_entries";
 
 export type BackupData = Partial<{
   [K in BackupTableName]: BackupRowByTable[K][];
@@ -264,4 +312,5 @@ export type BackupRowByTable = {
   tasks: Partial<Task>;
   habits: Partial<Habit>;
   habit_logs: Partial<HabitLog>;
+  calendar_entries: Partial<CalendarEntry>;
 };

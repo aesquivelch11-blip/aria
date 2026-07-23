@@ -380,5 +380,55 @@ pub fn get_migrations() -> Vec<Migration> {
             ",
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 13,
+            description: "add_calendar_user_entries",
+            sql: r#"
+                CREATE TABLE calendar_entries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    google_event_id TEXT,
+                    title TEXT NOT NULL,
+                    notes TEXT NOT NULL DEFAULT '',
+                    start_time TEXT NOT NULL,
+                    end_time TEXT NOT NULL,
+                    date_key TEXT NOT NULL,
+                    end_date_key TEXT,
+                    all_day INTEGER NOT NULL DEFAULT 0,
+                    attendees_json TEXT NOT NULL DEFAULT '[]',
+                    meet_requested INTEGER NOT NULL DEFAULT 0,
+                    meet_url TEXT,
+                    sync_status TEXT NOT NULL DEFAULT 'pending',
+                    sync_error TEXT,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    deleted_at TEXT
+                );
+                CREATE UNIQUE INDEX idx_calendar_entries_google_id
+                  ON calendar_entries(google_event_id)
+                  WHERE google_event_id IS NOT NULL;
+                CREATE INDEX idx_calendar_entries_range
+                  ON calendar_entries(start_time, end_time);
+                CREATE INDEX idx_calendar_entries_date_key
+                  ON calendar_entries(date_key);
+                ALTER TABLE calendar_events_cache ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+                ALTER TABLE calendar_events_cache ADD COLUMN attendees_json TEXT NOT NULL DEFAULT '[]';
+                ALTER TABLE calendar_events_cache ADD COLUMN meet_url TEXT;
+                ALTER TABLE calendar_events_cache ADD COLUMN end_date_key TEXT;
+                UPDATE calendar_events_cache
+                  SET end_date_key = end_time
+                  WHERE all_day = 1;
+                CREATE TABLE calendar_sync_coverage (
+                    start_date_key TEXT NOT NULL,
+                    end_date_key TEXT NOT NULL,
+                    time_zone TEXT NOT NULL,
+                    synced_at TEXT NOT NULL,
+                    complete INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (start_date_key, end_date_key, time_zone)
+                );
+                CREATE INDEX idx_calendar_sync_coverage_synced
+                  ON calendar_sync_coverage(synced_at);
+            "#,
+            kind: MigrationKind::Up,
+        },
     ]
 }

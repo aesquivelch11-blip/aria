@@ -41,6 +41,10 @@ describe("calendar_events repository", () => {
           end_time: "2026-07-15T10:00:00Z",
           date_key: "2026-07-15",
           all_day: 0 as const,
+          notes: "",
+          attendees_json: "[]",
+          meet_url: null,
+          end_date_key: null,
         },
       ],
       "2026-07-15T14:00:00.000Z",
@@ -82,6 +86,10 @@ describe("calendar_events repository", () => {
             end_time: "2026-07-15T10:00:00Z",
             date_key: "2026-07-15",
             all_day: 0 as const,
+            notes: "",
+            attendees_json: "[]",
+            meet_url: null,
+            end_date_key: null,
           },
         ],
         "2026-07-15T14:00:00.000Z",
@@ -131,5 +139,38 @@ describe("calendar_events repository", () => {
       "SELECT date_key, synced_at FROM calendar_sync_state WHERE date_key = $1",
       ["2026-07-16"],
     );
+  });
+
+  it("wraps range cache delete/insert/coverage in a single transaction", async () => {
+    const { replaceCacheForRange } = await import("./calendar_events");
+    mockDb.execute.mockResolvedValue(undefined);
+
+    await replaceCacheForRange(
+      { startDateKey: "2026-07-20", endDateKey: "2026-07-23", timeZone: "America/New_York" },
+      [
+        {
+          google_event_id: "r1",
+          title: "Range Event",
+          start_time: "2026-07-21T10:00:00Z",
+          end_time: "2026-07-21T11:00:00Z",
+          date_key: "2026-07-21",
+          all_day: 0 as const,
+          notes: "",
+          attendees_json: "[]",
+          meet_url: null,
+          end_date_key: null,
+        },
+      ],
+      "2026-07-23T12:00:00.000Z",
+      true,
+    );
+
+    expect(mockDb.execute.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      "BEGIN IMMEDIATE",
+      "DELETE FROM calendar_events_cache WHERE date_key >= $1 AND date_key < $2",
+      expect.stringContaining("INSERT INTO calendar_events_cache"),
+      expect.stringContaining("INSERT INTO calendar_sync_coverage"),
+      "COMMIT",
+    ]);
   });
 });

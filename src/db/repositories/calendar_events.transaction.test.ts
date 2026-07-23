@@ -42,6 +42,10 @@ describe("calendar_events transaction seam", () => {
             end_time: "2026-07-15T10:00:00Z",
             date_key: "2026-07-15",
             all_day: 0,
+            notes: "",
+            attendees_json: "[]",
+            meet_url: null,
+            end_date_key: null,
           },
         ],
         "2026-07-15T14:00:00.000Z",
@@ -77,4 +81,5 @@ describe("calendar_events transaction seam", () => {
     expect(sqls).not.toContain("COMMIT");
     expect(sqls).toContain("ROLLBACK");
   });
+
 });

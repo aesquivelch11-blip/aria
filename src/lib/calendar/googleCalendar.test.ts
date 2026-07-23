@@ -99,6 +99,10 @@ describe("Google Calendar network sync", () => {
           end_time: "2026-07-17",
           date_key: "2026-07-16",
           all_day: 1,
+          notes: "",
+          attendees_json: "[]",
+          meet_url: null,
+          end_date_key: null,
         },
       ],
       "2026-07-16T14:30:00.000Z",
@@ -133,6 +137,10 @@ describe("Google Calendar fallback", () => {
     end_time: "2026-07-16T10:00:00Z",
     date_key: "2026-07-16",
     all_day: 0 as const,
+    notes: "",
+    attendees_json: "[]",
+    meet_url: null,
+    end_date_key: null,
     updated_at: "2026-07-16T13:00:00Z",
   };
 

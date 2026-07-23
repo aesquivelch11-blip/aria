@@ -121,6 +121,28 @@ export const BACKUP_TABLES = {
     allowed: ["id", "habit_id", "log_date", "done", "created_at"],
     required: ["id", "habit_id", "log_date"],
   },
+  calendar_entries: {
+    allowed: [
+      "id",
+      "google_event_id",
+      "title",
+      "notes",
+      "start_time",
+      "end_time",
+      "date_key",
+      "end_date_key",
+      "all_day",
+      "attendees_json",
+      "meet_requested",
+      "meet_url",
+      "sync_status",
+      "sync_error",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+    ],
+    required: ["id", "title", "start_time", "end_time", "date_key"],
+  },
 } as const;
 
 export interface ValidatedBackup {
@@ -140,8 +162,11 @@ function dateKey(value: unknown, path: string): string {
   if (typeof value !== "string") fail(`${path} must be YYYY-MM-DD`);
   const str = value as string;
   const match = DATE_KEY.exec(str);
-  if (!match) fail(`${path} must be YYYY-MM-DD`);
-  const [year, month, day] = match!.slice(1).map(Number);
+  if (match === null) {
+    fail(`${path} must be YYYY-MM-DD`);
+    return "" as never;
+  }
+  const [year, month, day] = match.slice(1).map(Number);
   const actual = new Date(Date.UTC(year, month - 1, day));
   if (
     actual.getUTCFullYear() !== year ||
@@ -405,6 +430,57 @@ export function validateBackup(value: unknown): ValidatedBackup {
         case "notes": {
           if (has(rowObj, "project_id"))
             nullableId(rowObj.project_id, `${prefix}.project_id`);
+          break;
+        }
+        case "calendar_entries": {
+          if (has(rowObj, "date_key"))
+            dateKey(rowObj.date_key, `${prefix}.date_key`);
+          if (has(rowObj, "end_date_key") && rowObj.end_date_key !== null)
+            dateKey(rowObj.end_date_key, `${prefix}.end_date_key`);
+          if (has(rowObj, "start_time"))
+            timestamp(rowObj.start_time, `${prefix}.start_time`);
+          if (has(rowObj, "end_time"))
+            timestamp(rowObj.end_time, `${prefix}.end_time`);
+          if (has(rowObj, "created_at"))
+            timestamp(rowObj.created_at, `${prefix}.created_at`);
+          if (has(rowObj, "updated_at"))
+            timestamp(rowObj.updated_at, `${prefix}.updated_at`);
+          if (has(rowObj, "deleted_at") && rowObj.deleted_at !== null)
+            timestamp(rowObj.deleted_at, `${prefix}.deleted_at`);
+          if (has(rowObj, "all_day"))
+            sqliteBoolean(rowObj.all_day, `${prefix}.all_day`);
+          if (has(rowObj, "meet_requested"))
+            sqliteBoolean(rowObj.meet_requested, `${prefix}.meet_requested`);
+          if (has(rowObj, "google_event_id") && rowObj.google_event_id !== null) {
+            if (typeof rowObj.google_event_id !== "string" || rowObj.google_event_id === "") {
+              fail(`${prefix}.google_event_id must be non-empty string or null`);
+            }
+          }
+          if (has(rowObj, "meet_url") && rowObj.meet_url !== null) {
+            if (typeof rowObj.meet_url !== "string") {
+              fail(`${prefix}.meet_url must be a string or null`);
+            }
+          }
+          if (has(rowObj, "sync_status")) {
+            const validStatuses = ["pending", "synced", "failed", "deleting"];
+            if (!validStatuses.includes(rowObj.sync_status as string)) {
+              fail(`${prefix}.sync_status must be one of pending, synced, failed, deleting`);
+            }
+          }
+          if (has(rowObj, "attendees_json")) {
+            const raw = rowObj.attendees_json as string;
+            try {
+              const parsed = JSON.parse(raw);
+              if (
+                !Array.isArray(parsed) ||
+                parsed.some((a: unknown) => typeof a !== "string")
+              ) {
+                fail(`${prefix}.attendees_json must be a JSON array of email strings`);
+              }
+            } catch {
+              fail(`${prefix}.attendees_json must be a valid JSON string`);
+            }
+          }
           break;
         }
         case "missions":
