@@ -16,6 +16,7 @@ export {
 
 export interface CalendarEvent {
   id: string;
+  googleEventId?: string | null;
   title: string;
   startTime: string;
   endTime: string;
@@ -74,45 +75,64 @@ export interface GoogleCalendarEventInput {
   allDay: boolean;
   attendees: string[];
   addMeet: boolean;
+  timeZone: string;
 }
 
-interface GoogleCalendarItem {
+// ---- Raw wire types matching Rust serde output ----
+
+interface GoogleCalendarItemWire {
   id: string;
   summary?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
-  notes?: string;
+  description?: string;
   attendees?: Array<{ email: string }>;
-  meetUrl?: string | null;
-  googleLink?: string | null;
+  conferenceData?: {
+    entryPoints?: Array<{ uri?: string; entryPointType?: string }>;
+  };
+  htmlLink?: string;
+  recurringEventId?: string;
 }
 
-interface GoogleCalendarEventsResult {
+interface GoogleCalendarEventsResultWire {
   kind: "events" | "auth-expired" | "request-failed";
-  items?: GoogleCalendarItem[];
+  items?: GoogleCalendarItemWire[];
   status?: number;
 }
 
-interface GoogleCalendarMutationResult {
+interface GoogleCalendarMutationResultWire {
   kind: "success" | "auth-expired" | "request-failed";
-  data?: GoogleCalendarItem;
+  event?: GoogleCalendarItemWire;
   status?: number | null;
   reason?: string | null;
   message?: string;
 }
 
-function mapGoogleItemToEvent(item: GoogleCalendarItem): CalendarEvent {
+function mapGoogleItemToEvent(item: GoogleCalendarItemWire): CalendarEvent {
   const allDay = Boolean(item.start?.date);
+  const meetUrl =
+    item.conferenceData?.entryPoints
+      ?.find(
+        (ep) =>
+          ep.entryPointType === "video" || ep.uri?.includes("meet.google.com"),
+      )
+      ?.uri ?? null;
+
   return {
     id: item.id,
+    googleEventId: item.id,
     title: item.summary ?? "Untitled",
-    startTime: item.start?.dateTime ?? item.start?.date ?? "",
-    endTime: item.end?.dateTime ?? item.end?.date ?? "",
+    startTime: allDay
+      ? (item.start?.date ?? "")
+      : item.start?.dateTime ? new Date(item.start.dateTime).toISOString() : "",
+    endTime: allDay
+      ? (item.end?.date ?? "")
+      : item.end?.dateTime ? new Date(item.end.dateTime).toISOString() : "",
     allDay,
-    notes: item.notes,
+    notes: item.description,
     attendees: item.attendees?.map((a) => a.email) ?? [],
-    meetUrl: item.meetUrl ?? null,
-    googleLink: item.googleLink ?? null,
+    meetUrl,
+    googleLink: item.htmlLink ?? null,
     startDate: allDay ? (item.start?.date ?? null) : null,
     endDate: allDay ? (item.end?.date ?? null) : null,
   };
@@ -134,7 +154,7 @@ export async function fetchAndCacheEventsForDate(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarEventsResult>(
+  const result = await invoke<GoogleCalendarEventsResultWire>(
     "get_google_calendar_events",
     {
       request: { clientId, clientSecret, timeMin, timeMax, timeZone },
@@ -186,7 +206,7 @@ export async function fetchAndCacheEventsForRange(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarEventsResult>(
+  const result = await invoke<GoogleCalendarEventsResultWire>(
     "get_google_calendar_events",
     {
       request: {
@@ -224,6 +244,7 @@ export async function fetchAndCacheEventsForRange(
         notes: row.notes,
         attendees: JSON.parse(row.attendees_json || "[]"),
         meetUrl: row.meet_url,
+        googleLink: (row as { google_link?: string | null }).google_link ?? null,
         startDate: row.all_day ? row.date_key : null,
         endDate: row.end_date_key,
       })),
@@ -250,6 +271,7 @@ export async function fetchAndCacheEventsForRange(
         notes: row.notes,
         attendees: JSON.parse(row.attendees_json || "[]"),
         meetUrl: row.meet_url,
+        googleLink: (row as { google_link?: string | null }).google_link ?? null,
         startDate: row.all_day ? row.date_key : null,
         endDate: row.end_date_key,
       })),
@@ -325,6 +347,7 @@ export async function getEventsForRange(
         notes: row.notes,
         attendees: JSON.parse(row.attendees_json || "[]"),
         meetUrl: row.meet_url,
+        googleLink: (row as { google_link?: string | null }).google_link ?? null,
         startDate: row.all_day ? row.date_key : null,
         endDate: row.end_date_key,
       })),
@@ -368,6 +391,7 @@ export async function getEventsForRange(
           notes: row.notes,
           attendees: JSON.parse(row.attendees_json || "[]"),
           meetUrl: row.meet_url,
+          googleLink: (row as { google_link?: string | null }).google_link ?? null,
           startDate: row.all_day ? row.date_key : null,
           endDate: row.end_date_key,
         })),
@@ -393,7 +417,7 @@ export async function createGoogleCalendarEvent(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarMutationResult>(
+  const result = await invoke<GoogleCalendarMutationResultWire>(
     "create_google_calendar_event",
     {
       request: {
@@ -409,6 +433,7 @@ export async function createGoogleCalendarEvent(
         allDay: input.allDay,
         attendees: input.attendees,
         addMeet: input.addMeet,
+        timeZone: input.timeZone,
       },
     },
   );
@@ -423,7 +448,7 @@ export async function updateGoogleCalendarEvent(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarMutationResult>(
+  const result = await invoke<GoogleCalendarMutationResultWire>(
     "update_google_calendar_event",
     {
       request: {
@@ -439,6 +464,7 @@ export async function updateGoogleCalendarEvent(
         allDay: input.allDay,
         attendees: input.attendees,
         addMeet: input.addMeet,
+        timeZone: input.timeZone,
       },
     },
   );
@@ -452,7 +478,7 @@ export async function deleteGoogleCalendarEvent(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarMutationResult>(
+  const result = await invoke<GoogleCalendarMutationResultWire>(
     "delete_google_calendar_event",
     {
       request: { googleEventId, clientId, clientSecret },
@@ -470,12 +496,20 @@ export async function deleteGoogleCalendarEvent(
 }
 
 function mapMutationResult(
-  result: GoogleCalendarMutationResult,
+  result: GoogleCalendarMutationResultWire,
 ): CalendarMutationResult<CalendarEvent> {
   if (result.kind === "success") {
+    if (!result.event) {
+      return {
+        kind: "request-failed",
+        status: null,
+        reason: "missing-event",
+        message: "Google Calendar returned success without an event.",
+      };
+    }
     return {
       kind: "success",
-      data: result.data ? mapGoogleItemToEvent(result.data) : undefined as unknown as CalendarEvent,
+      data: mapGoogleItemToEvent(result.event),
     };
   }
   return {
@@ -504,6 +538,7 @@ async function getCachedResultForDate(
       notes: row.notes,
       attendees: JSON.parse(row.attendees_json || "[]"),
       meetUrl: row.meet_url,
+      googleLink: (row as { google_link?: string | null }).google_link ?? null,
       startDate: row.all_day ? row.date_key : null,
       endDate: row.end_date_key,
     })),

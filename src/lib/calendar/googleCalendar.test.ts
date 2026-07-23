@@ -267,9 +267,11 @@ describe("Google Calendar range transport", () => {
           summary: "Meeting",
           start: { dateTime: "2026-07-16T14:00:00Z" },
           end: { dateTime: "2026-07-16T15:00:00Z" },
-          notes: "Bring notes",
+          description: "Bring notes",
           attendees: [{ email: "alice@example.com" }],
-          meetUrl: "https://meet.google.com/abc",
+          conferenceData: {
+            entryPoints: [{ uri: "https://meet.google.com/abc" }],
+          },
         },
       ],
     });
@@ -279,8 +281,8 @@ describe("Google Calendar range transport", () => {
     expect(result.events[0]).toMatchObject({
       id: "g-1",
       title: "Meeting",
-      startTime: "2026-07-16T14:00:00Z",
-      endTime: "2026-07-16T15:00:00Z",
+      startTime: "2026-07-16T14:00:00.000Z",
+      endTime: "2026-07-16T15:00:00.000Z",
       allDay: false,
       notes: "Bring notes",
       attendees: ["alice@example.com"],
@@ -401,7 +403,12 @@ describe("Google Calendar mutation transport", () => {
   it("create passes clientId, clientSecret, title, attendees, addMeet", async () => {
     mockInvoke.mockResolvedValueOnce({
       kind: "success",
-      data: { id: "g-new", summary: "New" },
+      event: {
+        id: "g-new",
+        summary: "New",
+        start: { dateTime: "2026-07-16T10:00:00Z" },
+        end: { dateTime: "2026-07-16T11:00:00Z" },
+      },
     });
 
     await createGoogleCalendarEvent({
@@ -415,6 +422,7 @@ describe("Google Calendar mutation transport", () => {
       allDay: false,
       attendees: ["alice@example.com"],
       addMeet: true,
+      timeZone: "UTC",
     });
 
     expect(mockInvoke).toHaveBeenCalledWith(
@@ -433,6 +441,7 @@ describe("Google Calendar mutation transport", () => {
           allDay: false,
           attendees: ["alice@example.com"],
           addMeet: true,
+          timeZone: "UTC",
         },
       },
     );
@@ -441,12 +450,14 @@ describe("Google Calendar mutation transport", () => {
   it("create returns typed success result", async () => {
     mockInvoke.mockResolvedValueOnce({
       kind: "success",
-      data: {
+      event: {
         id: "g-new",
         summary: "New Event",
         start: { dateTime: "2026-07-16T10:00:00Z" },
         end: { dateTime: "2026-07-16T11:00:00Z" },
-        meetUrl: "https://meet.google.com/abc",
+        conferenceData: {
+          entryPoints: [{ uri: "https://meet.google.com/abc" }],
+        },
       },
     });
 
@@ -460,6 +471,7 @@ describe("Google Calendar mutation transport", () => {
       allDay: false,
       attendees: [],
       addMeet: false,
+      timeZone: "UTC",
     });
 
     expect(result.kind).toBe("success");
@@ -478,19 +490,27 @@ describe("Google Calendar mutation transport", () => {
     const result = await createGoogleCalendarEvent({
       title: "X", notes: "", startDate: "2026-07-16", endDate: "2026-07-16",
       startTime: "10:00", endTime: "11:00", allDay: false,
-      attendees: [], addMeet: false,
+      attendees: [], addMeet: false, timeZone: "UTC",
     });
 
     expect(result.kind).toBe("auth-expired");
   });
 
   it("update passes clientId, clientSecret, googleEventId", async () => {
-    mockInvoke.mockResolvedValueOnce({ kind: "success", data: { id: "g-u", summary: "Updated" } });
+    mockInvoke.mockResolvedValueOnce({
+      kind: "success",
+      event: {
+        id: "g-u",
+        summary: "Updated",
+        start: { dateTime: "2026-07-16T11:00:00Z" },
+        end: { dateTime: "2026-07-16T12:00:00Z" },
+      },
+    });
 
     await updateGoogleCalendarEvent("g-u", {
       title: "Updated", notes: "", startDate: "2026-07-16", endDate: "2026-07-16",
       startTime: "11:00", endTime: "12:00", allDay: false,
-      attendees: [], addMeet: false,
+      attendees: [], addMeet: false, timeZone: "UTC",
     });
 
     expect(mockInvoke).toHaveBeenCalledWith("update_google_calendar_event", {
@@ -534,12 +554,133 @@ describe("Google Calendar mutation transport", () => {
     const result = await createGoogleCalendarEvent({
       title: "X", notes: "", startDate: "2026-07-16", endDate: "2026-07-16",
       startTime: "10:00", endTime: "11:00", allDay: false,
-      attendees: [], addMeet: false,
+      attendees: [], addMeet: false, timeZone: "UTC",
     });
 
     expect(result.kind).toBe("request-failed");
     if (result.kind === "request-failed") {
       expect(result.status).toBe(500);
+    }
+  });
+});
+
+describe("Google Calendar wire contract mapping", () => {
+  it("maps Rust success with event to typed result with description/meet/link", async () => {
+    const rustEvent = {
+      id: "g-1",
+      summary: "Planning",
+      description: "Agenda",
+      start: { dateTime: "2026-07-23T10:00:00-04:00" },
+      end: { dateTime: "2026-07-23T11:00:00-04:00" },
+      attendees: [{ email: "a@example.com" }],
+      conferenceData: {
+        entryPoints: [{ uri: "https://meet.google.com/abc" }],
+      },
+      htmlLink: "https://calendar.google.com/event?eid=g-1",
+    };
+
+    mockInvoke.mockResolvedValueOnce({
+      kind: "success",
+      event: rustEvent,
+    });
+
+    const result = await createGoogleCalendarEvent({
+      googleEventId: "g-1",
+      title: "Planning",
+      notes: "Agenda",
+      startDate: "2026-07-23",
+      endDate: "2026-07-23",
+      startTime: "10:00",
+      endTime: "11:00",
+      timeZone: "America/New_York",
+      allDay: false,
+      attendees: ["a@example.com"],
+      addMeet: false,
+    });
+
+    expect(result).toEqual(expect.objectContaining({ kind: "success" }));
+    if (result.kind === "success") {
+      expect(result.data.notes).toBe("Agenda");
+      expect(result.data.meetUrl).toBe("https://meet.google.com/abc");
+      expect(result.data.googleLink).toContain("calendar.google.com");
+      expect(result.data.googleEventId).toBe("g-1");
+    }
+    expect(mockInvoke).toHaveBeenCalledWith(
+      "create_google_calendar_event",
+      expect.objectContaining({
+        request: expect.objectContaining({ timeZone: "America/New_York" }),
+      }),
+    );
+  });
+
+  it("maps mutation success without event to request-failed", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      kind: "success",
+    });
+
+    const result = await createGoogleCalendarEvent({
+      title: "Test",
+      notes: "",
+      startDate: "2026-07-23",
+      endDate: "2026-07-23",
+      startTime: "10:00",
+      endTime: "11:00",
+      timeZone: "UTC",
+      allDay: false,
+      attendees: [],
+      addMeet: false,
+    });
+
+    expect(result.kind).toBe("request-failed");
+    if (result.kind === "request-failed") {
+      expect(result.reason).toBe("missing-event");
+      expect(result.message).toBeTruthy();
+    }
+  });
+
+  it("preserves auth-expired from mutations", async () => {
+    mockInvoke.mockResolvedValueOnce({ kind: "auth-expired" });
+
+    const result = await updateGoogleCalendarEvent("g-1", {
+      title: "Test",
+      notes: "",
+      startDate: "2026-07-23",
+      endDate: "2026-07-23",
+      startTime: "10:00",
+      endTime: "11:00",
+      timeZone: "UTC",
+      allDay: false,
+      attendees: [],
+      addMeet: false,
+    });
+
+    expect(result.kind).toBe("auth-expired");
+  });
+
+  it("preserves request-failed from mutations with reason/message", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      kind: "request-failed",
+      status: 403,
+      reason: "rateLimitExceeded",
+      message: "Quota exceeded",
+    });
+
+    const result = await updateGoogleCalendarEvent("g-1", {
+      title: "Test",
+      notes: "",
+      startDate: "2026-07-23",
+      endDate: "2026-07-23",
+      startTime: "10:00",
+      endTime: "11:00",
+      timeZone: "UTC",
+      allDay: false,
+      attendees: [],
+      addMeet: false,
+    });
+
+    expect(result.kind).toBe("request-failed");
+    if (result.kind === "request-failed") {
+      expect(result.reason).toBe("rateLimitExceeded");
     }
   });
 });
