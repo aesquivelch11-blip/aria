@@ -147,7 +147,7 @@ export function CalendarEventList({
             : "No cached events for this date."}
         </p>
       ) : result ? (
-        <div className="divide-y divide-border">
+            <div className="divide-y divide-border">
           {events.map((event) => (
             <div
               key={event.id}
@@ -162,9 +162,26 @@ export function CalendarEventList({
                       minute: "2-digit",
                     })}
               </span>
-              <span className="min-w-0 flex-1 text-sm text-text">
-                {event.title}
-              </span>
+              <div className="min-w-0 flex-1">
+                <span className="text-sm text-text">{event.title}</span>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  {event.meetUrl && (
+                    <a
+                      href={event.meetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-accent hover:text-accent-hover"
+                    >
+                      Google Meet
+                    </a>
+                  )}
+                  {event.attendees && event.attendees.length > 0 && (
+                    <span className="text-xs text-text-tertiary">
+                      +{event.attendees.length} attendees
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           ))}
         </div>

@@ -61,4 +61,22 @@ describe("CalendarConnect", () => {
       "Connect Google Calendar",
     );
   });
+
+  it("reads and writes events text in empty variant", () => {
+    render(<CalendarConnect onConnected={vi.fn()} />);
+    expect(
+      screen.getByText(/reads and writes your primary calendar/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders banner variant with compact layout", () => {
+    render(<CalendarConnect onConnected={vi.fn()} variant="banner" />);
+    expect(screen.getByText(/Connect your Google Calendar/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Connect" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 3 }),
+    ).not.toBeInTheDocument();
+  });
 });

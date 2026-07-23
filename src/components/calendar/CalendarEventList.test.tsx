@@ -158,6 +158,53 @@ describe("CalendarEventList", () => {
     expect(screen.getByText("No events today.")).toBeInTheDocument();
   });
 
+  it("renders Google Meet link when event has meetUrl", async () => {
+    mocks.getEventsForDate.mockResolvedValue({
+      events: [
+        {
+          id: "meet-event",
+          title: "Video call",
+          startTime: "2026-07-16T10:00:00Z",
+          endTime: "2026-07-16T11:00:00Z",
+          allDay: false,
+          meetUrl: "https://meet.google.com/abc-defg-hij",
+        },
+      ],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+
+    render(<CalendarEventList date="2026-07-16" />);
+
+    const link = await screen.findByRole("link", { name: "Google Meet" });
+    expect(link).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("renders attendee count when event has attendees", async () => {
+    mocks.getEventsForDate.mockResolvedValue({
+      events: [
+        {
+          id: "team-sync",
+          title: "Team sync",
+          startTime: "2026-07-16T14:00:00Z",
+          endTime: "2026-07-16T15:00:00Z",
+          allDay: false,
+          attendees: ["alice@example.com", "bob@example.com", "carol@example.com"],
+        },
+      ],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+
+    render(<CalendarEventList date="2026-07-16" />);
+
+    expect(await screen.findByText("+3 attendees")).toBeInTheDocument();
+  });
+
   it("does not call an offline empty cache a live empty day", async () => {
     mocks.getEventsForDate.mockResolvedValue({
       events: [],
