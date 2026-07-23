@@ -29,6 +29,7 @@ import {
   addLocalDays,
   calendarRangeForView,
   formatLocalDateKey,
+  shiftCalendarAnchor,
 } from "../lib/dateTime";
 
 export function CalendarView() {
@@ -88,18 +89,13 @@ export function CalendarView() {
   // Navigation helpers
   const navigate = useCallback(
     (direction: "prev" | "next") => {
-      const anchor = new Date(
-        ...(anchorDate.split("-").map(Number) as [number, number, number]),
+      setAnchorDate(
+        shiftCalendarAnchor(
+          anchorDate,
+          mode,
+          direction === "prev" ? -1 : 1,
+        ),
       );
-      anchor.setMonth(anchor.getMonth() - 1); // month is 0-indexed in constructor
-      const date = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 12);
-
-      let days = 0;
-      if (mode === "today") days = direction === "prev" ? -1 : 1;
-      else if (mode === "week") days = direction === "prev" ? -7 : 7;
-      else days = direction === "prev" ? -30 : 30; // approximate month
-
-      setAnchorDate(formatLocalDateKey(addLocalDays(date, days)));
     },
     [anchorDate, mode],
   );

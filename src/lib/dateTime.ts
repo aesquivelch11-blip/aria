@@ -177,3 +177,19 @@ export function eventTimedOffset(
     endMinutes: endH * 60 + endM,
   };
 }
+
+export function shiftCalendarAnchor(
+  anchorDate: string,
+  mode: CalendarViewMode,
+  direction: -1 | 1,
+): string {
+  const [year, month, day] = anchorDate.split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  if (mode === "today") {
+    return formatLocalDateKey(addLocalDays(date, direction));
+  }
+  if (mode === "week") {
+    return formatLocalDateKey(addLocalDays(date, direction * 7));
+  }
+  return formatLocalDateKey(new Date(year, month - 1 + direction, 1, 12));
+}

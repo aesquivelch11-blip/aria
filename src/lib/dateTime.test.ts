@@ -8,6 +8,7 @@ import {
   calendarRangeForView,
   eventIntersectsDate,
   eventTimedOffset,
+  shiftCalendarAnchor,
 } from "./dateTime";
 import type { CalendarEvent } from "./calendar/googleCalendar";
 
@@ -279,5 +280,29 @@ describe("eventTimedOffset", () => {
     expect(offset).not.toBeNull();
     expect(offset?.startMinutes).toBeGreaterThanOrEqual(0);
     expect(offset?.endMinutes).toBeLessThanOrEqual(1440);
+  });
+});
+
+describe("shiftCalendarAnchor", () => {
+  it("shifts month from January 31 to February 1", () => {
+    expect(shiftCalendarAnchor("2026-01-31", "month", 1)).toBe("2026-02-01");
+  });
+
+  it("shifts month back from March 1 to February 1", () => {
+    expect(shiftCalendarAnchor("2026-03-01", "month", -1)).toBe("2026-02-01");
+  });
+
+  it("shifts day forward by one", () => {
+    expect(shiftCalendarAnchor("2026-07-23", "today", 1)).toBe("2026-07-24");
+  });
+
+  it("shifts week back by 7 days", () => {
+    expect(shiftCalendarAnchor("2026-07-23", "week", -1)).toBe("2026-07-16");
+  });
+
+  it("month results are always first day of destination month", () => {
+    expect(shiftCalendarAnchor("2026-07-23", "month", 1)).toBe("2026-08-01");
+    expect(shiftCalendarAnchor("2026-07-23", "month", -1)).toBe("2026-06-01");
+    expect(shiftCalendarAnchor("2026-11-15", "month", 1)).toBe("2026-12-01");
   });
 });

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   calendarRangeForView: vi.fn(),
   formatLocalDateKey: vi.fn(),
   addLocalDays: vi.fn(),
+  shiftCalendarAnchor: vi.fn(),
 }));
 
 vi.mock("../lib/calendar/googleCalendar", () => ({
@@ -34,6 +35,7 @@ vi.mock("../lib/dateTime", () => ({
   calendarRangeForView: mocks.calendarRangeForView,
   formatLocalDateKey: mocks.formatLocalDateKey,
   addLocalDays: mocks.addLocalDays,
+  shiftCalendarAnchor: mocks.shiftCalendarAnchor,
   utcIsoToLocalFields: vi.fn(() => ({ date: "2026-07-15", time: "09:00" })),
   localDateTimeToUtcIso: vi.fn(
     (date: string, time: string) =>
