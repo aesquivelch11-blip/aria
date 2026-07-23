@@ -120,6 +120,7 @@ pub struct GoogleCalendarEventInput {
     pub end_date: String,
     pub start_time: String,
     pub end_time: String,
+    pub time_zone: String,
     pub all_day: bool,
     pub attendees: Vec<String>,
     pub add_meet: bool,
@@ -136,6 +137,7 @@ pub struct GoogleCalendarCreateRequest {
     pub end_date: String,
     pub start_time: String,
     pub end_time: String,
+    pub time_zone: String,
     pub all_day: bool,
     pub attendees: Vec<String>,
     pub add_meet: bool,
@@ -155,6 +157,7 @@ pub struct GoogleCalendarUpdateRequest {
     pub end_date: String,
     pub start_time: String,
     pub end_time: String,
+    pub time_zone: String,
     pub all_day: bool,
     pub attendees: Vec<String>,
     pub add_meet: bool,
@@ -385,14 +388,12 @@ fn event_resource(request: &GoogleCalendarEventInput) -> serde_json::Value {
             "start".to_string(),
             json!({
                 "date": request.start_date,
-                "timeZone": "UTC",
             }),
         );
         body.insert(
             "end".to_string(),
             json!({
                 "date": request.end_date,
-                "timeZone": "UTC",
             }),
         );
     } else {
@@ -402,14 +403,14 @@ fn event_resource(request: &GoogleCalendarEventInput) -> serde_json::Value {
             "start".to_string(),
             json!({
                 "dateTime": start_dt,
-                "timeZone": "UTC",
+                "timeZone": request.time_zone,
             }),
         );
         body.insert(
             "end".to_string(),
             json!({
                 "dateTime": end_dt,
-                "timeZone": "UTC",
+                "timeZone": request.time_zone,
             }),
         );
     }
@@ -484,11 +485,13 @@ async fn fetch_all_pages(
             .map_err(|e| e.to_string())?;
 
         let status = response.status().as_u16();
-        if status == 401 || status == 403 {
-            return Err("auth-expired".to_string());
-        }
         if !response.status().is_success() {
-            return Err(format!("{}", status));
+            let body = response.text().await.unwrap_or_default();
+            let reason = parse_error_reason(&body);
+            if status == 401 || reason.is_some_and(|r| reason_is_auth_expired(&r)) {
+                return Err("auth-expired".to_string());
+            }
+            return Err(format!("request-failed:{}", status));
         }
 
         let api_response = response
@@ -551,23 +554,32 @@ pub async fn get_google_calendar_events(
         ("timeZone", request.time_zone),
         ("singleEvents", "true".to_string()),
         ("orderBy", "startTime".to_string()),
-        ("maxResults", "50".to_string()),
+        ("maxResults", "2500".to_string()),
     ];
     match fetch_all_pages(&http_client(), CALENDAR_API, &access_token, &params).await {
         Ok(items) => Ok(GoogleCalendarEventsResult::Events { items }),
         Err(err) if err == "auth-expired" => Ok(GoogleCalendarEventsResult::AuthExpired),
-        Err(err) => Ok(GoogleCalendarEventsResult::RequestFailed {
-            status: err.parse().unwrap_or(0),
-        }),
+        Err(err) => {
+            let status = err
+                .strip_prefix("request-failed:")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
+            Ok(GoogleCalendarEventsResult::RequestFailed { status })
+        }
     }
+}
+
+fn reason_is_auth_expired(reason: &str) -> bool {
+    matches!(
+        reason,
+        "authError" | "invalidCredentials" | "insufficientPermissions"
+    )
 }
 
 /// Extract the error reason from a Google API error response body.
 fn parse_error_reason(body: &str) -> Option<String> {
     let parsed: serde_json::Value = serde_json::from_str(body).ok()?;
-    let error = parsed
-        .get("error")
-        .or_else(|| parsed.get("error_description"))?;
+    let error = parsed.get("error")?;
     error
         .get("errors")?
         .as_array()?
@@ -579,18 +591,20 @@ fn parse_error_reason(body: &str) -> Option<String> {
 
 async fn handle_mutation_error(response: reqwest::Response) -> GoogleCalendarMutationResult {
     let status = response.status().as_u16();
+    if status == 401 {
+        return GoogleCalendarMutationResult::AuthExpired;
+    }
     let message = response.text().await.unwrap_or_default();
     let reason = parse_error_reason(&message);
 
-    match reason.as_deref() {
-        Some("authError" | "invalidCredentials" | "insufficientPermissions") => {
-            GoogleCalendarMutationResult::AuthExpired
-        }
-        _ => GoogleCalendarMutationResult::RequestFailed {
+    if reason.as_ref().is_some_and(|r| reason_is_auth_expired(r)) {
+        GoogleCalendarMutationResult::AuthExpired
+    } else {
+        GoogleCalendarMutationResult::RequestFailed {
             status,
             reason,
             message,
-        },
+        }
     }
 }
 
@@ -612,6 +626,7 @@ pub async fn create_google_calendar_event(
         end_date: request.end_date.clone(),
         start_time: request.start_time.clone(),
         end_time: request.end_time.clone(),
+        time_zone: request.time_zone.clone(),
         all_day: request.all_day,
         attendees: request.attendees.clone(),
         add_meet: request.add_meet,
@@ -714,6 +729,7 @@ pub async fn update_google_calendar_event(
         end_date: request.end_date,
         start_time: request.start_time,
         end_time: request.end_time,
+        time_zone: request.time_zone,
         all_day: request.all_day,
         attendees: request.attendees,
         add_meet: request.add_meet,
@@ -807,6 +823,7 @@ mod tests {
             end_date: "2026-07-22".to_string(),
             start_time: "10:00".to_string(),
             end_time: "11:00".to_string(),
+            time_zone: "UTC".into(),
             all_day: false,
             attendees: vec![],
             add_meet: false,
@@ -842,6 +859,7 @@ mod tests {
             end_date: "2026-07-23".to_string(),
             start_time: "".to_string(),
             end_time: "".to_string(),
+            time_zone: "UTC".into(),
             all_day: true,
             attendees: vec![],
             add_meet: false,
@@ -852,6 +870,10 @@ mod tests {
         assert!(
             start.get("dateTime").is_none(),
             "all-day should not have dateTime"
+        );
+        assert!(
+            start.get("timeZone").is_none(),
+            "all-day should not have timeZone"
         );
     }
 
@@ -865,6 +887,7 @@ mod tests {
             end_date: "2026-07-22".to_string(),
             start_time: "10:00".to_string(),
             end_time: "11:00".to_string(),
+            time_zone: "UTC".into(),
             all_day: false,
             attendees: vec!["alice@example.com".into(), "bob@example.com".into()],
             add_meet: false,
@@ -893,6 +916,7 @@ mod tests {
             end_date: "2026-07-22".to_string(),
             start_time: "10:00".to_string(),
             end_time: "11:00".to_string(),
+            time_zone: "UTC".into(),
             all_day: false,
             attendees: vec![],
             add_meet: true,
@@ -914,6 +938,7 @@ mod tests {
             end_date: "2026-07-22".into(),
             start_time: "10:00".into(),
             end_time: "11:00".into(),
+            time_zone: "UTC".into(),
             all_day: false,
             attendees: vec![],
             add_meet: true,
@@ -1010,5 +1035,45 @@ mod tests {
         };
         let items = flatten_api_pages(&[page]);
         assert_eq!(items.len(), 0);
+    }
+
+    #[test]
+    fn mutation_success_serializes_event_field() {
+        let result = GoogleCalendarMutationResult::Success {
+            event: Some(make_item("g-1", "Event")),
+        };
+        let json = serde_json::to_value(result).unwrap();
+        assert_eq!(json["kind"], "success");
+        assert_eq!(json["event"]["id"], "g-1");
+    }
+
+    #[test]
+    fn timed_resource_uses_requested_timezone() {
+        let input = GoogleCalendarEventInput {
+            google_event_id: None,
+            title: "Local meeting".into(),
+            notes: String::new(),
+            start_date: "2026-07-23".into(),
+            end_date: "2026-07-23".into(),
+            start_time: "10:00".into(),
+            end_time: "11:00".into(),
+            time_zone: "America/New_York".into(),
+            all_day: false,
+            attendees: vec![],
+            add_meet: false,
+        };
+        let body = event_resource(&input);
+        assert_eq!(body["start"]["dateTime"], "2026-07-23T10:00:00");
+        assert_eq!(body["start"]["timeZone"], "America/New_York");
+    }
+
+    #[test]
+    fn quota_403_is_not_auth_expired() {
+        let body = r#"{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}"#;
+        assert_eq!(
+            parse_error_reason(body).as_deref(),
+            Some("rateLimitExceeded")
+        );
+        assert!(!reason_is_auth_expired("rateLimitExceeded"));
     }
 }
