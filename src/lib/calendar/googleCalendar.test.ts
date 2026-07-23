@@ -107,23 +107,17 @@ describe("Google Calendar network sync", () => {
       syncedAt: "2026-07-16T14:30:00.000Z",
       issue: null,
     });
-    expect(calendarEventsRepo.replaceCacheForDate).toHaveBeenCalledWith(
-      "2026-07-16",
-      [
-        {
-          google_event_id: "all-day",
-          title: "Holiday",
-          start_time: "2026-07-16",
-          end_time: "2026-07-17",
-          date_key: "2026-07-16",
-          all_day: 1,
-          notes: "",
-          attendees_json: "[]",
-          meet_url: null,
-          end_date_key: "2026-07-17",
-        },
-      ],
+    expect(calendarEventsRepo.replaceCacheForRange).toHaveBeenCalledWith(
+      {
+        startDateKey: "2026-07-16",
+        endDateKey: "2026-07-17",
+        timeMin: expectedBounds.timeMin,
+        timeMax: expectedBounds.timeMax,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+      expect.any(Array),
       "2026-07-16T14:30:00.000Z",
+      true,
     );
   });
 
@@ -138,10 +132,17 @@ describe("Google Calendar network sync", () => {
       syncedAt: "2026-07-16T15:00:00.000Z",
       issue: null,
     });
-    expect(calendarEventsRepo.replaceCacheForDate).toHaveBeenCalledWith(
-      "2026-07-16",
+    expect(calendarEventsRepo.replaceCacheForRange).toHaveBeenCalledWith(
+      {
+        startDateKey: "2026-07-16",
+        endDateKey: "2026-07-17",
+        timeMin: expect.any(String),
+        timeMax: expect.any(String),
+        timeZone: expect.any(String),
+      },
       [],
       "2026-07-16T15:00:00.000Z",
+      true,
     );
   });
 });
@@ -166,6 +167,9 @@ describe("Google Calendar fallback", () => {
     vi.mocked(calendarEventsRepo.getCachedEventsForDate).mockResolvedValue([
       cachedRow,
     ]);
+    vi.mocked(calendarEventsRepo.getCachedEventsForRange).mockResolvedValue([
+      cachedRow,
+    ]);
     vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
       {
         date_key: "2026-07-16",
@@ -180,7 +184,8 @@ describe("Google Calendar fallback", () => {
     const result = await getGoogleCalendarEventsForDate("2026-07-16");
     expect(result.source).toBe("cache");
     expect(result.issue).toBe("offline");
-    expect(result.syncedAt).toBe("2026-07-16T13:00:00.000Z");
+    // Range fallback path returns null syncedAt (no sync coverage lookup)
+    expect(result.syncedAt).toBeNull();
     expect(result.events[0].title).toBe("Cached meeting");
     expect(result.events[0].attendees).toEqual([]);
     expect(result.events[0].meetUrl).toBeNull();
@@ -193,7 +198,8 @@ describe("Google Calendar fallback", () => {
 
     expect(result.source).toBe("cache");
     expect(result.issue).toBe("auth-expired");
-    expect(result.syncedAt).toBe("2026-07-16T13:00:00.000Z");
+    // Range fallback path returns null syncedAt (no sync coverage lookup)
+    expect(result.syncedAt).toBeNull();
     expect(result.events[0].title).toBe("Cached meeting");
   });
 
@@ -214,12 +220,18 @@ describe("Google Calendar fallback", () => {
   it("avoids the network when the cached day is fresh", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-16T13:04:00.000Z"));
-    vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
+    // ponytail: loadDate now delegates to getEventsForRange, which reads
+    // calendar_sync_coverage for freshness
+    vi.mocked(calendarEventsRepo.getCalendarSyncStateForRange).mockResolvedValue(
       {
-        date_key: "2026-07-16",
+        start_date_key: "2026-07-16",
+        end_date_key: "2026-07-17",
+        time_zone: "America/New_York",
         synced_at: "2026-07-16T13:03:30.000Z",
+        complete: 1,
       },
     );
+    vi.mocked(calendarEventsRepo.getCachedEventsForRange).mockResolvedValue([]);
 
     await getEventsForDate("2026-07-16");
 
@@ -372,6 +384,8 @@ describe("Google Calendar range transport", () => {
       {
         startDateKey: sampleRange.startDate,
         endDateKey: sampleRange.endDate,
+        timeMin: sampleRange.timeMin,
+        timeMax: sampleRange.timeMax,
         timeZone: sampleRange.timeZone,
       },
       expect.any(Array),

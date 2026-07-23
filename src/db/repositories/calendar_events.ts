@@ -38,11 +38,13 @@ export async function replaceCacheForDate(
     for (const event of events) {
       await db.execute(
         `INSERT INTO calendar_events_cache
-          (google_event_id, title, start_time, end_time, date_key, all_day)
-         VALUES ($1, $2, $3, $4, $5, $6)
+          (google_event_id, title, start_time, end_time, date_key, all_day,
+           notes, attendees_json, meet_url, end_date_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT(google_event_id, date_key) DO UPDATE SET
           title = $2, start_time = $3, end_time = $4, date_key = $5,
-          all_day = $6, updated_at = datetime('now')`,
+          all_day = $6, notes = $7, attendees_json = $8, meet_url = $9,
+          end_date_key = $10, updated_at = datetime('now')`,
         [
           event.google_event_id,
           event.title,
@@ -50,6 +52,10 @@ export async function replaceCacheForDate(
           event.end_time,
           event.date_key,
           event.all_day,
+          event.notes,
+          event.attendees_json,
+          event.meet_url,
+          event.end_date_key,
         ],
       );
     }
@@ -96,6 +102,8 @@ export async function replaceCacheForRange(
   range: {
     startDateKey: string;
     endDateKey: string;
+    timeMin: string;
+    timeMax: string;
     timeZone: string;
   },
   events: Omit<CalendarEventCache, "id" | "updated_at">[],
@@ -103,10 +111,12 @@ export async function replaceCacheForRange(
   complete: boolean,
 ): Promise<void> {
   await withTransaction(async (db) => {
-    // Delete overlapping cache rows (by date_key range)
+    // Delete overlapping cache rows using same overlap predicate as getCachedEventsForRange
     await db.execute(
-      "DELETE FROM calendar_events_cache WHERE date_key >= $1 AND date_key < $2",
-      [range.startDateKey, range.endDateKey],
+      `DELETE FROM calendar_events_cache
+WHERE (all_day = 0 AND start_time < $2 AND end_time > $1)
+   OR (all_day = 1 AND date_key < $4 AND COALESCE(end_date_key, date_key) > $3)`,
+      [range.timeMin, range.timeMax, range.startDateKey, range.endDateKey],
     );
     for (const event of events) {
       await db.execute(

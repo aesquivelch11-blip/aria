@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import * as calendarEventsRepo from "../../db/repositories/calendar_events";
-import { localDateBoundsToUtcIso } from "../dateTime";
+import { calendarRangeForView } from "../dateTime";
 import {
   getClientId,
   getClientSecret,
@@ -149,52 +149,16 @@ export async function fetchAndCacheEventsForDate(
   date: string,
   options: { signal?: AbortSignal } = {},
 ): Promise<CalendarDayResult> {
-  const { timeMin, timeMax } = localDateBoundsToUtcIso(date);
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const clientId = getClientId();
-  const clientSecret = getClientSecret();
+  const range = calendarRangeForView(date, "today");
+  const rangeResult = await fetchAndCacheEventsForRange(range, options);
 
-  const result = await invoke<GoogleCalendarEventsResultWire>(
-    "get_google_calendar_events",
-    {
-      request: { clientId, clientSecret, timeMin, timeMax, timeZone },
-    },
-  );
-
-  if (result.kind === "auth-expired")
-    throw new CalendarAuthenticationExpiredError();
-  if (result.kind === "request-failed")
-    throw new Error(`Google Calendar request failed: ${result.status}`);
-
-  const items = result.items ?? [];
-  const events: CalendarEvent[] = items.map((item) =>
-    mapGoogleItemToEvent(item)
-  ).map((evt) => ({
-    ...evt,
-    // Ensure fallback to requested date for all-day events
-    startTime: evt.startTime || date,
-    endTime: evt.endTime || date,
-  }));
-  const syncedAt = new Date().toISOString();
-
-  await calendarEventsRepo.replaceCacheForDate(
-    date,
-    events.map((event) => ({
-      google_event_id: event.id,
-      title: event.title,
-      start_time: event.startTime,
-      end_time: event.endTime,
-      date_key: date,
-      all_day: event.allDay ? 1 : 0,
-      notes: event.notes ?? "",
-      attendees_json: JSON.stringify(event.attendees ?? []),
-      meet_url: event.meetUrl ?? null,
-      end_date_key: event.endDate ?? null,
-    })),
-    syncedAt,
-  );
-
-  return { events, source: "network", syncedAt, issue: null };
+  return {
+    events: rangeResult.events,
+    source: rangeResult.source,
+    syncedAt: rangeResult.syncedAt,
+    // Map range issue types to legacy CalendarDayResult issue types
+    issue: rangeResult.issue === "request-failed" ? "offline" : rangeResult.issue,
+  };
 }
 
 // ---- Range transport ----
@@ -220,11 +184,6 @@ export async function fetchAndCacheEventsForRange(
   );
 
   const syncedAt = new Date().toISOString();
-  const rangeKey = {
-    startDateKey: range.startDate,
-    endDateKey: range.endDate,
-    timeZone: range.timeZone,
-  };
 
   if (result.kind === "auth-expired") {
     // Return best-effort cached rows
@@ -237,6 +196,7 @@ export async function fetchAndCacheEventsForRange(
     return {
       events: cached.map((row) => ({
         id: row.google_event_id,
+        googleEventId: row.google_event_id,
         title: row.title,
         startTime: row.start_time,
         endTime: row.end_time,
@@ -264,6 +224,7 @@ export async function fetchAndCacheEventsForRange(
     return {
       events: cached.map((row) => ({
         id: row.google_event_id,
+        googleEventId: row.google_event_id,
         title: row.title,
         startTime: row.start_time,
         endTime: row.end_time,
@@ -298,7 +259,13 @@ export async function fetchAndCacheEventsForRange(
     end_date_key: event.endDate ?? null,
   }));
 
-  await calendarEventsRepo.replaceCacheForRange(rangeKey, cacheRows, syncedAt, true);
+  await calendarEventsRepo.replaceCacheForRange({
+    startDateKey: range.startDate,
+    endDateKey: range.endDate,
+    timeMin: range.timeMin,
+    timeMax: range.timeMax,
+    timeZone: range.timeZone,
+  }, cacheRows, syncedAt, true);
 
   return { events, source: "network", syncedAt, issue: null };
 }
@@ -340,6 +307,7 @@ export async function getEventsForRange(
     return {
       events: cached.map((row) => ({
         id: row.google_event_id,
+        googleEventId: row.google_event_id,
         title: row.title,
         startTime: row.start_time,
         endTime: row.end_time,
@@ -384,6 +352,7 @@ export async function getEventsForRange(
       return {
         events: cached.map((row) => ({
           id: row.google_event_id,
+          googleEventId: row.google_event_id,
           title: row.title,
           startTime: row.start_time,
           endTime: row.end_time,
@@ -521,41 +490,6 @@ function mapMutationResult(
   } as CalendarMutationResult<CalendarEvent>;
 }
 
-async function getCachedResultForDate(
-  date: string,
-): Promise<CalendarDayResult> {
-  const [rows, syncState] = await Promise.all([
-    calendarEventsRepo.getCachedEventsForDate(date),
-    calendarEventsRepo.getCalendarSyncStateForDate(date),
-  ]);
-  return {
-    events: rows.map((row) => ({
-      id: row.google_event_id,
-      title: row.title,
-      startTime: row.start_time,
-      endTime: row.end_time,
-      allDay: row.all_day === 1,
-      notes: row.notes,
-      attendees: JSON.parse(row.attendees_json || "[]"),
-      meetUrl: row.meet_url,
-      googleLink: (row as { google_link?: string | null }).google_link ?? null,
-      startDate: row.all_day ? row.date_key : null,
-      endDate: row.end_date_key,
-    })),
-    source: "cache",
-    syncedAt: syncState?.synced_at ?? null,
-    issue: null,
-  };
-}
-
-export interface CalendarLoadOptions {
-  signal?: AbortSignal;
-  force?: boolean;
-}
-
-const DAY_FRESH_MS = 2 * 60_000;
-const inFlightByDate = new Map<string, Promise<CalendarDayResult>>();
-
 function withTimeout(signal?: AbortSignal): AbortSignal {
   const timeout = AbortSignal.timeout(10_000);
   if (!signal) return timeout;
@@ -569,46 +503,24 @@ function withTimeout(signal?: AbortSignal): AbortSignal {
   return controller.signal;
 }
 
+export interface CalendarLoadOptions {
+  signal?: AbortSignal;
+  force?: boolean;
+}
+
 async function loadDate(
   date: string,
   options: CalendarLoadOptions = {},
 ): Promise<CalendarDayResult> {
-  const { signal, force = false } = options;
-  const cached = await getCachedResultForDate(date);
-  if (
-    !force &&
-    cached.syncedAt &&
-    Date.now() - Date.parse(cached.syncedAt) < DAY_FRESH_MS
-  ) {
-    return { ...cached, issue: null };
-  }
-  const existing = inFlightByDate.get(date);
-  if (existing) return existing;
-
-  const promise = (async () => {
-    try {
-      return await fetchAndCacheEventsForDate(date, {
-        signal: withTimeout(signal),
-      });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError")
-        throw error;
-      const issue: CalendarSyncIssue =
-        error instanceof CalendarAuthenticationExpiredError
-          ? "auth-expired"
-          : "offline";
-      return {
-        ...cached,
-        issue,
-      };
-    }
-  })();
-  inFlightByDate.set(date, promise);
-  try {
-    return await promise;
-  } finally {
-    if (inFlightByDate.get(date) === promise) inFlightByDate.delete(date);
-  }
+  // ponytail: delegate to range; reuses getEventsForRange's coverage-based freshness
+  const range = calendarRangeForView(date, "today");
+  const result = await getEventsForRange(range, options);
+  return {
+    events: result.events,
+    source: result.source,
+    syncedAt: result.syncedAt,
+    issue: result.issue === "request-failed" ? "offline" : result.issue,
+  };
 }
 
 export async function getEventsForDate(

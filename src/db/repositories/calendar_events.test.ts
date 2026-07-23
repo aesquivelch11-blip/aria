@@ -55,11 +55,13 @@ describe("calendar_events repository", () => {
         "BEGIN IMMEDIATE",
         "DELETE FROM calendar_events_cache WHERE date_key = $1",
         `INSERT INTO calendar_events_cache
-          (google_event_id, title, start_time, end_time, date_key, all_day)
-         VALUES ($1, $2, $3, $4, $5, $6)
+          (google_event_id, title, start_time, end_time, date_key, all_day,
+           notes, attendees_json, meet_url, end_date_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT(google_event_id, date_key) DO UPDATE SET
           title = $2, start_time = $3, end_time = $4, date_key = $5,
-          all_day = $6, updated_at = datetime('now')`,
+          all_day = $6, notes = $7, attendees_json = $8, meet_url = $9,
+          end_date_key = $10, updated_at = datetime('now')`,
         `INSERT INTO calendar_sync_state (date_key, synced_at)
          VALUES ($1, $2)
          ON CONFLICT(date_key) DO UPDATE SET synced_at = excluded.synced_at`,
@@ -146,7 +148,13 @@ describe("calendar_events repository", () => {
     mockDb.execute.mockResolvedValue(undefined);
 
     await replaceCacheForRange(
-      { startDateKey: "2026-07-20", endDateKey: "2026-07-23", timeZone: "America/New_York" },
+      {
+        startDateKey: "2026-07-20",
+        endDateKey: "2026-07-23",
+        timeMin: "2026-07-20T00:00:00Z",
+        timeMax: "2026-07-23T00:00:00Z",
+        timeZone: "America/New_York",
+      },
       [
         {
           google_event_id: "r1",
@@ -167,7 +175,9 @@ describe("calendar_events repository", () => {
 
     expect(mockDb.execute.mock.calls.map((call: unknown[]) => call[0])).toEqual([
       "BEGIN IMMEDIATE",
-      "DELETE FROM calendar_events_cache WHERE date_key >= $1 AND date_key < $2",
+      `DELETE FROM calendar_events_cache
+WHERE (all_day = 0 AND start_time < $2 AND end_time > $1)
+   OR (all_day = 1 AND date_key < $4 AND COALESCE(end_date_key, date_key) > $3)`,
       expect.stringContaining("INSERT INTO calendar_events_cache"),
       expect.stringContaining("INSERT INTO calendar_sync_coverage"),
       "COMMIT",

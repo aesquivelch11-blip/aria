@@ -81,6 +81,13 @@ export function utcIsoToLocalFields(iso: string): {
 import type { CalendarViewMode, CalendarRange } from "./calendar/googleCalendar";
 import type { CalendarEvent } from "./calendar/googleCalendar";
 
+function nextLocalDateKey(dateKey: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return formatLocalDateKey(
+    addLocalDays(new Date(year, month - 1, day, 12), 1),
+  );
+}
+
 export function calendarRangeForView(
   anchorDate: string,
   mode: CalendarViewMode,
@@ -136,22 +143,35 @@ export function eventIntersectsDate(
   dateKey: string,
 ): boolean {
   if (event.allDay && event.startDate != null) {
-    const end = event.endDate ?? event.startDate;
+    const end = event.endDate ?? nextLocalDateKey(event.startDate);
     return dateKey >= event.startDate && dateKey < end;
   }
-  // Timed event: check if UTC range overlaps the local date
+  // Timed event: normalize to UTC ISO and compare
   const { timeMin, timeMax } = localDateBoundsToUtcIso(dateKey);
-  return event.startTime < timeMax && event.endTime > timeMin;
+  const start = event.startTime ? new Date(event.startTime).toISOString() : event.startTime;
+  const end = event.endTime ? new Date(event.endTime).toISOString() : event.endTime;
+  return start < timeMax && end > timeMin;
 }
 
 export function eventTimedOffset(
   event: CalendarEvent,
+  dayKey?: string,
 ): { startMinutes: number; endMinutes: number } | null {
   if (event.allDay) return null;
   const startLocal = utcIsoToLocalFields(event.startTime);
   const endLocal = utcIsoToLocalFields(event.endTime);
   const [startH, startM] = startLocal.time.split(":").map(Number);
   const [endH, endM] = endLocal.time.split(":").map(Number);
+
+  if (dayKey && startLocal.date !== dayKey) {
+    // Event starts before this day — clamp
+    return { startMinutes: 0, endMinutes: Math.min(endH * 60 + endM, 1440) };
+  }
+  if (dayKey && endLocal.date !== dayKey) {
+    // Event ends after this day — clamp
+    return { startMinutes: Math.max(startH * 60 + startM, 0), endMinutes: 1440 };
+  }
+
   return {
     startMinutes: startH * 60 + startM,
     endMinutes: endH * 60 + endM,

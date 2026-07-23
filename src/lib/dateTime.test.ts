@@ -241,4 +241,43 @@ describe("eventTimedOffset", () => {
     };
     expect(eventTimedOffset(event)).toBeNull();
   });
+
+  it("all-day event with null endDate occupies a single day", () => {
+    const event: CalendarEvent = {
+      id: "1",
+      title: "One day",
+      startTime: "2026-07-23",
+      endTime: "2026-07-24",
+      allDay: true,
+      startDate: "2026-07-23",
+      endDate: null,
+    };
+    expect(eventIntersectsDate(event, "2026-07-23")).toBe(true);
+    expect(eventIntersectsDate(event, "2026-07-24")).toBe(false);
+  });
+
+  it("timed event crossing midnight with offsets intersects after-midnight date", () => {
+    const event: CalendarEvent = {
+      id: "2",
+      title: "Offset event",
+      startTime: "2026-07-23T23:00:00-04:00",
+      endTime: "2026-07-24T01:00:00-04:00",
+      allDay: false,
+    };
+    expect(eventIntersectsDate(event, "2026-07-24")).toBe(true);
+  });
+
+  it("clamps cross-midnight events to day boundaries", () => {
+    const event: CalendarEvent = {
+      id: "4",
+      title: "Late event",
+      startTime: "2026-07-24T03:00:00Z",
+      endTime: "2026-07-24T05:00:00Z",
+      allDay: false,
+    };
+    const offset = eventTimedOffset(event, "2026-07-24");
+    expect(offset).not.toBeNull();
+    expect(offset?.startMinutes).toBeGreaterThanOrEqual(0);
+    expect(offset?.endMinutes).toBeLessThanOrEqual(1440);
+  });
 });
