@@ -13,10 +13,8 @@ const DEFAULT_CAPTURE_SHORTCUT: &str = "Ctrl+Shift+Space";
 
 struct CaptureShortcutState(Mutex<Option<String>>);
 
-pub fn sqlite_plugin() -> tauri::plugin::TauriPlugin<
-    tauri::Wry,
-    Option<tauri_plugin_sql::PluginConfig>,
-> {
+pub fn sqlite_plugin(
+) -> tauri::plugin::TauriPlugin<tauri::Wry, Option<tauri_plugin_sql::PluginConfig>> {
     SqlBuilder::default()
         .add_migrations("sqlite:aria.db", migrations::get_migrations())
         .build()
@@ -33,24 +31,41 @@ fn set_capture_shortcut(
     let candidate = shortcut
         .parse::<Shortcut>()
         .map_err(|error| format!("invalid shortcut '{shortcut}': {error:?}"))?;
-    let previous_text = state.0.lock().map_err(|_| "shortcut state poisoned".to_string())?.clone();
-    if previous_text.as_deref() == Some(shortcut.as_str()) { return Ok(shortcut); }
+    let previous_text = state
+        .0
+        .lock()
+        .map_err(|_| "shortcut state poisoned".to_string())?
+        .clone();
+    if previous_text.as_deref() == Some(shortcut.as_str()) {
+        return Ok(shortcut);
+    }
 
-    app.global_shortcut().register(candidate).map_err(|error| error.to_string())?;
+    app.global_shortcut()
+        .register(candidate)
+        .map_err(|error| error.to_string())?;
     if let Some(previous_text) = previous_text {
-        let previous = previous_text.parse::<Shortcut>().map_err(|error| error.to_string())?;
+        let previous = previous_text
+            .parse::<Shortcut>()
+            .map_err(|error| error.to_string())?;
         if let Err(error) = app.global_shortcut().unregister(previous) {
             let _ = app.global_shortcut().unregister(candidate);
             return Err(error.to_string());
         }
     }
-    *state.0.lock().map_err(|_| "shortcut state poisoned".to_string())? = Some(shortcut.clone());
+    *state
+        .0
+        .lock()
+        .map_err(|_| "shortcut state poisoned".to_string())? = Some(shortcut.clone());
     Ok(shortcut)
 }
 
 #[tauri::command]
 fn get_capture_shortcut(state: State<'_, CaptureShortcutState>) -> Result<Option<String>, String> {
-    state.0.lock().map(|value| value.clone()).map_err(|_| "shortcut state poisoned".to_string())
+    state
+        .0
+        .lock()
+        .map(|value| value.clone())
+        .map_err(|_| "shortcut state poisoned".to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -68,6 +83,9 @@ pub fn run() {
             oauth::google_calendar_authenticated,
             oauth::disconnect_google_calendar,
             oauth::get_google_calendar_events,
+            oauth::create_google_calendar_event,
+            oauth::update_google_calendar_event,
+            oauth::delete_google_calendar_event,
             set_capture_shortcut,
             get_capture_shortcut,
         ])
@@ -77,7 +95,8 @@ pub fn run() {
                 use tauri_plugin_global_shortcut::{
                     Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
                 };
-                let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
+                let shortcut =
+                    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
                 app.handle().plugin(
                     tauri_plugin_global_shortcut::Builder::new()
                         // The app only ever registers one shortcut (quick capture), so the
@@ -100,7 +119,9 @@ pub fn run() {
                             *active = Some(DEFAULT_CAPTURE_SHORTCUT.to_string());
                         }
                     }
-                    Err(error) => eprintln!("Quick Capture shortcut unavailable at startup: {error}"),
+                    Err(error) => {
+                        eprintln!("Quick Capture shortcut unavailable at startup: {error}")
+                    }
                 }
                 app.handle().plugin(tauri_plugin_autostart::init(
                     tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -125,13 +146,16 @@ pub fn run() {
                             let _ = window.set_focus();
                         }
                     }
-                    "quit" => { app.exit(0); }
+                    "quit" => {
+                        app.exit(0);
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
-                        button_state: MouseButtonState::Up, ..
+                        button_state: MouseButtonState::Up,
+                        ..
                     } = event
                     {
                         let app = tray.app_handle();

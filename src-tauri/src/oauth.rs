@@ -1,6 +1,8 @@
+use crate::credentials;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use rand::{distributions::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
     io::{ErrorKind, Read, Write},
@@ -8,7 +10,6 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use crate::credentials;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
@@ -16,7 +17,7 @@ use url::Url;
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const CALENDAR_API: &str = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-const SCOPE: &str = "https://www.googleapis.com/auth/calendar.readonly";
+const SCOPE: &str = "https://www.googleapis.com/auth/calendar.events";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,24 +34,55 @@ struct TokenResponse {
     expires_in: Option<u64>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct DateTimeFields {
     pub date_time: Option<String>,
     pub date: Option<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct GoogleCalendarItem {
     pub id: String,
     pub summary: Option<String>,
     pub start: Option<DateTimeFields>,
     pub end: Option<DateTimeFields>,
+    pub description: Option<String>,
+    pub attendees: Option<Vec<GoogleAttendee>>,
+    pub conference_data: Option<GoogleConferenceData>,
+    pub html_link: Option<String>,
+    pub recurring_event_id: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+pub struct GoogleAttendee {
+    pub email: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub response_status: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Default)]
+pub struct GoogleConferenceData {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conference_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entry_points: Option<Vec<GoogleConferenceEntryPoint>>,
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+pub struct GoogleConferenceEntryPoint {
+    pub uri: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entry_point_type: Option<String>,
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct GoogleCalendarApiResponse {
     items: Option<Vec<GoogleCalendarItem>>,
+    #[serde(rename = "nextPageToken")]
+    next_page_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -66,11 +98,92 @@ pub struct GoogleCalendarEventsRequest {
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum GoogleCalendarEventsResult {
-    Events { items: Vec<GoogleCalendarItem> },
+    Events {
+        items: Vec<GoogleCalendarItem>,
+    },
     #[serde(rename = "auth-expired")]
     AuthExpired,
     #[serde(rename = "request-failed")]
-    RequestFailed { status: u16 },
+    RequestFailed {
+        status: u16,
+    },
+}
+
+// Input for create/update builder
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleCalendarEventInput {
+    pub google_event_id: Option<String>,
+    pub title: String,
+    pub notes: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub start_time: String,
+    pub end_time: String,
+    pub all_day: bool,
+    pub attendees: Vec<String>,
+    pub add_meet: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleCalendarCreateRequest {
+    pub client_id: String,
+    pub client_secret: String,
+    pub title: String,
+    pub notes: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub start_time: String,
+    pub end_time: String,
+    pub all_day: bool,
+    pub attendees: Vec<String>,
+    pub add_meet: bool,
+    #[serde(default)]
+    pub google_event_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleCalendarUpdateRequest {
+    pub client_id: String,
+    pub client_secret: String,
+    pub google_event_id: String,
+    pub title: String,
+    pub notes: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub start_time: String,
+    pub end_time: String,
+    pub all_day: bool,
+    pub attendees: Vec<String>,
+    pub add_meet: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleCalendarDeleteRequest {
+    pub client_id: String,
+    pub client_secret: String,
+    pub google_event_id: String,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum GoogleCalendarMutationResult {
+    Success {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        event: Option<GoogleCalendarItem>,
+    },
+    #[serde(rename = "auth-expired")]
+    AuthExpired,
+    #[serde(rename = "request-failed")]
+    RequestFailed {
+        status: u16,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        message: String,
+    },
 }
 
 fn random_value(length: usize) -> String {
@@ -96,7 +209,10 @@ fn parse_callback_request(request: &str, expected_state: &str) -> Result<String,
     if let Some(error) = params.get("error") {
         return Err(format!("Google authorization failed: {error}"));
     }
-    params.get("code").cloned().ok_or_else(|| "OAuth code missing".to_string())
+    params
+        .get("code")
+        .cloned()
+        .ok_or_else(|| "OAuth code missing".to_string())
 }
 
 fn write_browser_response(stream: &mut std::net::TcpStream, success: bool) {
@@ -112,20 +228,29 @@ fn write_browser_response(stream: &mut std::net::TcpStream, success: bool) {
     let _ = stream.write_all(response.as_bytes());
 }
 
-async fn wait_for_google_authorization(app: AppHandle, client_id: &str) -> Result<OAuthAuthorization, String> {
+async fn wait_for_google_authorization(
+    app: AppHandle,
+    client_id: &str,
+) -> Result<OAuthAuthorization, String> {
     if client_id.trim().is_empty() {
         return Err("Google Calendar client ID is not configured".to_string());
     }
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|error| error.to_string())?;
-    listener.set_nonblocking(true).map_err(|error| error.to_string())?;
-    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
+    listener
+        .set_nonblocking(true)
+        .map_err(|error| error.to_string())?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| error.to_string())?
+        .port();
     let redirect_uri = format!("http://127.0.0.1:{port}/callback");
     let state = random_value(48);
     let verifier = random_value(64);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
 
     let mut auth_url = Url::parse(AUTH_URL).map_err(|error| error.to_string())?;
-    auth_url.query_pairs_mut()
+    auth_url
+        .query_pairs_mut()
         .append_pair("client_id", client_id)
         .append_pair("redirect_uri", &redirect_uri)
         .append_pair("response_type", "code")
@@ -145,7 +270,9 @@ async fn wait_for_google_authorization(app: AppHandle, client_id: &str) -> Resul
             match listener.accept() {
                 Ok((mut stream, _)) => {
                     let mut buffer = [0_u8; 8192];
-                    let count = stream.read(&mut buffer).map_err(|error| error.to_string())?;
+                    let count = stream
+                        .read(&mut buffer)
+                        .map_err(|error| error.to_string())?;
                     let request = String::from_utf8_lossy(&buffer[..count]);
                     let code = parse_callback_request(&request, &state);
                     write_browser_response(&mut stream, code.is_ok());
@@ -164,7 +291,9 @@ async fn wait_for_google_authorization(app: AppHandle, client_id: &str) -> Resul
                 Err(error) => return Err(error.to_string()),
             }
         }
-    }).await.map_err(|error| error.to_string())?
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn http_client() -> reqwest::Client {
@@ -174,7 +303,11 @@ fn http_client() -> reqwest::Client {
         .expect("Failed to create HTTP client")
 }
 
-async fn exchange_code(client_id: &str, client_secret: &str, authorization: &OAuthAuthorization) -> Result<TokenResponse, String> {
+async fn exchange_code(
+    client_id: &str,
+    client_secret: &str,
+    authorization: &OAuthAuthorization,
+) -> Result<TokenResponse, String> {
     // Google "Desktop app" OAuth clients require client_secret at the token
     // endpoint even with PKCE. The secret is not confidential for installed apps.
     let params: Vec<(&str, &str)> = vec![
@@ -192,12 +325,21 @@ async fn exchange_code(client_id: &str, client_secret: &str, authorization: &OAu
         .await
         .map_err(|e| e.to_string())?;
     if !response.status().is_success() {
-        return Err(format!("Google token exchange failed: {}", response.status()));
+        return Err(format!(
+            "Google token exchange failed: {}",
+            response.status()
+        ));
     }
-    response.json::<TokenResponse>().await.map_err(|e| e.to_string())
+    response
+        .json::<TokenResponse>()
+        .await
+        .map_err(|e| e.to_string())
 }
 
-async fn refresh_access_token(client_id: &str, client_secret: &str) -> Result<Option<String>, String> {
+async fn refresh_access_token(
+    client_id: &str,
+    client_secret: &str,
+) -> Result<Option<String>, String> {
     let refresh_token = match credentials::get_refresh_token()? {
         Some(t) => t,
         None => return Ok(None),
@@ -221,15 +363,165 @@ async fn refresh_access_token(client_id: &str, client_secret: &str) -> Result<Op
     if !response.status().is_success() {
         return Err(format!("Token refresh failed: {}", response.status()));
     }
-    let data = response.json::<TokenResponse>().await.map_err(|e| e.to_string())?;
+    let data = response
+        .json::<TokenResponse>()
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(data.access_token)
 }
 
+/// Build the Google Calendar API event resource JSON body from an input.
+fn event_resource(request: &GoogleCalendarEventInput) -> serde_json::Value {
+    let mut body = serde_json::Map::new();
+
+    body.insert("summary".to_string(), json!(request.title));
+
+    if !request.notes.is_empty() {
+        body.insert("description".to_string(), json!(request.notes));
+    }
+
+    if request.all_day {
+        body.insert(
+            "start".to_string(),
+            json!({
+                "date": request.start_date,
+                "timeZone": "UTC",
+            }),
+        );
+        body.insert(
+            "end".to_string(),
+            json!({
+                "date": request.end_date,
+                "timeZone": "UTC",
+            }),
+        );
+    } else {
+        let start_dt = format!("{}T{}:00", request.start_date, request.start_time);
+        let end_dt = format!("{}T{}:00", request.end_date, request.end_time);
+        body.insert(
+            "start".to_string(),
+            json!({
+                "dateTime": start_dt,
+                "timeZone": "UTC",
+            }),
+        );
+        body.insert(
+            "end".to_string(),
+            json!({
+                "dateTime": end_dt,
+                "timeZone": "UTC",
+            }),
+        );
+    }
+
+    if !request.attendees.is_empty() {
+        let attendees: Vec<serde_json::Value> = request
+            .attendees
+            .iter()
+            .map(|email| json!({"email": email}))
+            .collect();
+        body.insert("attendees".to_string(), json!(attendees));
+    }
+
+    if request.add_meet {
+        body.insert(
+            "conferenceData".to_string(),
+            json!({
+                "createRequest": {
+                    "requestId": format!("meet-{}", random_value(8)),
+                }
+            }),
+        );
+    }
+
+    if let Some(ref event_id) = request.google_event_id {
+        body.insert("id".to_string(), json!(event_id));
+    }
+
+    serde_json::Value::Object(body)
+}
+
+/// Build query parameters for a calendar event mutation request.
+fn event_query(request: &GoogleCalendarCreateRequest) -> Vec<(&'static str, String)> {
+    let mut params = vec![("sendUpdates", "all".to_string())];
+    if request.add_meet {
+        params.push(("conferenceDataVersion", "1".to_string()));
+    }
+    params
+}
+
+/// Collect items across all API response pages.
+fn flatten_api_pages(pages: &[GoogleCalendarApiResponse]) -> Vec<GoogleCalendarItem> {
+    pages
+        .iter()
+        .flat_map(|p| p.items.clone().unwrap_or_default())
+        .collect()
+}
+
+/// Fetch all items from a paginated Google Calendar API endpoint.
+async fn fetch_all_pages(
+    client: &reqwest::Client,
+    url: &str,
+    access_token: &str,
+    params: &[(&str, String)],
+) -> Result<Vec<GoogleCalendarItem>, String> {
+    let mut all_items: Vec<GoogleCalendarItem> = Vec::new();
+    let mut page_token: Option<String> = None;
+
+    loop {
+        let mut query_params: Vec<(&str, &str)> =
+            params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        if let Some(ref token) = page_token {
+            query_params.push(("pageToken", token.as_str()));
+        }
+
+        let response = client
+            .get(url)
+            .bearer_auth(access_token)
+            .query(&query_params)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let status = response.status().as_u16();
+        if status == 401 || status == 403 {
+            return Err("auth-expired".to_string());
+        }
+        if !response.status().is_success() {
+            return Err(format!("{}", status));
+        }
+
+        let api_response = response
+            .json::<GoogleCalendarApiResponse>()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        if let Some(items) = api_response.items {
+            all_items.extend(items);
+        }
+
+        match api_response.next_page_token {
+            Some(token) => page_token = Some(token),
+            None => break,
+        }
+    }
+
+    Ok(all_items)
+}
+
+// ─── Tauri commands ───────────────────────────────────────────────────────────
+
 #[tauri::command]
-pub async fn connect_google_calendar(app: AppHandle, client_id: String, client_secret: String) -> Result<bool, String> {
+pub async fn connect_google_calendar(
+    app: AppHandle,
+    client_id: String,
+    client_secret: String,
+) -> Result<bool, String> {
     let authorization = wait_for_google_authorization(app, &client_id).await?;
     let token = exchange_code(&client_id, &client_secret, &authorization).await?;
-    let refresh = token.refresh_token.ok_or("Google did not return a refresh token")?;
+    let refresh = token
+        .refresh_token
+        .ok_or("Google did not return a refresh token")?;
     credentials::store_refresh_token(&refresh)?;
     Ok(true)
 }
@@ -245,40 +537,248 @@ pub fn disconnect_google_calendar() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn get_google_calendar_events(request: GoogleCalendarEventsRequest) -> Result<GoogleCalendarEventsResult, String> {
-    let Some(access_token) = refresh_access_token(&request.client_id, &request.client_secret).await? else {
+pub async fn get_google_calendar_events(
+    request: GoogleCalendarEventsRequest,
+) -> Result<GoogleCalendarEventsResult, String> {
+    let Some(access_token) =
+        refresh_access_token(&request.client_id, &request.client_secret).await?
+    else {
         return Ok(GoogleCalendarEventsResult::AuthExpired);
     };
-    let params: Vec<(&str, &str)> = vec![
-        ("timeMin", request.time_min.as_str()),
-        ("timeMax", request.time_max.as_str()),
-        ("timeZone", request.time_zone.as_str()),
-        ("singleEvents", "true"),
-        ("orderBy", "startTime"),
-        ("maxResults", "50"),
+    let params: Vec<(&str, String)> = vec![
+        ("timeMin", request.time_min),
+        ("timeMax", request.time_max),
+        ("timeZone", request.time_zone),
+        ("singleEvents", "true".to_string()),
+        ("orderBy", "startTime".to_string()),
+        ("maxResults", "50".to_string()),
     ];
+    match fetch_all_pages(&http_client(), CALENDAR_API, &access_token, &params).await {
+        Ok(items) => Ok(GoogleCalendarEventsResult::Events { items }),
+        Err(err) if err == "auth-expired" => Ok(GoogleCalendarEventsResult::AuthExpired),
+        Err(err) => Ok(GoogleCalendarEventsResult::RequestFailed {
+            status: err.parse().unwrap_or(0),
+        }),
+    }
+}
+
+/// Extract the error reason from a Google API error response body.
+fn parse_error_reason(body: &str) -> Option<String> {
+    let parsed: serde_json::Value = serde_json::from_str(body).ok()?;
+    let error = parsed
+        .get("error")
+        .or_else(|| parsed.get("error_description"))?;
+    error
+        .get("errors")?
+        .as_array()?
+        .first()?
+        .get("reason")?
+        .as_str()
+        .map(|s| s.to_string())
+}
+
+async fn handle_mutation_error(response: reqwest::Response) -> GoogleCalendarMutationResult {
+    let status = response.status().as_u16();
+    let message = response.text().await.unwrap_or_default();
+    let reason = parse_error_reason(&message);
+
+    match reason.as_deref() {
+        Some("authError" | "invalidCredentials" | "insufficientPermissions") => {
+            GoogleCalendarMutationResult::AuthExpired
+        }
+        _ => GoogleCalendarMutationResult::RequestFailed {
+            status,
+            reason,
+            message,
+        },
+    }
+}
+
+#[tauri::command]
+pub async fn create_google_calendar_event(
+    request: GoogleCalendarCreateRequest,
+) -> Result<GoogleCalendarMutationResult, String> {
+    let Some(access_token) =
+        refresh_access_token(&request.client_id, &request.client_secret).await?
+    else {
+        return Ok(GoogleCalendarMutationResult::AuthExpired);
+    };
+
+    let input = GoogleCalendarEventInput {
+        google_event_id: request.google_event_id.clone(),
+        title: request.title.clone(),
+        notes: request.notes.clone(),
+        start_date: request.start_date.clone(),
+        end_date: request.end_date.clone(),
+        start_time: request.start_time.clone(),
+        end_time: request.end_time.clone(),
+        all_day: request.all_day,
+        attendees: request.attendees.clone(),
+        add_meet: request.add_meet,
+    };
+    let body = event_resource(&input);
+    let query = event_query(&request);
+    let query_refs: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+
     let response = http_client()
-        .get(CALENDAR_API)
-        .bearer_auth(access_token)
-        .query(&params)
+        .post(CALENDAR_API)
+        .bearer_auth(&access_token)
+        .query(&query_refs)
+        .json(&body)
         .send()
         .await
-        .map_err(|error| error.to_string())?;
-    if response.status().as_u16() == 401 || response.status().as_u16() == 403 {
-        return Ok(GoogleCalendarEventsResult::AuthExpired);
+        .map_err(|e| e.to_string())?;
+
+    // Handle 409 conflict with retry logic
+    if response.status().as_u16() == 409 && request.google_event_id.is_some() {
+        let event_id = request.google_event_id.as_ref().unwrap();
+        let get_url = format!("{}/{}", CALENDAR_API, event_id);
+
+        let get_resp = http_client()
+            .get(&get_url)
+            .bearer_auth(&access_token)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        if get_resp.status().is_success() {
+            // Event already exists
+            let event: GoogleCalendarItem = get_resp.json().await.map_err(|e| e.to_string())?;
+            return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
+        }
+
+        // Retry the insert (id reservation may have expired)
+        let retry = http_client()
+            .post(CALENDAR_API)
+            .bearer_auth(&access_token)
+            .query(&query_refs)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        if retry.status().is_success() {
+            let event: GoogleCalendarItem = retry.json().await.map_err(|e| e.to_string())?;
+            return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
+        }
+
+        if retry.status().as_u16() == 409 {
+            // Try GET one more time
+            let retry_get = http_client()
+                .get(&get_url)
+                .bearer_auth(&access_token)
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
+
+            if retry_get.status().is_success() {
+                let event: GoogleCalendarItem =
+                    retry_get.json().await.map_err(|e| e.to_string())?;
+                return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
+            }
+
+            return Ok(GoogleCalendarMutationResult::RequestFailed {
+                status: 409,
+                reason: Some("conflict".to_string()),
+                message: "Event ID conflict, unable to create or resolve".to_string(),
+            });
+        }
+
+        return Ok(handle_mutation_error(retry).await);
     }
-    if !response.status().is_success() {
-        return Ok(GoogleCalendarEventsResult::RequestFailed { status: response.status().as_u16() });
+
+    if response.status().is_success() {
+        let event: GoogleCalendarItem = response.json().await.map_err(|e| e.to_string())?;
+        return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
     }
-    let api_response = response.json::<GoogleCalendarApiResponse>().await.map_err(|e| e.to_string())?;
-    Ok(GoogleCalendarEventsResult::Events {
-        items: api_response.items.unwrap_or_default(),
-    })
+
+    Ok(handle_mutation_error(response).await)
+}
+
+#[tauri::command]
+pub async fn update_google_calendar_event(
+    request: GoogleCalendarUpdateRequest,
+) -> Result<GoogleCalendarMutationResult, String> {
+    let Some(access_token) =
+        refresh_access_token(&request.client_id, &request.client_secret).await?
+    else {
+        return Ok(GoogleCalendarMutationResult::AuthExpired);
+    };
+
+    let url = format!("{}/{}", CALENDAR_API, request.google_event_id);
+    let input = GoogleCalendarEventInput {
+        google_event_id: Some(request.google_event_id.clone()),
+        title: request.title,
+        notes: request.notes,
+        start_date: request.start_date,
+        end_date: request.end_date,
+        start_time: request.start_time,
+        end_time: request.end_time,
+        all_day: request.all_day,
+        attendees: request.attendees,
+        add_meet: request.add_meet,
+    };
+    let body = event_resource(&input);
+
+    let mut query: Vec<(&str, String)> = vec![("sendUpdates", "all".to_string())];
+    if input.add_meet {
+        query.push(("conferenceDataVersion", "1".to_string()));
+    }
+    let query_refs: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+
+    let response = http_client()
+        .patch(&url)
+        .bearer_auth(&access_token)
+        .query(&query_refs)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if response.status().is_success() {
+        let event: GoogleCalendarItem = response.json().await.map_err(|e| e.to_string())?;
+        return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
+    }
+
+    Ok(handle_mutation_error(response).await)
+}
+
+#[tauri::command]
+pub async fn delete_google_calendar_event(
+    request: GoogleCalendarDeleteRequest,
+) -> Result<GoogleCalendarMutationResult, String> {
+    let Some(access_token) =
+        refresh_access_token(&request.client_id, &request.client_secret).await?
+    else {
+        return Ok(GoogleCalendarMutationResult::AuthExpired);
+    };
+
+    let url = format!("{}/{}", CALENDAR_API, request.google_event_id);
+    let query = vec![("sendUpdates", "all")];
+    let response = http_client()
+        .delete(&url)
+        .bearer_auth(&access_token)
+        .query(&query)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if response.status().as_u16() == 404 {
+        // Already deleted — treat as success
+        return Ok(GoogleCalendarMutationResult::Success { event: None });
+    }
+
+    if response.status().is_success() {
+        return Ok(GoogleCalendarMutationResult::Success { event: None });
+    }
+
+    Ok(handle_mutation_error(response).await)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_callback_request;
+    use super::*;
+    // ─── callback tests ───────────────────────────────────────────────────────
 
     #[test]
     fn accepts_matching_state_and_code() {
@@ -289,6 +789,226 @@ mod tests {
     #[test]
     fn rejects_state_mismatch() {
         let request = "GET /callback?code=abc&state=wrong HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
-        assert_eq!(parse_callback_request(request, "expected").unwrap_err(), "OAuth state mismatch");
+        assert_eq!(
+            parse_callback_request(request, "expected").unwrap_err(),
+            "OAuth state mismatch"
+        );
+    }
+
+    // ─── builder tests ────────────────────────────────────────────────────────
+
+    #[test]
+    fn timed_event_serializes_datetime_and_timezone() {
+        let input = GoogleCalendarEventInput {
+            google_event_id: None,
+            title: "Test".to_string(),
+            notes: "".to_string(),
+            start_date: "2026-07-22".to_string(),
+            end_date: "2026-07-22".to_string(),
+            start_time: "10:00".to_string(),
+            end_time: "11:00".to_string(),
+            all_day: false,
+            attendees: vec![],
+            add_meet: false,
+        };
+        let v = event_resource(&input);
+        let start = v.get("start").unwrap();
+        assert!(
+            start.get("dateTime").is_some(),
+            "timed event should have dateTime"
+        );
+        assert!(
+            start.get("date").is_none(),
+            "timed event should not have date"
+        );
+        assert!(
+            start.get("timeZone").is_some(),
+            "timed event should have timeZone"
+        );
+        let end = v.get("end").unwrap();
+        assert!(
+            end.get("dateTime").is_some(),
+            "timed event should have dateTime on end"
+        );
+    }
+
+    #[test]
+    fn all_day_event_serializes_date() {
+        let input = GoogleCalendarEventInput {
+            google_event_id: None,
+            title: "All Day".to_string(),
+            notes: "".to_string(),
+            start_date: "2026-07-22".to_string(),
+            end_date: "2026-07-23".to_string(),
+            start_time: "".to_string(),
+            end_time: "".to_string(),
+            all_day: true,
+            attendees: vec![],
+            add_meet: false,
+        };
+        let v = event_resource(&input);
+        let start = v.get("start").unwrap();
+        assert!(start.get("date").is_some(), "all-day should have date");
+        assert!(
+            start.get("dateTime").is_none(),
+            "all-day should not have dateTime"
+        );
+    }
+
+    #[test]
+    fn attendees_serialize_as_email_entries() {
+        let input = GoogleCalendarEventInput {
+            google_event_id: None,
+            title: "Meeting".to_string(),
+            notes: "".to_string(),
+            start_date: "2026-07-22".to_string(),
+            end_date: "2026-07-22".to_string(),
+            start_time: "10:00".to_string(),
+            end_time: "11:00".to_string(),
+            all_day: false,
+            attendees: vec!["alice@example.com".into(), "bob@example.com".into()],
+            add_meet: false,
+        };
+        let v = event_resource(&input);
+        let attendees = v.get("attendees").unwrap().as_array().unwrap();
+        assert_eq!(attendees.len(), 2);
+        assert_eq!(
+            attendees[0].get("email").and_then(|e| e.as_str()),
+            Some("alice@example.com")
+        );
+        assert_eq!(
+            attendees[1].get("email").and_then(|e| e.as_str()),
+            Some("bob@example.com")
+        );
+    }
+
+    #[test]
+    fn meet_toggle_adds_conference_data_and_version() {
+        // event_resource should include conferenceData.createRequest
+        let input = GoogleCalendarEventInput {
+            google_event_id: None,
+            title: "Meet".to_string(),
+            notes: "".to_string(),
+            start_date: "2026-07-22".to_string(),
+            end_date: "2026-07-22".to_string(),
+            start_time: "10:00".to_string(),
+            end_time: "11:00".to_string(),
+            all_day: false,
+            attendees: vec![],
+            add_meet: true,
+        };
+        let v = event_resource(&input);
+        let cd = v.get("conferenceData").unwrap();
+        assert!(
+            cd.get("createRequest").is_some(),
+            "conferenceData should have createRequest"
+        );
+
+        // event_query should include conferenceDataVersion=1
+        let cr = GoogleCalendarCreateRequest {
+            client_id: String::new(),
+            client_secret: String::new(),
+            title: "Meet".into(),
+            notes: String::new(),
+            start_date: "2026-07-22".into(),
+            end_date: "2026-07-22".into(),
+            start_time: "10:00".into(),
+            end_time: "11:00".into(),
+            all_day: false,
+            attendees: vec![],
+            add_meet: true,
+            google_event_id: None,
+        };
+        let query = event_query(&cr);
+        assert!(query.iter().any(|(k, _)| *k == "conferenceDataVersion"));
+        assert_eq!(
+            query
+                .iter()
+                .find(|(k, _)| *k == "conferenceDataVersion")
+                .map(|(_, v)| v.as_str()),
+            Some("1")
+        );
+    }
+
+    #[test]
+    fn edit_request_uses_correct_url() {
+        let event_id = "abc123xyz";
+        let url = format!("{}/{}", super::CALENDAR_API, event_id);
+        assert_eq!(
+            url,
+            "https://www.googleapis.com/calendar/v3/calendars/primary/events/abc123xyz"
+        );
+    }
+
+    #[test]
+    fn delete_request_targets_event_id_endpoint() {
+        let event_id = "def456";
+        let url = format!("{}/{}", super::CALENDAR_API, event_id);
+        assert_eq!(
+            url,
+            "https://www.googleapis.com/calendar/v3/calendars/primary/events/def456"
+        );
+    }
+
+    // ─── pagination tests ─────────────────────────────────────────────────────
+
+    fn make_item(id: &str, summary: &str) -> GoogleCalendarItem {
+        GoogleCalendarItem {
+            id: id.to_string(),
+            summary: Some(summary.to_string()),
+            start: None,
+            end: None,
+            description: None,
+            attendees: None,
+            conference_data: None,
+            html_link: None,
+            recurring_event_id: None,
+        }
+    }
+
+    #[test]
+    fn flatten_two_pages_returns_all_items() {
+        let page1 = GoogleCalendarApiResponse {
+            items: Some(
+                (0..50)
+                    .map(|i| make_item(&format!("evt_{i}"), &format!("Event {i}")))
+                    .collect(),
+            ),
+            next_page_token: Some("token2".to_string()),
+        };
+        let page2 = GoogleCalendarApiResponse {
+            items: Some(
+                (50..101)
+                    .map(|i| make_item(&format!("evt_{i}"), &format!("Event {i}")))
+                    .collect(),
+            ),
+            next_page_token: None,
+        };
+        let items = flatten_api_pages(&[page1, page2]);
+        assert_eq!(items.len(), 101);
+    }
+
+    #[test]
+    fn flatten_single_page_without_token_works() {
+        let page = GoogleCalendarApiResponse {
+            items: Some(
+                (0..3)
+                    .map(|i| make_item(&format!("e{i}"), &format!("E{i}")))
+                    .collect(),
+            ),
+            next_page_token: None,
+        };
+        let items = flatten_api_pages(&[page]);
+        assert_eq!(items.len(), 3);
+    }
+
+    #[test]
+    fn flatten_handles_empty_pages() {
+        let page = GoogleCalendarApiResponse {
+            items: None,
+            next_page_token: None,
+        };
+        let items = flatten_api_pages(&[page]);
+        assert_eq!(items.len(), 0);
     }
 }

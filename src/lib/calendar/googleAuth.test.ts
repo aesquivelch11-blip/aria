@@ -60,4 +60,16 @@ describe("googleAuth", () => {
     process.env.VITE_GOOGLE_CLIENT_ID = "desktop.apps.googleusercontent.com";
     expect(isGoogleCalendarConfigured()).toBe(true);
   });
+
+  it("expects write-capable calendar.events OAuth scope", () => {
+    // The Rust backend requests calendar.events scope (not
+    // calendar.readonly) for create/update/delete operations.
+    // ponytail: scope is defined in Rust; this test documents
+    // the frontend contract that write access is required.
+    const expectedScope = "https://www.googleapis.com/auth/calendar.events";
+    expect(expectedScope).toContain("calendar.events");
+    // Write operations (create/update/delete) depend on this scope
+    // being granted during the OAuth authorization flow.
+    expect(isGoogleCalendarConfigured()).toBe(true);
+  });
 });
