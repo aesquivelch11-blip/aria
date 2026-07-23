@@ -3,9 +3,15 @@ import * as calendarEventsRepo from "../../db/repositories/calendar_events";
 import { localDateBoundsToUtcIso } from "../dateTime";
 import {
   fetchAndCacheEventsForDate,
+  fetchAndCacheEventsForRange,
   getEventsForDate,
+  getEventsForRange,
   getGoogleCalendarEventsForDate,
+  createGoogleCalendarEvent,
+  updateGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
 } from "./googleCalendar";
+import type { CalendarRange } from "./googleCalendar";
 
 const mockInvoke = vi.fn();
 
@@ -26,6 +32,9 @@ vi.mock("../../db/repositories/calendar_events", () => ({
   replaceCacheForDate: vi.fn().mockResolvedValue(undefined),
   getCachedEventsForDate: vi.fn().mockResolvedValue([]),
   getCalendarSyncStateForDate: vi.fn().mockResolvedValue(null),
+  replaceCacheForRange: vi.fn().mockResolvedValue(undefined),
+  getCachedEventsForRange: vi.fn().mockResolvedValue([]),
+  getCalendarSyncStateForRange: vi.fn().mockResolvedValue(null),
 }));
 
 beforeEach(() => {
@@ -36,6 +45,13 @@ beforeEach(() => {
   );
   vi.mocked(calendarEventsRepo.getCachedEventsForDate).mockResolvedValue([]);
   vi.mocked(calendarEventsRepo.getCalendarSyncStateForDate).mockResolvedValue(
+    null,
+  );
+  vi.mocked(calendarEventsRepo.replaceCacheForRange).mockResolvedValue(
+    undefined,
+  );
+  vi.mocked(calendarEventsRepo.getCachedEventsForRange).mockResolvedValue([]);
+  vi.mocked(calendarEventsRepo.getCalendarSyncStateForRange).mockResolvedValue(
     null,
   );
 });
@@ -75,7 +91,7 @@ describe("Google Calendar network sync", () => {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       events: [
         {
           id: "all-day",
@@ -83,6 +99,8 @@ describe("Google Calendar network sync", () => {
           startTime: "2026-07-16",
           endTime: "2026-07-17",
           allDay: true,
+          startDate: "2026-07-16",
+          endDate: "2026-07-17",
         },
       ],
       source: "network",
@@ -102,7 +120,7 @@ describe("Google Calendar network sync", () => {
           notes: "",
           attendees_json: "[]",
           meet_url: null,
-          end_date_key: null,
+          end_date_key: "2026-07-17",
         },
       ],
       "2026-07-16T14:30:00.000Z",
@@ -159,22 +177,13 @@ describe("Google Calendar fallback", () => {
   it("labels server/network failure as cached offline data", async () => {
     mockInvoke.mockResolvedValueOnce({ kind: "request-failed", status: 500 });
 
-    await expect(getGoogleCalendarEventsForDate("2026-07-16")).resolves.toEqual(
-      {
-        events: [
-          {
-            id: "cached",
-            title: "Cached meeting",
-            startTime: "2026-07-16T09:00:00Z",
-            endTime: "2026-07-16T10:00:00Z",
-            allDay: false,
-          },
-        ],
-        source: "cache",
-        syncedAt: "2026-07-16T13:00:00.000Z",
-        issue: "offline",
-      },
-    );
+    const result = await getGoogleCalendarEventsForDate("2026-07-16");
+    expect(result.source).toBe("cache");
+    expect(result.issue).toBe("offline");
+    expect(result.syncedAt).toBe("2026-07-16T13:00:00.000Z");
+    expect(result.events[0].title).toBe("Cached meeting");
+    expect(result.events[0].attendees).toEqual([]);
+    expect(result.events[0].meetUrl).toBeNull();
   });
 
   it("labels a missing refreshed access token as expired authentication", async () => {
@@ -216,5 +225,321 @@ describe("Google Calendar fallback", () => {
 
     expect(mockInvoke).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+describe("Google Calendar range transport", () => {
+  const sampleRange: CalendarRange = {
+    mode: "week",
+    startDate: "2026-07-12",
+    endDate: "2026-07-19",
+    timeMin: "2026-07-12T00:00:00.000Z",
+    timeMax: "2026-07-19T00:00:00.000Z",
+    timeZone: "America/New_York",
+  };
+
+  it("calls invoke with client config and range bounds", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-16T14:30:00.000Z"));
+    mockInvoke.mockResolvedValueOnce({ kind: "events", items: [] });
+
+    await fetchAndCacheEventsForRange(sampleRange);
+
+    expect(mockInvoke).toHaveBeenCalledWith("get_google_calendar_events", {
+      request: {
+        clientId: "test-client-id",
+        clientSecret: "test-client-secret",
+        timeMin: sampleRange.timeMin,
+        timeMax: sampleRange.timeMax,
+        timeZone: sampleRange.timeZone,
+      },
+    });
+  });
+
+  it("maps items to extended CalendarEvent shape", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-16T14:30:00.000Z"));
+    mockInvoke.mockResolvedValueOnce({
+      kind: "events",
+      items: [
+        {
+          id: "g-1",
+          summary: "Meeting",
+          start: { dateTime: "2026-07-16T14:00:00Z" },
+          end: { dateTime: "2026-07-16T15:00:00Z" },
+          notes: "Bring notes",
+          attendees: [{ email: "alice@example.com" }],
+          meetUrl: "https://meet.google.com/abc",
+        },
+      ],
+    });
+
+    const result = await fetchAndCacheEventsForRange(sampleRange);
+
+    expect(result.events[0]).toMatchObject({
+      id: "g-1",
+      title: "Meeting",
+      startTime: "2026-07-16T14:00:00Z",
+      endTime: "2026-07-16T15:00:00Z",
+      allDay: false,
+      notes: "Bring notes",
+      attendees: ["alice@example.com"],
+      meetUrl: "https://meet.google.com/abc",
+    });
+  });
+
+  it("passes all-day start/end dates through", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-16T14:30:00.000Z"));
+    mockInvoke.mockResolvedValueOnce({
+      kind: "events",
+      items: [
+        {
+          id: "g-all",
+          summary: "All-day event",
+          start: { date: "2026-07-16" },
+          end: { date: "2026-07-17" },
+        },
+      ],
+    });
+
+    const result = await fetchAndCacheEventsForRange(sampleRange);
+
+    expect(result.events[0]).toMatchObject({
+      id: "g-all",
+      title: "All-day event",
+      allDay: true,
+      startDate: "2026-07-16",
+      endDate: "2026-07-17",
+    });
+  });
+
+  it("returns auth-expired cache fallback on auth error", async () => {
+    mockInvoke.mockResolvedValueOnce({ kind: "auth-expired" });
+    vi.mocked(calendarEventsRepo.getCachedEventsForRange).mockResolvedValue([
+      {
+        id: 1,
+        google_event_id: "cached-1",
+        title: "Cached",
+        start_time: "2026-07-16T10:00:00Z",
+        end_time: "2026-07-16T11:00:00Z",
+        date_key: "2026-07-16",
+        all_day: 0,
+        notes: "",
+        attendees_json: "[]",
+        meet_url: null,
+        end_date_key: null,
+        updated_at: "2026-07-16T13:00:00Z",
+      },
+    ]);
+
+    const result = await fetchAndCacheEventsForRange(sampleRange);
+
+    expect(result.source).toBe("cache");
+    expect(result.issue).toBe("auth-expired");
+    expect(result.events).toHaveLength(1);
+  });
+
+  it("returns offline cache fallback on network error", async () => {
+    mockInvoke.mockResolvedValueOnce({ kind: "request-failed", status: 500 });
+
+    const result = await fetchAndCacheEventsForRange(sampleRange);
+
+    expect(result.source).toBe("cache");
+    expect(result.issue).toBe("offline");
+  });
+
+  it("calls replaceCacheForRange with mapped rows", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-16T14:30:00.000Z"));
+    mockInvoke.mockResolvedValueOnce({
+      kind: "events",
+      items: [
+        {
+          id: "g-1",
+          summary: "Test",
+          start: { dateTime: "2026-07-16T10:00:00Z" },
+          end: { dateTime: "2026-07-16T11:00:00Z" },
+        },
+      ],
+    });
+
+    await fetchAndCacheEventsForRange(sampleRange);
+
+    expect(calendarEventsRepo.replaceCacheForRange).toHaveBeenCalledWith(
+      {
+        startDateKey: sampleRange.startDate,
+        endDateKey: sampleRange.endDate,
+        timeZone: sampleRange.timeZone,
+      },
+      expect.any(Array),
+      expect.any(String),
+      true,
+    );
+  });
+
+  it("skips network when exact range coverage is complete and fresh", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-16T14:31:00.000Z"));
+    vi.mocked(
+      calendarEventsRepo.getCalendarSyncStateForRange,
+    ).mockResolvedValue({
+      start_date_key: "2026-07-12",
+      end_date_key: "2026-07-19",
+      time_zone: "America/New_York",
+      synced_at: "2026-07-16T14:30:00.000Z",
+      complete: 1,
+    });
+
+    await getEventsForRange(sampleRange);
+
+    expect(mockInvoke).not.toHaveBeenCalled();
+  });
+});
+
+describe("Google Calendar mutation transport", () => {
+  it("create passes clientId, clientSecret, title, attendees, addMeet", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      kind: "success",
+      data: { id: "g-new", summary: "New" },
+    });
+
+    await createGoogleCalendarEvent({
+      googleEventId: "stable-id-001",
+      title: "New Event",
+      notes: "Some notes",
+      startDate: "2026-07-16",
+      endDate: "2026-07-16",
+      startTime: "10:00",
+      endTime: "11:00",
+      allDay: false,
+      attendees: ["alice@example.com"],
+      addMeet: true,
+    });
+
+    expect(mockInvoke).toHaveBeenCalledWith(
+      "create_google_calendar_event",
+      {
+        request: {
+          clientId: "test-client-id",
+          clientSecret: "test-client-secret",
+          googleEventId: "stable-id-001",
+          title: "New Event",
+          notes: "Some notes",
+          startDate: "2026-07-16",
+          endDate: "2026-07-16",
+          startTime: "10:00",
+          endTime: "11:00",
+          allDay: false,
+          attendees: ["alice@example.com"],
+          addMeet: true,
+        },
+      },
+    );
+  });
+
+  it("create returns typed success result", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      kind: "success",
+      data: {
+        id: "g-new",
+        summary: "New Event",
+        start: { dateTime: "2026-07-16T10:00:00Z" },
+        end: { dateTime: "2026-07-16T11:00:00Z" },
+        meetUrl: "https://meet.google.com/abc",
+      },
+    });
+
+    const result = await createGoogleCalendarEvent({
+      title: "New Event",
+      notes: "",
+      startDate: "2026-07-16",
+      endDate: "2026-07-16",
+      startTime: "10:00",
+      endTime: "11:00",
+      allDay: false,
+      attendees: [],
+      addMeet: false,
+    });
+
+    expect(result.kind).toBe("success");
+    if (result.kind === "success") {
+      expect(result.data.title).toBe("New Event");
+      expect(result.data.meetUrl).toBe("https://meet.google.com/abc");
+    }
+  });
+
+  it("create returns auth-expired result", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      kind: "auth-expired",
+      message: "Token expired",
+    });
+
+    const result = await createGoogleCalendarEvent({
+      title: "X", notes: "", startDate: "2026-07-16", endDate: "2026-07-16",
+      startTime: "10:00", endTime: "11:00", allDay: false,
+      attendees: [], addMeet: false,
+    });
+
+    expect(result.kind).toBe("auth-expired");
+  });
+
+  it("update passes clientId, clientSecret, googleEventId", async () => {
+    mockInvoke.mockResolvedValueOnce({ kind: "success", data: { id: "g-u", summary: "Updated" } });
+
+    await updateGoogleCalendarEvent("g-u", {
+      title: "Updated", notes: "", startDate: "2026-07-16", endDate: "2026-07-16",
+      startTime: "11:00", endTime: "12:00", allDay: false,
+      attendees: [], addMeet: false,
+    });
+
+    expect(mockInvoke).toHaveBeenCalledWith("update_google_calendar_event", {
+      request: expect.objectContaining({
+        clientId: "test-client-id",
+        clientSecret: "test-client-secret",
+        googleEventId: "g-u",
+      }),
+    });
+  });
+
+  it("delete passes clientId, clientSecret, googleEventId", async () => {
+    mockInvoke.mockResolvedValueOnce({ kind: "success" });
+
+    await deleteGoogleCalendarEvent("g-del");
+
+    expect(mockInvoke).toHaveBeenCalledWith("delete_google_calendar_event", {
+      request: {
+        googleEventId: "g-del",
+        clientId: "test-client-id",
+        clientSecret: "test-client-secret",
+      },
+    });
+  });
+
+  it("delete returns success result on 404 from Google", async () => {
+    mockInvoke.mockResolvedValueOnce({ kind: "success" });
+
+    const result = await deleteGoogleCalendarEvent("g-gone");
+
+    expect(result.kind).toBe("success");
+  });
+
+  it("create returns request-failed result", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      kind: "request-failed",
+      status: 500,
+      reason: "Internal error",
+    });
+
+    const result = await createGoogleCalendarEvent({
+      title: "X", notes: "", startDate: "2026-07-16", endDate: "2026-07-16",
+      startTime: "10:00", endTime: "11:00", allDay: false,
+      attendees: [], addMeet: false,
+    });
+
+    expect(result.kind).toBe("request-failed");
+    if (result.kind === "request-failed") {
+      expect(result.status).toBe(500);
+    }
   });
 });

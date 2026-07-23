@@ -6,6 +6,7 @@ import {
   getClientSecret,
   isGoogleCalendarConfigured,
 } from "./googleAuth";
+import type { CalendarSyncStatus } from "../../db/types";
 export {
   isGoogleCalendarConfigured,
   isAuthenticated as isGoogleCalendarAuthenticated,
@@ -19,6 +20,14 @@ export interface CalendarEvent {
   startTime: string;
   endTime: string;
   allDay: boolean;
+  notes?: string;
+  attendees?: string[];
+  meetUrl?: string | null;
+  googleLink?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  syncStatus?: CalendarSyncStatus;
+  syncError?: string | null;
 }
 
 export type CalendarSyncSource = "network" | "cache";
@@ -31,17 +40,82 @@ export interface CalendarDayResult {
   issue: CalendarSyncIssue;
 }
 
+export type CalendarMutationResult<T> =
+  | { kind: "success"; data: T }
+  | { kind: "auth-expired"; message: string }
+  | { kind: "request-failed"; status: number | null; reason: string | null; message: string };
+
+export type CalendarViewMode = "today" | "week" | "month";
+
+export interface CalendarRange {
+  mode: CalendarViewMode;
+  startDate: string;       // YYYY-MM-DD inclusive
+  endDate: string;         // YYYY-MM-DD exclusive
+  timeMin: string;         // ISO 8601 UTC
+  timeMax: string;         // ISO 8601 UTC
+  timeZone: string;
+}
+
+export interface CalendarRangeResult {
+  events: CalendarEvent[];
+  source: "network" | "cache";
+  syncedAt: string | null;
+  issue: "offline" | "auth-expired" | "request-failed" | null;
+}
+
+export interface GoogleCalendarEventInput {
+  googleEventId?: string;
+  title: string;
+  notes: string;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  allDay: boolean;
+  attendees: string[];
+  addMeet: boolean;
+}
+
 interface GoogleCalendarItem {
   id: string;
   summary?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
+  notes?: string;
+  attendees?: Array<{ email: string }>;
+  meetUrl?: string | null;
+  googleLink?: string | null;
 }
 
 interface GoogleCalendarEventsResult {
   kind: "events" | "auth-expired" | "request-failed";
   items?: GoogleCalendarItem[];
   status?: number;
+}
+
+interface GoogleCalendarMutationResult {
+  kind: "success" | "auth-expired" | "request-failed";
+  data?: GoogleCalendarItem;
+  status?: number | null;
+  reason?: string | null;
+  message?: string;
+}
+
+function mapGoogleItemToEvent(item: GoogleCalendarItem): CalendarEvent {
+  const allDay = Boolean(item.start?.date);
+  return {
+    id: item.id,
+    title: item.summary ?? "Untitled",
+    startTime: item.start?.dateTime ?? item.start?.date ?? "",
+    endTime: item.end?.dateTime ?? item.end?.date ?? "",
+    allDay,
+    notes: item.notes,
+    attendees: item.attendees?.map((a) => a.email) ?? [],
+    meetUrl: item.meetUrl ?? null,
+    googleLink: item.googleLink ?? null,
+    startDate: allDay ? (item.start?.date ?? null) : null,
+    endDate: allDay ? (item.end?.date ?? null) : null,
+  };
 }
 
 export class CalendarAuthenticationExpiredError extends Error {
@@ -73,16 +147,14 @@ export async function fetchAndCacheEventsForDate(
     throw new Error(`Google Calendar request failed: ${result.status}`);
 
   const items = result.items ?? [];
-  const events: CalendarEvent[] = items.map((item) => {
-    const allDay = Boolean(item.start?.date);
-    return {
-      id: item.id,
-      title: item.summary ?? "Untitled",
-      startTime: item.start?.dateTime ?? item.start?.date ?? date,
-      endTime: item.end?.dateTime ?? item.end?.date ?? date,
-      allDay,
-    };
-  });
+  const events: CalendarEvent[] = items.map((item) =>
+    mapGoogleItemToEvent(item)
+  ).map((evt) => ({
+    ...evt,
+    // Ensure fallback to requested date for all-day events
+    startTime: evt.startTime || date,
+    endTime: evt.endTime || date,
+  }));
   const syncedAt = new Date().toISOString();
 
   await calendarEventsRepo.replaceCacheForDate(
@@ -94,15 +166,325 @@ export async function fetchAndCacheEventsForDate(
       end_time: event.endTime,
       date_key: date,
       all_day: event.allDay ? 1 : 0,
-      notes: "",
-      attendees_json: "[]",
-      meet_url: null,
-      end_date_key: null,
+      notes: event.notes ?? "",
+      attendees_json: JSON.stringify(event.attendees ?? []),
+      meet_url: event.meetUrl ?? null,
+      end_date_key: event.endDate ?? null,
     })),
     syncedAt,
   );
 
   return { events, source: "network", syncedAt, issue: null };
+}
+
+// ---- Range transport ----
+
+export async function fetchAndCacheEventsForRange(
+  range: CalendarRange,
+  options: { signal?: AbortSignal } = {},
+): Promise<CalendarRangeResult> {
+  const clientId = getClientId();
+  const clientSecret = getClientSecret();
+
+  const result = await invoke<GoogleCalendarEventsResult>(
+    "get_google_calendar_events",
+    {
+      request: {
+        clientId,
+        clientSecret,
+        timeMin: range.timeMin,
+        timeMax: range.timeMax,
+        timeZone: range.timeZone,
+      },
+    },
+  );
+
+  const syncedAt = new Date().toISOString();
+  const rangeKey = {
+    startDateKey: range.startDate,
+    endDateKey: range.endDate,
+    timeZone: range.timeZone,
+  };
+
+  if (result.kind === "auth-expired") {
+    // Return best-effort cached rows
+    const cached = await calendarEventsRepo.getCachedEventsForRange({
+      timeMin: range.timeMin,
+      timeMax: range.timeMax,
+      startDateKey: range.startDate,
+      endDateKey: range.endDate,
+    });
+    return {
+      events: cached.map((row) => ({
+        id: row.google_event_id,
+        title: row.title,
+        startTime: row.start_time,
+        endTime: row.end_time,
+        allDay: row.all_day === 1,
+        notes: row.notes,
+        attendees: JSON.parse(row.attendees_json || "[]"),
+        meetUrl: row.meet_url,
+        startDate: row.all_day ? row.date_key : null,
+        endDate: row.end_date_key,
+      })),
+      source: "cache",
+      syncedAt: null,
+      issue: "auth-expired",
+    };
+  }
+
+  if (result.kind === "request-failed") {
+    const cached = await calendarEventsRepo.getCachedEventsForRange({
+      timeMin: range.timeMin,
+      timeMax: range.timeMax,
+      startDateKey: range.startDate,
+      endDateKey: range.endDate,
+    });
+    return {
+      events: cached.map((row) => ({
+        id: row.google_event_id,
+        title: row.title,
+        startTime: row.start_time,
+        endTime: row.end_time,
+        allDay: row.all_day === 1,
+        notes: row.notes,
+        attendees: JSON.parse(row.attendees_json || "[]"),
+        meetUrl: row.meet_url,
+        startDate: row.all_day ? row.date_key : null,
+        endDate: row.end_date_key,
+      })),
+      source: "cache",
+      syncedAt: null,
+      issue: "offline",
+    };
+  }
+
+  const items = result.items ?? [];
+  const events: CalendarEvent[] = items.map((item) =>
+    mapGoogleItemToEvent(item)
+  );
+  const cacheRows = events.map((event) => ({
+    google_event_id: event.id,
+    title: event.title,
+    start_time: event.startTime,
+    end_time: event.endTime,
+    date_key: event.startDate ?? event.startTime.slice(0, 10),
+    all_day: (event.allDay ? 1 : 0) as 0 | 1,
+    notes: event.notes ?? "",
+    attendees_json: JSON.stringify(event.attendees ?? []),
+    meet_url: event.meetUrl ?? null,
+    end_date_key: event.endDate ?? null,
+  }));
+
+  await calendarEventsRepo.replaceCacheForRange(rangeKey, cacheRows, syncedAt, true);
+
+  return { events, source: "network", syncedAt, issue: null };
+}
+
+// ---- Range fetch with dedupe/freshness ----
+
+const RANGE_FRESH_MS = 2 * 60_000;
+const inFlightByRange = new Map<string, Promise<CalendarRangeResult>>();
+
+function rangeKey(r: CalendarRange): string {
+  return `${r.startDate}|${r.endDate}|${r.timeZone}`;
+}
+
+export async function getEventsForRange(
+  range: CalendarRange,
+  options: CalendarLoadOptions = {},
+): Promise<CalendarRangeResult> {
+  const { signal, force = false } = options;
+
+  // Check freshness from exact coverage
+  const coverage = await calendarEventsRepo.getCalendarSyncStateForRange({
+    startDateKey: range.startDate,
+    endDateKey: range.endDate,
+    timeZone: range.timeZone,
+  });
+
+  if (
+    !force &&
+    coverage &&
+    coverage.complete === 1 &&
+    Date.now() - Date.parse(coverage.synced_at) < RANGE_FRESH_MS
+  ) {
+    const cached = await calendarEventsRepo.getCachedEventsForRange({
+      timeMin: range.timeMin,
+      timeMax: range.timeMax,
+      startDateKey: range.startDate,
+      endDateKey: range.endDate,
+    });
+    return {
+      events: cached.map((row) => ({
+        id: row.google_event_id,
+        title: row.title,
+        startTime: row.start_time,
+        endTime: row.end_time,
+        allDay: row.all_day === 1,
+        notes: row.notes,
+        attendees: JSON.parse(row.attendees_json || "[]"),
+        meetUrl: row.meet_url,
+        startDate: row.all_day ? row.date_key : null,
+        endDate: row.end_date_key,
+      })),
+      source: "cache",
+      syncedAt: coverage.synced_at,
+      issue: null,
+    };
+  }
+
+  // Dedupe in-flight by exact range key
+  const key = rangeKey(range);
+  const existing = inFlightByRange.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      return await fetchAndCacheEventsForRange(range, {
+        signal: withTimeout(signal),
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError")
+        throw error;
+      // Best-effort cache fallback
+      const cached = await calendarEventsRepo.getCachedEventsForRange({
+        timeMin: range.timeMin,
+        timeMax: range.timeMax,
+        startDateKey: range.startDate,
+        endDateKey: range.endDate,
+      });
+      const issue: "offline" | "auth-expired" | null =
+        error instanceof CalendarAuthenticationExpiredError
+          ? "auth-expired"
+          : "offline";
+      return {
+        events: cached.map((row) => ({
+          id: row.google_event_id,
+          title: row.title,
+          startTime: row.start_time,
+          endTime: row.end_time,
+          allDay: row.all_day === 1,
+          notes: row.notes,
+          attendees: JSON.parse(row.attendees_json || "[]"),
+          meetUrl: row.meet_url,
+          startDate: row.all_day ? row.date_key : null,
+          endDate: row.end_date_key,
+        })),
+        source: "cache" as const,
+        syncedAt: null,
+        issue,
+      };
+    }
+  })();
+  inFlightByRange.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    if (inFlightByRange.get(key) === promise) inFlightByRange.delete(key);
+  }
+}
+
+// ---- Mutation transport ----
+
+export async function createGoogleCalendarEvent(
+  input: GoogleCalendarEventInput,
+): Promise<CalendarMutationResult<CalendarEvent>> {
+  const clientId = getClientId();
+  const clientSecret = getClientSecret();
+
+  const result = await invoke<GoogleCalendarMutationResult>(
+    "create_google_calendar_event",
+    {
+      request: {
+        clientId,
+        clientSecret,
+        googleEventId: input.googleEventId,
+        title: input.title,
+        notes: input.notes,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        allDay: input.allDay,
+        attendees: input.attendees,
+        addMeet: input.addMeet,
+      },
+    },
+  );
+
+  return mapMutationResult(result);
+}
+
+export async function updateGoogleCalendarEvent(
+  googleEventId: string,
+  input: GoogleCalendarEventInput,
+): Promise<CalendarMutationResult<CalendarEvent>> {
+  const clientId = getClientId();
+  const clientSecret = getClientSecret();
+
+  const result = await invoke<GoogleCalendarMutationResult>(
+    "update_google_calendar_event",
+    {
+      request: {
+        clientId,
+        clientSecret,
+        googleEventId,
+        title: input.title,
+        notes: input.notes,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        allDay: input.allDay,
+        attendees: input.attendees,
+        addMeet: input.addMeet,
+      },
+    },
+  );
+
+  return mapMutationResult(result);
+}
+
+export async function deleteGoogleCalendarEvent(
+  googleEventId: string,
+): Promise<CalendarMutationResult<void>> {
+  const clientId = getClientId();
+  const clientSecret = getClientSecret();
+
+  const result = await invoke<GoogleCalendarMutationResult>(
+    "delete_google_calendar_event",
+    {
+      request: { googleEventId, clientId, clientSecret },
+    },
+  );
+
+  if (result.kind === "success") return { kind: "success", data: undefined };
+  return {
+    kind: result.kind,
+    message: result.message ?? "",
+    ...(result.kind === "request-failed"
+      ? { status: result.status ?? null, reason: result.reason ?? null }
+      : {}),
+  } as CalendarMutationResult<void>;
+}
+
+function mapMutationResult(
+  result: GoogleCalendarMutationResult,
+): CalendarMutationResult<CalendarEvent> {
+  if (result.kind === "success") {
+    return {
+      kind: "success",
+      data: result.data ? mapGoogleItemToEvent(result.data) : undefined as unknown as CalendarEvent,
+    };
+  }
+  return {
+    kind: result.kind,
+    message: result.message ?? "",
+    ...(result.kind === "request-failed"
+      ? { status: result.status ?? null, reason: result.reason ?? null }
+      : {}),
+  } as CalendarMutationResult<CalendarEvent>;
 }
 
 async function getCachedResultForDate(
@@ -119,6 +501,11 @@ async function getCachedResultForDate(
       startTime: row.start_time,
       endTime: row.end_time,
       allDay: row.all_day === 1,
+      notes: row.notes,
+      attendees: JSON.parse(row.attendees_json || "[]"),
+      meetUrl: row.meet_url,
+      startDate: row.all_day ? row.date_key : null,
+      endDate: row.end_date_key,
     })),
     source: "cache",
     syncedAt: syncState?.synced_at ?? null,

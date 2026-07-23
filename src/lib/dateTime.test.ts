@@ -5,7 +5,11 @@ import {
   localDateBoundsToUtcIso,
   localDateTimeToUtcIso,
   utcIsoToLocalFields,
+  calendarRangeForView,
+  eventIntersectsDate,
+  eventTimedOffset,
 } from "./dateTime";
+import type { CalendarEvent } from "./calendar/googleCalendar";
 
 describe("dateTime", () => {
   it("formats the local calendar day instead of the UTC day", () => {
@@ -58,5 +62,183 @@ describe("dateTime", () => {
     expect(end.getMonth()).toBe(6);
     expect(end.getDate()).toBe(16);
     expect(end.getHours()).toBe(0);
+  });
+});
+
+describe("calendarRangeForView", () => {
+  it("today: startDate = endDate, endDate exclusive = anchor + 1 day", () => {
+    const range = calendarRangeForView("2026-07-15", "today");
+    expect(range.mode).toBe("today");
+    expect(range.startDate).toBe("2026-07-15");
+    expect(range.endDate).toBe("2026-07-16");
+    expect(range.timeZone).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
+  it("week: Sunday to next Sunday from a Wednesday", () => {
+    const range = calendarRangeForView("2026-07-15", "week");
+    // July 15, 2026 is a Wednesday
+    expect(range.startDate).toBe("2026-07-12"); // Sunday
+    expect(range.endDate).toBe("2026-07-19"); // next Sunday (exclusive)
+  });
+
+  it("week: Sunday to next Sunday from a Sunday", () => {
+    const range = calendarRangeForView("2026-07-12", "week");
+    expect(range.startDate).toBe("2026-07-12"); // same Sunday
+    expect(range.endDate).toBe("2026-07-19");
+  });
+
+  it("week: crosses month boundaries correctly", () => {
+    // Wednesday Jan 28, 2026
+    const range = calendarRangeForView("2026-01-28", "week");
+    expect(range.startDate).toBe("2026-01-25");
+    expect(range.endDate).toBe("2026-02-01");
+  });
+
+  it("month: returns a grid starting from Sunday before month, covering 5-6 weeks", () => {
+    // July 2026 starts on Wednesday
+    const range = calendarRangeForView("2026-07-15", "month");
+    expect(range.startDate).toBe("2026-06-28"); // Sunday before July
+    // July 31 = Friday, Saturday after = Aug 1, exclusive = Aug 2 (5-week grid)
+    expect(range.endDate).toBe("2026-08-02");
+  });
+
+  it("month: year boundary wraps correctly", () => {
+    // January 2026 starts on Thursday
+    const range = calendarRangeForView("2026-01-15", "month");
+    expect(range.startDate).toBe("2025-12-28"); // Sunday before Jan (crosses year)
+    // Jan 31 = Saturday, exclusive = Feb 1 (5-week grid)
+    expect(range.endDate).toBe("2026-02-01");
+  });
+
+  it("month: handles month that starts on Sunday", () => {
+    // November 2026 starts on Sunday
+    const range = calendarRangeForView("2026-11-15", "month");
+    expect(range.startDate).toBe("2026-11-01"); // Sunday = first of month
+    // Nov 30 = Monday, Saturday after = Dec 5, exclusive = Dec 6 (5-week grid)
+    expect(range.endDate).toBe("2026-12-06");
+  });
+
+  it("month: 6-week grid when month starts late and ends late", () => {
+    // January 2028 starts on Saturday (Jan 1 is Saturday)
+    const range = calendarRangeForView("2028-01-15", "month");
+    expect(range.startDate).toBe("2027-12-26"); // Sunday before Jan
+    // Jan 31 = Monday, Saturday after = Feb 5, exclusive = Feb 6 (6-week grid: 42 days)
+    expect(range.endDate).toBe("2028-02-06");
+  });
+
+  it("produces valid ISO timeMin/timeMax with local timezone", () => {
+    const range = calendarRangeForView("2026-07-15", "today");
+    expect(() => new Date(range.timeMin)).not.toThrow();
+    expect(() => new Date(range.timeMax)).not.toThrow();
+    expect(new Date(range.timeMax).getTime()).toBeGreaterThan(
+      new Date(range.timeMin).getTime(),
+    );
+  });
+});
+
+describe("eventIntersectsDate", () => {
+  it("all-day event intersects its start date", () => {
+    const event: CalendarEvent = {
+      id: "1",
+      title: "Holiday",
+      startTime: "2026-07-16",
+      endTime: "2026-07-17",
+      allDay: true,
+      startDate: "2026-07-16",
+      endDate: "2026-07-17",
+    };
+    expect(eventIntersectsDate(event, "2026-07-16")).toBe(true);
+  });
+
+  it("all-day event does not intersect its exclusive end date", () => {
+    const event: CalendarEvent = {
+      id: "1",
+      title: "Holiday",
+      startTime: "2026-07-16",
+      endTime: "2026-07-19",
+      allDay: true,
+      startDate: "2026-07-16",
+      endDate: "2026-07-19",
+    };
+    expect(eventIntersectsDate(event, "2026-07-19")).toBe(false);
+  });
+
+  it("all-day multi-day event intersects middle date", () => {
+    const event: CalendarEvent = {
+      id: "1",
+      title: "Vacation",
+      startTime: "2026-07-16",
+      endTime: "2026-07-20",
+      allDay: true,
+      startDate: "2026-07-16",
+      endDate: "2026-07-20",
+    };
+    expect(eventIntersectsDate(event, "2026-07-18")).toBe(true);
+  });
+
+  it("timed event intersects the correct local date", () => {
+    const event: CalendarEvent = {
+      id: "2",
+      title: "Meeting",
+      startTime: "2026-07-16T14:00:00Z",
+      endTime: "2026-07-16T15:00:00Z",
+      allDay: false,
+    };
+    expect(eventIntersectsDate(event, "2026-07-16")).toBe(true);
+  });
+
+  it("timed event crossing midnight intersects both dates", () => {
+    // 36-hour span ensures overlap of 2+ local dates regardless of timezone
+    const event: CalendarEvent = {
+      id: "3",
+      title: "Long event",
+      startTime: "2026-07-16T06:00:00Z",
+      endTime: "2026-07-17T18:00:00Z",
+      allDay: false,
+    };
+    expect(eventIntersectsDate(event, "2026-07-16")).toBe(true);
+    expect(eventIntersectsDate(event, "2026-07-17")).toBe(true);
+  });
+});
+
+describe("eventTimedOffset", () => {
+  it("returns null for all-day events", () => {
+    const event: CalendarEvent = {
+      id: "1",
+      title: "Holiday",
+      startTime: "2026-07-16",
+      endTime: "2026-07-17",
+      allDay: true,
+    };
+    expect(eventTimedOffset(event)).toBeNull();
+  });
+
+  it("converts timed event to minutes from midnight in local time", () => {
+    // This test depends on the local timezone. We verify the shape and range
+    const event: CalendarEvent = {
+      id: "2",
+      title: "Meeting",
+      startTime: "2026-07-16T14:00:00Z",
+      endTime: "2026-07-16T15:30:00Z",
+      allDay: false,
+    };
+    const offset = eventTimedOffset(event);
+    expect(offset).not.toBeNull();
+    expect(offset?.startMinutes).toBeGreaterThanOrEqual(0);
+    expect(offset?.startMinutes).toBeLessThan(24 * 60);
+    expect(offset?.endMinutes).toBeGreaterThan(offset?.startMinutes ?? 0);
+  });
+
+  it("rejects all-day timed events with null", () => {
+    const event: CalendarEvent = {
+      id: "3",
+      title: "All day",
+      startTime: "2026-07-16",
+      endTime: "2026-07-17",
+      allDay: true,
+    };
+    expect(eventTimedOffset(event)).toBeNull();
   });
 });

@@ -75,3 +75,85 @@ export function utcIsoToLocalFields(iso: string): {
     time: `${pad(value.getHours())}:${pad(value.getMinutes())}`,
   };
 }
+
+// ---- Calendar range / placement helpers ----
+// ponytail: type-only import avoids circular dep at runtime
+import type { CalendarViewMode, CalendarRange } from "./calendar/googleCalendar";
+import type { CalendarEvent } from "./calendar/googleCalendar";
+
+export function calendarRangeForView(
+  anchorDate: string,
+  mode: CalendarViewMode,
+): CalendarRange {
+  // Use noon to avoid DST boundary issues
+  const parts = anchorDate.split("-").map(Number);
+  const date = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+
+  let startDate: Date;
+  let endDate: Date;
+
+  switch (mode) {
+    case "today": {
+      startDate = date;
+      endDate = addLocalDays(date, 1);
+      break;
+    }
+    case "week": {
+      const dayOfWeek = date.getDay(); // 0 = Sunday
+      startDate = addLocalDays(date, -dayOfWeek);
+      endDate = addLocalDays(startDate, 7);
+      break;
+    }
+    case "month": {
+      // First day of the month, noon
+      const firstOfMonth = new Date(parts[0], parts[1] - 1, 1, 12, 0, 0, 0);
+      const startDow = firstOfMonth.getDay(); // 0 = Sunday
+      startDate = addLocalDays(firstOfMonth, -startDow);
+      // Last day of the month, noon
+      const lastOfMonth = new Date(parts[0], parts[1], 0, 12, 0, 0, 0);
+      const lastDow = lastOfMonth.getDay(); // 0=Sun, 6=Sat
+      const endOfGrid = addLocalDays(lastOfMonth, 6 - lastDow);
+      endDate = addLocalDays(endOfGrid, 1); // exclusive
+      break;
+    }
+  }
+
+  const startDateKey = formatLocalDateKey(startDate);
+  const endDateKey = formatLocalDateKey(endDate);
+
+  return {
+    mode,
+    startDate: startDateKey,
+    endDate: endDateKey,
+    timeMin: localDateBoundsToUtcIso(startDateKey).timeMin,
+    timeMax: localDateBoundsToUtcIso(endDateKey).timeMin,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+}
+
+export function eventIntersectsDate(
+  event: CalendarEvent,
+  dateKey: string,
+): boolean {
+  if (event.allDay && event.startDate != null) {
+    const end = event.endDate ?? event.startDate;
+    return dateKey >= event.startDate && dateKey < end;
+  }
+  // Timed event: check if UTC range overlaps the local date
+  const { timeMin, timeMax } = localDateBoundsToUtcIso(dateKey);
+  return event.startTime < timeMax && event.endTime > timeMin;
+}
+
+export function eventTimedOffset(
+  event: CalendarEvent,
+): { startMinutes: number; endMinutes: number } | null {
+  if (event.allDay) return null;
+  const startLocal = utcIsoToLocalFields(event.startTime);
+  const endLocal = utcIsoToLocalFields(event.endTime);
+  const [startH, startM] = startLocal.time.split(":").map(Number);
+  const [endH, endM] = endLocal.time.split(":").map(Number);
+  return {
+    startMinutes: startH * 60 + startM,
+    endMinutes: endH * 60 + endM,
+  };
+}
