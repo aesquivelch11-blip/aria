@@ -161,11 +161,14 @@ export function CalendarEntryForm({
 
   const timeInvalid =
     !allDay && startTime >= endTime;
+  const allDayInvalid = allDay && (!endDate || endDate <= date);
+  const titleInvalid = title.trim().length === 0;
+  const formInvalid = titleInvalid || timeInvalid || allDayInvalid;
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!title.trim() || timeInvalid) return;
+      if (formInvalid) return;
 
       setSaving(true);
       try {
@@ -205,11 +208,8 @@ export function CalendarEntryForm({
         setSaving(false);
       }
     },
-    [title, notes, date, endDate, startTime, endTime, allDay, attendees, addMeet, timeInvalid, onSave],
+    [title, notes, date, endDate, startTime, endTime, allDay, attendees, addMeet, formInvalid, onSave],
   );
-
-  const titleInvalid = title.trim().length === 0;
-  const canSave = !titleInvalid && !timeInvalid && !isSaving;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
@@ -284,7 +284,7 @@ export function CalendarEntryForm({
                 checked={allDay}
                 onChange={(e) => setAllDay(e.target.checked)}
                 disabled={isSaving}
-                className="h-4 w-4 rounded border-border accent-accent"
+                className="h-4 w-4 rounded-sm border-border accent-accent"
               />
               All day
             </label>
@@ -322,6 +322,12 @@ export function CalendarEntryForm({
               </p>
             )}
 
+            {allDayInvalid && (
+              <p role="alert" className="text-sm text-danger">
+                End date must be after start date.
+              </p>
+            )}
+
             <InputField id="entry-notes" label="Notes">
               <TextArea
                 id="entry-notes"
@@ -345,7 +351,7 @@ export function CalendarEntryForm({
                 checked={addMeet}
                 onChange={(e) => setAddMeet(e.target.checked)}
                 disabled={isSaving}
-                className="h-4 w-4 rounded border-border accent-accent"
+                className="h-4 w-4 rounded-sm border-border accent-accent"
               />
               Add Google Meet
             </label>
@@ -373,7 +379,7 @@ export function CalendarEntryForm({
               >
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={!canSave}>
+              <Button type="submit" variant="primary" disabled={formInvalid || isSaving}>
                 {isSaving ? "Saving…" : "Save"}
               </Button>
             </div>

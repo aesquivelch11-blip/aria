@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarEntryForm } from "./CalendarEntryForm";
+import { addLocalDays, formatLocalDateKey } from "../../lib/dateTime";
 
 const mocks = vi.hoisted(() => ({
   localDateTimeToUtcIso: vi.fn(),
@@ -10,7 +11,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../lib/dateTime", () => ({
   localDateTimeToUtcIso: mocks.localDateTimeToUtcIso,
   utcIsoToLocalFields: mocks.utcIsoToLocalFields,
-  formatLocalDateKey: vi.fn(() => "2026-07-23"),
+  formatLocalDateKey: vi.fn((d?: Date) => {
+    const date = d ?? new Date();
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }),
   addLocalDays: vi.fn((d: Date, n: number) => {
     const r = new Date(d);
     r.setDate(r.getDate() + n);
@@ -216,6 +223,96 @@ describe("CalendarEntryForm", () => {
 
     await waitFor(() => {
       expect(onDelete).toHaveBeenCalledWith(event);
+    });
+  });
+
+  it("rejects all-day events with end date same as start date", async () => {
+    const onSave = vi.fn();
+    render(
+      <CalendarEntryForm onSave={onSave} onClose={vi.fn()} />,
+    );
+    // Enable all-day mode
+    const allDayCheckbox = screen.getByLabelText(/all day/i);
+    fireEvent.click(allDayCheckbox);
+
+    // Set same start and end date
+    const dateInput = screen.getByDisplayValue(
+      formatLocalDateKey(new Date()),
+    );
+    // Find end date input
+    const endDateInputs = screen.getAllByDisplayValue(
+      formatLocalDateKey(addLocalDays(new Date(), 1)),
+    );
+    // Set both to same date
+    fireEvent.change(dateInput, { target: { value: "2026-07-23" } });
+    fireEvent.change(endDateInputs[0], { target: { value: "2026-07-23" } });
+
+    // Try to save
+    const saveBtn = screen.getByRole("button", { name: /save/i });
+    fireEvent.click(saveBtn);
+
+    expect(
+      screen.getByRole("alert"),
+    ).toHaveTextContent("End date must be after start date.");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("rejects all-day events with end date before start date", async () => {
+    const onSave = vi.fn();
+    render(
+      <CalendarEntryForm onSave={onSave} onClose={vi.fn()} />,
+    );
+    const allDayCheckbox = screen.getByLabelText(/all day/i);
+    fireEvent.click(allDayCheckbox);
+
+    const dateInput = screen.getByDisplayValue(
+      formatLocalDateKey(new Date()),
+    );
+    const endDateInputs = screen.getAllByDisplayValue(
+      formatLocalDateKey(addLocalDays(new Date(), 1)),
+    );
+    fireEvent.change(dateInput, { target: { value: "2026-07-23" } });
+    fireEvent.change(endDateInputs[0], { target: { value: "2026-07-22" } });
+
+    const saveBtn = screen.getByRole("button", { name: /save/i });
+    fireEvent.click(saveBtn);
+
+    expect(
+      screen.getByRole("alert"),
+    ).toHaveTextContent("End date must be after start date.");
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("accepts all-day events with valid exclusive end date", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CalendarEntryForm onSave={onSave} onClose={vi.fn()} />,
+    );
+    const allDayCheckbox = screen.getByLabelText(/all day/i);
+    fireEvent.click(allDayCheckbox);
+
+    const titleInput = screen.getByRole("textbox", { name: /title/i });
+    fireEvent.change(titleInput, { target: { value: "Valid Event" } });
+
+    const dateInput = screen.getByDisplayValue(
+      formatLocalDateKey(new Date()),
+    );
+    const endDateInputs = screen.getAllByDisplayValue(
+      formatLocalDateKey(addLocalDays(new Date(), 1)),
+    );
+    fireEvent.change(dateInput, { target: { value: "2026-07-23" } });
+    fireEvent.change(endDateInputs[0], { target: { value: "2026-07-24" } });
+
+    const saveBtn = screen.getByRole("button", { name: /save/i });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          endDate: "2026-07-24",
+          allDay: true,
+        }),
+      );
     });
   });
 });

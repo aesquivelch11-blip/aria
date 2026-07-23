@@ -98,7 +98,7 @@ function EventCard({
   return (
     <div
       className={cn(
-        "group/event rounded px-2 py-1 text-xs",
+        "group/event rounded-card px-2 py-1 text-xs",
         isFailed
           ? "border border-danger-border bg-danger-surface"
           : "bg-accent-surface-selected",
@@ -114,7 +114,7 @@ function EventCard({
               <button
                 type="button"
                 aria-label={`Edit ${event.title}`}
-                className="rounded p-0.5 text-text-tertiary hover:text-text"
+                className="rounded-button p-0.5 text-text-tertiary hover:text-text"
                 onClick={(e) => {
                   e.stopPropagation();
                   onEdit(event);
@@ -137,7 +137,7 @@ function EventCard({
               <button
                 type="button"
                 aria-label={`Delete ${event.title}`}
-                className="rounded p-0.5 text-text-tertiary hover:text-danger"
+                className="rounded-button p-0.5 text-text-tertiary hover:text-danger"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(event);
@@ -176,7 +176,7 @@ function EventCard({
             <button
               type="button"
               aria-label="Retry"
-              className="ml-auto flex items-center gap-1 rounded px-1 py-0.5 text-accent hover:bg-accent-surface-selected"
+              className="ml-auto flex items-center gap-1 rounded-button px-1 py-0.5 text-accent hover:bg-accent-surface-selected"
               onClick={(e) => {
                 e.stopPropagation();
                 onRetry(event);
