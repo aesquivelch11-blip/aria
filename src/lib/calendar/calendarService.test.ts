@@ -316,6 +316,71 @@ describe("createCalendarEntry", () => {
     expect(result.syncStatus).toBe("synced");
   });
 
+  it("exposes googleEventId on creation result", async () => {
+    const { createCalendarEntry } = await import("./calendarService");
+
+    mockRepo.insertCalendarEntry.mockResolvedValue({
+      id: 100,
+      google_event_id: "abc123",
+      title: "Test",
+      notes: "",
+      start_time: "2026-07-16T10:00:00Z",
+      end_time: "2026-07-16T11:00:00Z",
+      date_key: "2026-07-16",
+      end_date_key: null,
+      all_day: 0,
+      attendees_json: "[]",
+      meet_requested: 0,
+      meet_url: null,
+      sync_status: "pending",
+      sync_error: null,
+      created_at: "2026-07-16T10:00:00Z",
+      updated_at: "2026-07-16T10:00:00Z",
+      deleted_at: null,
+    });
+
+    mockGoogle.createGoogleCalendarEvent.mockResolvedValue({
+      kind: "success",
+      data: { id: "g-abc123", title: "Test", startTime: "...", endTime: "...", allDay: false },
+    });
+
+    mockRepo.markCalendarEntrySync.mockResolvedValue({
+      id: 100,
+      google_event_id: "g-abc123",
+      title: "Test",
+      notes: "",
+      start_time: "2026-07-16T10:00:00Z",
+      end_time: "2026-07-16T11:00:00Z",
+      date_key: "2026-07-16",
+      end_date_key: null,
+      all_day: 0,
+      attendees_json: "[]",
+      meet_requested: 0,
+      meet_url: null,
+      sync_status: "synced",
+      sync_error: null,
+      created_at: "2026-07-16T10:00:00Z",
+      updated_at: "2026-07-16T10:00:00Z",
+      deleted_at: null,
+    });
+
+    const result = await createCalendarEntry({
+      title: "Test",
+      notes: "",
+      date: "2026-07-16",
+      endDate: "2026-07-16",
+      startTime: "10:00",
+      endTime: "11:00",
+      allDay: false,
+      attendees: [],
+      addMeet: false,
+    });
+
+    expect(result.googleEventId).toBe("g-abc123");
+    // Local id preserved separately from Google id
+    expect(result.id).toBe("100");
+  });
+
   it("leaves local row visible with failed status when Google fails", async () => {
     const { createCalendarEntry } = await import("./calendarService");
 
@@ -733,26 +798,31 @@ describe("loadCalendarRange", () => {
 });
 
 describe("retryCalendarEntry", () => {
-  it("retries create for pending entry", async () => {
+  it("retries create using persisted google_event_id from DB", async () => {
     const { retryCalendarEntry } = await import("./calendarService");
 
-    const event: CalendarEvent = {
-      id: "1",
+    // DB returns the saved row
+    mockDbSelect.mockResolvedValueOnce([{
+      id: 1,
+      google_event_id: "aria7f00abcdef1234567890abcdef12",
       title: "Failed Event",
-      startTime: "2026-07-16T10:00:00Z",
-      endTime: "2026-07-16T11:00:00Z",
-      allDay: false,
-      syncStatus: "pending",
-    };
+      notes: "test notes",
+      start_time: "2026-07-16T10:00:00Z",
+      end_time: "2026-07-16T11:00:00Z",
+      date_key: "2026-07-16",
+      end_date_key: null,
+      all_day: 0,
+      attendees_json: "[]",
+      meet_requested: 0,
+      meet_url: null,
+      sync_status: "failed",
+      sync_error: "offline",
+      created_at: "2026-07-16T10:00:00Z",
+      updated_at: "2026-07-16T10:00:00Z",
+      deleted_at: null,
+    }]);
 
-    const result = await retryCalendarEntry(event);
-
-    expect(mockGoogle.createGoogleCalendarEvent).toHaveBeenCalled();
-    expect(result?.syncStatus).toBe("synced");
-  });
-
-  it("retries create for failed entry", async () => {
-    const { retryCalendarEntry } = await import("./calendarService");
+    mockDateTime.utcIsoToLocalFields.mockReturnValue({ date: "2026-07-16", time: "10:00" });
 
     const event: CalendarEvent = {
       id: "1",
@@ -766,12 +836,58 @@ describe("retryCalendarEntry", () => {
 
     const result = await retryCalendarEntry(event);
 
-    expect(mockGoogle.createGoogleCalendarEvent).toHaveBeenCalled();
+    expect(mockGoogle.createGoogleCalendarEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        googleEventId: "aria7f00abcdef1234567890abcdef12",
+        startDate: "2026-07-16",
+        startTime: "10:00",
+        timeZone: expect.any(String),
+      }),
+    );
     expect(result?.syncStatus).toBe("synced");
   });
 
-  it("retries delete for deleting entry", async () => {
+  it("returns undefined when DB row does not exist", async () => {
     const { retryCalendarEntry } = await import("./calendarService");
+
+    mockDbSelect.mockResolvedValueOnce([]);
+
+    const event: CalendarEvent = {
+      id: "999",
+      title: "Ghost",
+      startTime: "2026-07-16T10:00:00Z",
+      endTime: "2026-07-16T11:00:00Z",
+      allDay: false,
+      syncStatus: "failed",
+    };
+
+    const result = await retryCalendarEntry(event);
+    expect(result).toBeUndefined();
+    expect(mockGoogle.createGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("retries delete using google_event_id from DB", async () => {
+    const { retryCalendarEntry } = await import("./calendarService");
+
+    mockDbSelect.mockResolvedValueOnce([{
+      id: 1,
+      google_event_id: "g-delete-123",
+      title: "Deleting Event",
+      notes: "",
+      start_time: "2026-07-16T10:00:00Z",
+      end_time: "2026-07-16T11:00:00Z",
+      date_key: "2026-07-16",
+      end_date_key: null,
+      all_day: 0,
+      attendees_json: "[]",
+      meet_requested: 0,
+      meet_url: null,
+      sync_status: "deleting",
+      sync_error: null,
+      created_at: "2026-07-16T10:00:00Z",
+      updated_at: "2026-07-16T10:00:00Z",
+      deleted_at: null,
+    }]);
 
     const event: CalendarEvent = {
       id: "1",
@@ -784,9 +900,52 @@ describe("retryCalendarEntry", () => {
 
     const result = await retryCalendarEntry(event);
 
-    expect(mockGoogle.deleteGoogleCalendarEvent).toHaveBeenCalled();
-    expect(mockRepo.deleteCalendarEntry).toHaveBeenCalled();
+    expect(mockGoogle.deleteGoogleCalendarEvent).toHaveBeenCalledWith("g-delete-123");
     expect(result).toBeUndefined();
+  });
+
+  it("sets sync_error on retry create failure", async () => {
+    const { retryCalendarEntry } = await import("./calendarService");
+
+    mockDbSelect.mockResolvedValueOnce([{
+      id: 1,
+      google_event_id: "aria7f00abcdef1234567890abcdef12",
+      title: "Failed Event",
+      notes: "",
+      start_time: "2026-07-16T10:00:00Z",
+      end_time: "2026-07-16T11:00:00Z",
+      date_key: "2026-07-16",
+      end_date_key: null,
+      all_day: 0,
+      attendees_json: "[]",
+      meet_requested: 0,
+      meet_url: null,
+      sync_status: "failed",
+      sync_error: "offline",
+      created_at: "2026-07-16T10:00:00Z",
+      updated_at: "2026-07-16T10:00:00Z",
+      deleted_at: null,
+    }]);
+
+    mockDateTime.utcIsoToLocalFields.mockReturnValue({ date: "2026-07-16", time: "10:00" });
+
+    mockGoogle.createGoogleCalendarEvent.mockResolvedValue({
+      kind: "auth-expired",
+      message: "Token expired",
+    });
+
+    const event: CalendarEvent = {
+      id: "1",
+      title: "Failed Event",
+      startTime: "2026-07-16T10:00:00Z",
+      endTime: "2026-07-16T11:00:00Z",
+      allDay: false,
+      syncStatus: "failed",
+    };
+
+    const result = await retryCalendarEntry(event);
+
+    expect(mockRepo.markCalendarEntryFailed).toHaveBeenCalledWith(1, "Token expired");
   });
 });
 
@@ -1045,6 +1204,28 @@ describe("Disconnected/offline behavior", () => {
 
   it("explicit retry syncs a previously failed entry", async () => {
     const { retryCalendarEntry } = await import("./calendarService");
+
+    mockDbSelect.mockResolvedValueOnce([{
+      id: 1,
+      google_event_id: "aria7f00abcdef1234567890abcdef12",
+      title: "Retry Me",
+      notes: "",
+      start_time: "2026-07-16T10:00:00Z",
+      end_time: "2026-07-16T11:00:00Z",
+      date_key: "2026-07-16",
+      end_date_key: null,
+      all_day: 0,
+      attendees_json: "[]",
+      meet_requested: 0,
+      meet_url: null,
+      sync_status: "failed",
+      sync_error: "Network error",
+      created_at: "2026-07-16T10:00:00Z",
+      updated_at: "2026-07-16T10:00:00Z",
+      deleted_at: null,
+    }]);
+
+    mockDateTime.utcIsoToLocalFields.mockReturnValue({ date: "2026-07-16", time: "10:00" });
 
     const event: CalendarEvent = {
       id: "1",

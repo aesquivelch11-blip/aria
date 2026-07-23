@@ -2,7 +2,7 @@ import type { CalendarEvent, CalendarRange, CalendarRangeResult, CalendarMutatio
 import { getEventsForRange, createGoogleCalendarEvent, updateGoogleCalendarEvent, deleteGoogleCalendarEvent } from "./googleCalendar";
 import * as calendarEntriesRepo from "../../db/repositories/calendar_entries";
 import type { CalendarEntry, CalendarEntryInput, CalendarSyncStatus } from "../../db/types";
-import { localDateBoundsToUtcIso, localDateTimeToUtcIso } from "../dateTime";
+import { localDateBoundsToUtcIso, localDateTimeToUtcIso, utcIsoToLocalFields, addLocalDays, formatLocalDateKey } from "../dateTime";
 import { getDb } from "../../db";
 
 // ---- Public contract ----
@@ -29,15 +29,59 @@ function generateGoogleEventId(): string {
 
 // ---- Internal helpers ----
 
+function nextLocalDateKey(dateKey: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return formatLocalDateKey(
+    addLocalDays(new Date(year, month - 1, day, 12), 1),
+  );
+}
+
+function entryToGoogleInput(entry: CalendarEntry): GoogleCalendarEventInput {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  
+  if (entry.all_day === 1) {
+    const endDate = entry.end_date_key ?? nextLocalDateKey(entry.date_key);
+    return {
+      googleEventId: entry.google_event_id ?? undefined,
+      title: entry.title,
+      notes: entry.notes ?? "",
+      startDate: entry.date_key,
+      endDate,
+      startTime: "00:00",
+      endTime: "00:00",
+      timeZone,
+      allDay: true,
+      attendees: JSON.parse(entry.attendees_json || "[]"),
+      addMeet: entry.meet_requested === 1,
+    };
+  }
+  const start = utcIsoToLocalFields(entry.start_time);
+  const end = utcIsoToLocalFields(entry.end_time);
+  return {
+    googleEventId: entry.google_event_id ?? undefined,
+    title: entry.title,
+    notes: entry.notes ?? "",
+    startDate: start.date,
+    endDate: end.date,
+    startTime: start.time,
+    endTime: end.time,
+    timeZone,
+    allDay: false,
+    attendees: JSON.parse(entry.attendees_json || "[]"),
+    addMeet: entry.meet_requested === 1,
+  };
+}
+
 function entryToCalendarEvent(entry: CalendarEntry): CalendarEvent {
   let startDate: string | null = null;
   let endDate: string | null = null;
   if (entry.all_day) {
     startDate = entry.date_key;
-    endDate = entry.end_date_key ?? entry.date_key;
+    endDate = entry.end_date_key ?? nextLocalDateKey(entry.date_key);
   }
   return {
     // Use numeric id as string for local entries, fallback to google_event_id
+    googleEventId: entry.google_event_id ?? null,
     id: entry.id.toString(),
     title: entry.title,
     startTime: entry.start_time,
@@ -92,6 +136,7 @@ function formDataToEventInput(data: CalendarEntryFormData, googleEventId: string
         endDate: data.endDate,
         startTime: data.startTime,
         endTime: data.endTime,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         allDay: true,
         attendees: data.attendees,
         addMeet: data.addMeet,
@@ -127,6 +172,7 @@ function formDataToEventInput(data: CalendarEntryFormData, googleEventId: string
       endDate: data.endDate,
       startTime: data.startTime,
       endTime: data.endTime,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       allDay: false,
       attendees: data.attendees,
       addMeet: data.addMeet,
@@ -284,6 +330,7 @@ export async function updateCalendarEntry(event: CalendarEvent, input: CalendarE
       endDate: input.endDate,
       startTime: input.startTime,
       endTime: input.endTime,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       allDay: input.allDay,
       attendees: input.attendees,
       addMeet: input.addMeet,
@@ -313,7 +360,7 @@ export async function updateCalendarEntry(event: CalendarEvent, input: CalendarE
 }
 
 export async function deleteCalendarEntry(event: CalendarEvent): Promise<void> {
-  const googleId = event.id; // For remote events, id is the google_event_id
+  const googleId = event.googleEventId ?? event.id; // For remote events, id is the google_event_id
 
   // Check if there's a local entry
   let entry: CalendarEntry | null = null;
@@ -351,6 +398,9 @@ export async function deleteCalendarEntry(event: CalendarEvent): Promise<void> {
     const result = await deleteGoogleCalendarEvent(googleId);
     if (result.kind === "success") {
       await calendarEntriesRepo.deleteCalendarEntry(tombstone.id);
+    } else {
+      const message = result.message || "Delete failed";
+      await calendarEntriesRepo.markCalendarEntryFailed(tombstone.id, message);
     }
     return;
   }
@@ -374,6 +424,9 @@ export async function deleteCalendarEntry(event: CalendarEvent): Promise<void> {
     const result = await deleteGoogleCalendarEvent(entry.google_event_id);
     if (result.kind === "success") {
       await calendarEntriesRepo.deleteCalendarEntry(updated.id);
+    } else {
+      const message = result.message || "Delete failed";
+      await calendarEntriesRepo.markCalendarEntryFailed(entry.id, message);
     }
     return;
   }
@@ -401,6 +454,9 @@ export async function deleteCalendarEntry(event: CalendarEvent): Promise<void> {
   const result = await deleteGoogleCalendarEvent(entry.google_event_id);
   if (result.kind === "success") {
     await calendarEntriesRepo.deleteCalendarEntry(tombstone.id);
+  } else {
+    const message = result.message || "Delete failed";
+    await calendarEntriesRepo.markCalendarEntryFailed(tombstone.id, message);
   }
 }
 
@@ -408,45 +464,40 @@ export async function retryCalendarEntry(event: CalendarEvent): Promise<Calendar
   const status = event.syncStatus;
   if (!status) return;
 
-  if (status === "pending" || status === "failed") {
-    // Retry create
-    const googleInput: GoogleCalendarEventInput = {
-      googleEventId: event.id,
-      title: event.title,
-      notes: event.notes ?? "",
-      startDate: event.startDate ?? event.startTime.slice(0, 10),
-      endDate: event.endDate ?? event.endTime.slice(0, 10),
-      startTime: "00:00",
-      endTime: "00:00",
-      allDay: event.allDay,
-      attendees: event.attendees ?? [],
-      addMeet: Boolean(event.meetUrl),
-    };
+  const entry = await getEntryById(Number(event.id));
+  if (!entry) return undefined;
 
+  if (status === "pending" || status === "failed") {
+    const googleInput = entryToGoogleInput(entry);
     const result = await createGoogleCalendarEvent(googleInput);
 
     if (result.kind === "success") {
-      const synced = await calendarEntriesRepo.markCalendarEntrySync(Number(event.id), {
+      const synced = await calendarEntriesRepo.markCalendarEntrySync(entry.id, {
         google_event_id: result.data.id,
         meet_url: result.data.meetUrl ?? null,
       });
       return entryToCalendarEvent(synced);
     }
 
-    // Mark failed again
     const message = result.kind === "auth-expired"
       ? result.message
       : result.message || "Retry failed";
-    const failed = await calendarEntriesRepo.markCalendarEntryFailed(Number(event.id), message);
+    const failed = await calendarEntriesRepo.markCalendarEntryFailed(entry.id, message);
     return entryToCalendarEvent(failed);
   }
 
   if (status === "deleting") {
-    // Retry delete
-    const googleId = event.id;
-    const result = await deleteGoogleCalendarEvent(googleId);
-    if (result.kind === "success") {
-      await calendarEntriesRepo.deleteCalendarEntry(Number(event.id));
+    const googleId = entry.google_event_id;
+    if (googleId) {
+      const result = await deleteGoogleCalendarEvent(googleId);
+      if (result.kind === "success") {
+        await calendarEntriesRepo.deleteCalendarEntry(entry.id);
+      } else {
+        const message = result.kind === "auth-expired"
+          ? result.message
+          : result.message || "Delete retry failed";
+        await calendarEntriesRepo.markCalendarEntryFailed(entry.id, message);
+      }
     }
     return;
   }
