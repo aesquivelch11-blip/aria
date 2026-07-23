@@ -1,33 +1,71 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarBoard } from "../components/calendar/CalendarBoard";
 import { CalendarConnect } from "../components/calendar/CalendarConnect";
-import { CalendarEventList } from "../components/calendar/CalendarEventList";
+import { CalendarEntryForm } from "../components/calendar/CalendarEntryForm";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
-import { TextInput } from "../components/ui/InputField";
+import { Button } from "../components/ui/Button";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import {
+  authenticateGoogleCalendar,
   isGoogleCalendarAuthenticated,
   isGoogleCalendarConfigured,
 } from "../lib/calendar/googleCalendar";
-import { formatLocalDateKey } from "../lib/dateTime";
+import type {
+  CalendarEvent,
+  CalendarRangeResult,
+  CalendarViewMode,
+} from "../lib/calendar/googleCalendar";
+import {
+  loadCalendarRange,
+  createCalendarEntry,
+  updateCalendarEntry,
+  deleteCalendarEntry,
+  retryCalendarEntry,
+} from "../lib/calendar/calendarService";
+import type { CalendarEntryFormData } from "../lib/calendar/calendarService";
+import {
+  addLocalDays,
+  calendarRangeForView,
+  formatLocalDateKey,
+} from "../lib/dateTime";
 
 export function CalendarView() {
-  const [status, setStatus] = useState<
+  // Auth state
+  const [authStatus, setAuthStatus] = useState<
     "loading" | "connected" | "disconnected" | "not-configured" | "error"
   >("loading");
-  const [today, setToday] = useState(formatLocalDateKey);
 
+  // View state
+  const [mode, setMode] = useState<CalendarViewMode>("today");
+  const [anchorDate, setAnchorDate] = useState(formatLocalDateKey());
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [issue, setIssue] = useState<CalendarRangeResult["issue"]>(null);
+  const [syncedAt, setSyncedAt] = useState<string | null>(null);
+
+  // Form/dialog state
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<CalendarEvent | null>(null);
+  const [deleting, setDeleting] = useState<CalendarEvent | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Auth check
   const checkConnection = useCallback(async () => {
-    setStatus("loading");
+    setAuthStatus("loading");
     if (!isGoogleCalendarConfigured()) {
-      setStatus("not-configured");
+      setAuthStatus("not-configured");
       return;
     }
     try {
-      setStatus(
-        (await isGoogleCalendarAuthenticated()) ? "connected" : "disconnected",
+      setAuthStatus(
+        (await isGoogleCalendarAuthenticated())
+          ? "connected"
+          : "disconnected",
       );
     } catch {
-      setStatus("error");
+      setAuthStatus("error");
     }
   }, []);
 
@@ -35,41 +73,249 @@ export function CalendarView() {
     void checkConnection();
   }, [checkConnection]);
 
+  // Load events when mode or anchorDate changes
+  useEffect(() => {
+    const range = calendarRangeForView(anchorDate, mode);
+    setLoading(true);
+    loadCalendarRange(range).then((result) => {
+      setEvents(result.events);
+      setSyncedAt(result.syncedAt);
+      setIssue(result.issue);
+      setLoading(false);
+    });
+  }, [anchorDate, mode]);
+
+  // Navigation helpers
+  const navigate = useCallback(
+    (direction: "prev" | "next") => {
+      const anchor = new Date(
+        ...(anchorDate.split("-").map(Number) as [number, number, number]),
+      );
+      anchor.setMonth(anchor.getMonth() - 1); // month is 0-indexed in constructor
+      const date = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 12);
+
+      let days = 0;
+      if (mode === "today") days = direction === "prev" ? -1 : 1;
+      else if (mode === "week") days = direction === "prev" ? -7 : 7;
+      else days = direction === "prev" ? -30 : 30; // approximate month
+
+      setAnchorDate(formatLocalDateKey(addLocalDays(date, days)));
+    },
+    [anchorDate, mode],
+  );
+
+  const goToToday = useCallback(() => {
+    setAnchorDate(formatLocalDateKey());
+  }, []);
+
+  // CRUD handlers
+  const handleAddEntry = useCallback(() => {
+    setEditing(null);
+    setFormOpen(true);
+  }, []);
+
+  const handleEdit = useCallback((event: CalendarEvent) => {
+    setEditing(event);
+    setFormOpen(true);
+  }, []);
+
+  const handleDelete = useCallback((event: CalendarEvent) => {
+    setDeleting(event);
+  }, []);
+
+  const handleDeleteConfirm = useCallback(async () => {
+    if (!deleting) return;
+    try {
+      await deleteCalendarEntry(deleting);
+    } finally {
+      setDeleting(null);
+      // Reload range
+      const range = calendarRangeForView(anchorDate, mode);
+      loadCalendarRange(range).then((result) => {
+        setEvents(result.events);
+        setSyncedAt(result.syncedAt);
+        setIssue(result.issue);
+      });
+    }
+  }, [deleting, anchorDate, mode]);
+
+  const handleRetry = useCallback(
+    async (event: CalendarEvent) => {
+      await retryCalendarEntry(event);
+      // Reload range
+      const range = calendarRangeForView(anchorDate, mode);
+      loadCalendarRange(range).then((result) => {
+        setEvents(result.events);
+        setSyncedAt(result.syncedAt);
+        setIssue(result.issue);
+      });
+    },
+    [anchorDate, mode],
+  );
+
+  const handleSave = useCallback(
+    async (data: CalendarEntryFormData) => {
+      setSaving(true);
+      try {
+        if (editing) {
+          await updateCalendarEntry(editing, data);
+        } else {
+          await createCalendarEntry(data);
+        }
+        setFormOpen(false);
+        setEditing(null);
+        // Reload range
+        const range = calendarRangeForView(anchorDate, mode);
+        loadCalendarRange(range).then((result) => {
+          setEvents(result.events);
+          setSyncedAt(result.syncedAt);
+          setIssue(result.issue);
+        });
+      } finally {
+        setSaving(false);
+      }
+    },
+    [editing, anchorDate, mode],
+  );
+
+  const handleCloseForm = useCallback(() => {
+    setFormOpen(false);
+    setEditing(null);
+  }, []);
+
+  // Mode selector labels
+  const modeLabels: { value: CalendarViewMode; label: string }[] = [
+    { value: "today", label: "Today" },
+    { value: "week", label: "Week" },
+    { value: "month", label: "Month" },
+  ];
+
+  // Connection banner
+  const showConnectBanner =
+    authStatus !== "loading" &&
+    authStatus !== "connected" &&
+    authStatus !== "error";
+
   return (
     <PageContainer>
       <PageHeader
         title="Calendar"
         action={
-          <TextInput
-            type="date"
-            aria-label="Choose date"
-            value={today}
-            onChange={(e) => setToday(e.target.value)}
-            density="compact"
-            className="w-auto focus:outline-none"
-          />
+          <Button
+            variant="primary"
+            onClick={handleAddEntry}
+            trailingIcon={<Plus size={16} strokeWidth={1.5} />}
+          >
+            Add entry
+          </Button>
         }
       />
-      {status === "loading" && (
-        <div
-          role="status"
-          className="mx-auto max-w-3xl text-center text-sm text-text-tertiary"
-        >
+
+      {authStatus === "loading" && (
+        <div className="text-center text-sm text-text-tertiary">
           Checking Calendar connection…
         </div>
       )}
-      {status === "error" && (
-        <div className="mx-auto max-w-3xl text-center">
-          <LoadErrorNotice
-            message="Couldn't check Calendar connection."
-            onRetry={() => void checkConnection()}
-          />
+
+      {authStatus === "error" && (
+        <LoadErrorNotice
+          message="Couldn't check Calendar connection."
+          onRetry={() => void checkConnection()}
+        />
+      )}
+
+      {/* Connection banner (non-blocking) */}
+      {showConnectBanner && (
+        <CalendarConnect
+          onConnected={() => void checkConnection()}
+          variant="banner"
+        />
+      )}
+
+      {/* Mode selector + Navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 rounded-button border border-border bg-surface p-0.5">
+          {modeLabels.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              className={`rounded-button px-3 py-1.5 text-sm font-medium transition-colors ${
+                mode === m.value
+                  ? "bg-accent text-accent-foreground"
+                  : "text-text-secondary hover:text-text"
+              }`}
+              onClick={() => setMode(m.value)}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            aria-label="Previous"
+            onClick={() => navigate("prev")}
+          >
+            <ChevronLeft size={16} strokeWidth={1.5} />
+          </Button>
+
+          <Button variant="secondary" onClick={goToToday}>
+            Today
+          </Button>
+
+          <Button
+            variant="ghost"
+            aria-label="Next"
+            onClick={() => navigate("next")}
+          >
+            <ChevronRight size={16} strokeWidth={1.5} />
+          </Button>
+        </div>
+      </div>
+
+      {/* Board */}
+      <CalendarBoard
+        mode={mode}
+        anchorDate={anchorDate}
+        events={events}
+        loading={loading}
+        issue={issue}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        onRetry={handleRetry}
+      />
+
+      {/* Synced-at info */}
+      {syncedAt && !loading && (
+        <p className="text-xs text-text-tertiary">
+          Last synced {new Date(syncedAt).toLocaleString()}
+        </p>
       )}
-      {(status === "disconnected" || status === "not-configured") && (
-        <CalendarConnect onConnected={() => setStatus("connected")} />
+
+      {/* Form dialog */}
+      {formOpen && (
+        <CalendarEntryForm
+          event={editing}
+          onSave={handleSave}
+          onDelete={editing ? handleDelete : undefined}
+          onClose={handleCloseForm}
+          saving={saving}
+        />
       )}
-      {status === "connected" && <CalendarEventList date={today} />}
+
+      {/* Delete confirmation */}
+      {deleting && (
+        <ConfirmDialog
+          open
+          title="Delete this calendar entry?"
+          message="This will remove it from your calendar."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={() => void handleDeleteConfirm()}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
     </PageContainer>
   );
 }
