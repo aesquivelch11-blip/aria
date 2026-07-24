@@ -39,7 +39,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -63,7 +62,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -86,7 +84,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -110,7 +107,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -134,7 +130,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={onPrevMonth}
         onNextMonth={onNextMonth}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -160,7 +155,6 @@ describe("HabitGrid", () => {
         onDelete={onDelete}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -187,7 +181,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -209,7 +202,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -233,7 +225,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -256,7 +247,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -278,7 +268,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -299,7 +288,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -326,7 +314,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -351,7 +338,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -375,7 +361,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -397,7 +382,6 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
-        // NEW: Today jump handler (added in Plan 1)
         onToday={noop}
       />,
     );
@@ -405,7 +389,7 @@ describe("HabitGrid", () => {
     expect(legendItems.find((el) => el.textContent === "Streak broken")).toBeInTheDocument();
     const streakBrokenLabel = screen.getByText("Streak broken");
     const swatch = streakBrokenLabel.querySelector("span") as HTMLElement | null;
-    expect(swatch?.className).toContain("opacity-20");
-    expect(swatch?.className).toContain("border-warning");
+    expect(swatch?.className).toContain("bg-warning-surface");
+    expect(swatch?.className).toContain("border-warning-border");
   });
 });

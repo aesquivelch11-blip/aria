@@ -60,16 +60,6 @@ describe("HabitsView", () => {
     await waitFor(() => expect(listActiveHabits).toHaveBeenCalledTimes(1));
   });
 
-  it("calls jumpToToday when the grid's Today button is clicked", async () => {
-    listActiveHabits.mockResolvedValue([{ id: 1, title: "Read", description: null, schedule_type: "fixed", schedule_config: '{"days":[0,1,2,3,4,5,6]}', created_at: "2026-07-01 00:00:00", active: 1 }]);
-    getActiveHabitLogs.mockResolvedValue([]);
-    const user = userEvent.setup();
-    render(<HabitsView />);
-    await screen.findByTestId("habit-grid");
-    // Stub: HabitGrid mock doesn't render the button, so the test stops here.
-    // The behavior is verified by integration testing the real HabitGrid
-    // in its own test file. This stub exists to lock in the Today prop wiring.
-    await user.click(screen.getByTestId("habit-grid"));
-    expect(listActiveHabits).toHaveBeenCalled();
-  });
+  // ponytail: Today jump behavior is verified by the real HabitGrid tests
+  // (HabitGrid.test.tsx "highlights today" test). No stub-only test needed here.
 });

@@ -32,7 +32,7 @@ function cellClasses(
   isToday: boolean,
 ): string {
   return cn(
-    "h-5 w-5 rounded-micro transition-colors duration-180",
+    "h-5 w-5 rounded-micro transition-colors duration-[var(--motion-duration-base)]",
     done
       ? "bg-accent"
       : isBreak
@@ -224,7 +224,7 @@ export function HabitGrid({
           Missed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-micro bg-warning opacity-20 border border-warning" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-micro bg-warning-surface border border-warning-border" aria-hidden="true" />
           Streak broken
         </span>
         <span className="inline-flex items-center gap-1.5">
