@@ -8,6 +8,7 @@ import { IconButton } from "../ui/IconButton";
 export interface HabitGridProps {
   habits: Habit[];
   doneByHabit: Map<number, Set<string>>;
+  skipByHabit: Map<number, ReadonlySet<string>>;
   range: string[];
   today: string;
   monthLabel: string;
@@ -47,6 +48,7 @@ function cellClasses(
 export function HabitGrid({
   habits,
   doneByHabit,
+  skipByHabit,
   range,
   today,
   monthLabel,
@@ -121,7 +123,8 @@ export function HabitGrid({
           <tbody>
             {habits.map((habit) => {
               const doneDates = doneByHabit.get(habit.id) ?? EMPTY_DATES;
-              const chain = computeChains(habit, doneDates, range);
+              const skipDates = skipByHabit.get(habit.id) ?? EMPTY_DATES;
+              const chain = computeChains(habit, doneDates, range, skipDates);
               const beadByDate = new Map(chain.beads.map((b) => [b.date, b]));
               const total = chain.beads.filter((b) => b.done).length;
 

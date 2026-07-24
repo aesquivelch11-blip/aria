@@ -13,6 +13,7 @@ import {
   createHabit,
   deleteHabit,
   getActiveHabitLogs,
+  getSkipDatesForHabits,
   listActiveHabits,
   logHabitDone,
   clearHabitLog,
@@ -79,6 +80,7 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [doneByHabit, setDoneByHabit] = useState<Map<number, Set<string>>>(new Map());
+  const [skipByHabit, setSkipByHabit] = useState<Map<number, ReadonlySet<string>>>(new Map());
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
@@ -113,8 +115,10 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
         listActiveHabits(),
         getActiveHabitLogs(monthRange[0], monthRange[monthRange.length - 1]),
       ]);
+      const skips = await getSkipDatesForHabits(h.map((habit) => habit.id));
       setHabits(h);
       setDoneByHabit(logSets(logs));
+      setSkipByHabit(skips);
       setLoaded(true);
     } catch {
       setLoadError("Couldn't load habits.");
@@ -249,6 +253,7 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
           <HabitGrid
             habits={habits}
             doneByHabit={doneByHabit}
+            skipByHabit={skipByHabit}
             range={monthRange}
             today={today}
             monthLabel={monthLabel}

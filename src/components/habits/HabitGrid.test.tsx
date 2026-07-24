@@ -31,6 +31,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -54,6 +55,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={doneByHabit}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -76,6 +78,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -99,6 +102,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -122,6 +126,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -147,6 +152,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -173,6 +179,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={doneByHabit}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -194,6 +201,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -217,6 +225,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[makeHabit()]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={[]}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -239,6 +248,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-01"
         monthLabel="July 2026"
@@ -260,6 +270,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -280,6 +291,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -306,6 +318,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={doneByHabit}
+        skipByHabit={new Map()}
         range={range}
         today="2026-07-03"
         monthLabel="July 2026"
@@ -330,6 +343,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={doneByHabit}
+        skipByHabit={new Map()}
         range={range}
         today="2026-07-03"
         monthLabel="July 2026"
@@ -353,6 +367,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[habit]}
         doneByHabit={doneByHabit}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -374,6 +389,7 @@ describe("HabitGrid", () => {
       <HabitGrid
         habits={[makeHabit()]}
         doneByHabit={new Map()}
+        skipByHabit={new Map()}
         range={julyRange()}
         today="2026-07-15"
         monthLabel="July 2026"
@@ -391,5 +407,34 @@ describe("HabitGrid", () => {
     const swatch = streakBrokenLabel.querySelector("span") as HTMLElement | null;
     expect(swatch?.className).toContain("bg-warning-surface");
     expect(swatch?.className).toContain("border-warning-border");
+  });
+
+  it("renders a skipped date as not-scheduled (no button, no Missed label)", () => {
+    const habit = makeHabit({
+      schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }), // Mon-Fri
+    });
+    const skipByHabit = new Map<number, ReadonlySet<string>>([[1, new Set(["2026-07-02"])]]);
+    render(
+      <HabitGrid
+        habits={[habit]}
+        doneByHabit={new Map()}
+        skipByHabit={skipByHabit}
+        range={julyRange()}
+        today="2026-07-15"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        onToday={noop}
+      />,
+    );
+    // 2026-07-02 is Thursday — was scheduled but is now skipped.
+    // Should render as "not scheduled", not as a button.
+    const cell = screen.getByLabelText("Read, 2026-07-02, not scheduled");
+    expect(cell.tagName).toBe("TD");
+    // No button inside this cell.
+    expect(cell.querySelector("button")).toBeNull();
   });
 });

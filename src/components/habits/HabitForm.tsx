@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Habit, HabitScheduleType } from "../../db/types";
 import { parseHabitSchedule } from "../../lib/habitChains";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
+import { addSkipDate, getSkipDates, removeSkipDate } from "../../db/repositories/habits";
 import { Button } from "../ui/Button";
 import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
 import { IconButton } from "../ui/IconButton";
@@ -69,6 +70,8 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   const [freqEvery, setFreqEvery] = useState<number>(initialFreqEvery);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [skipDates, setSkipDates] = useState<string[]>([]);
+  const [skipsExpanded, setSkipsExpanded] = useState(false);
 
   const hasValidFixedDays = scheduleType !== "fixed" || days.length > 0;
   const hasValidFrequency =
@@ -111,6 +114,12 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
       first.focus();
     }
   }
+
+  useEffect(() => {
+    if (initial?.id != null) {
+      void getSkipDates(initial.id).then(setSkipDates);
+    }
+  }, [initial?.id]);
 
   useEffect(() => {
     prevFocusRef.current =
@@ -339,6 +348,67 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                   Choose a number between 1 and 30.
                 </p>
               )}
+
+              <details
+                className="rounded-button border border-border bg-surface-elevated"
+                onToggle={(e) => setSkipsExpanded((e.currentTarget as HTMLDetailsElement).open)}
+              >
+                <summary className="pressable cursor-pointer px-3 py-2 text-sm font-medium text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:text-text">
+                  Manage rest days ({skipDates.length})
+                </summary>
+                {skipsExpanded && (
+                  <div className="space-y-2 border-t border-border px-3 py-3">
+                    {skipDates.length === 0 ? (
+                      <p className="text-xs text-text-tertiary">No rest days set.</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {skipDates.map((date) => (
+                          <li key={date} className="flex items-center justify-between text-sm">
+                            <span className="tabular-nums text-text">{date}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove skip on ${date}`}
+                              disabled={saving}
+                              onClick={async () => {
+                                if (initial?.id == null) return;
+                                await removeSkipDate(initial.id, date);
+                                setSkipDates((prev) => prev.filter((d) => d !== date));
+                              }}
+                              className="pressable text-xs text-text-tertiary hover:text-danger"
+                            >
+                              Remove
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex items-center gap-2 border-t border-border pt-2">
+                      <input
+                        type="date"
+                        aria-label="Add a rest day"
+                        disabled={saving || initial?.id == null}
+                        onChange={async (e) => {
+                          const value = e.target.value;
+                          if (!value || initial?.id == null) return;
+                          if (skipDates.includes(value)) {
+                            e.target.value = "";
+                            return;
+                          }
+                          await addSkipDate(initial.id, value);
+                          setSkipDates((prev) => [...prev, value].sort());
+                          e.target.value = "";
+                        }}
+                        className="flex-1 rounded-input border border-border bg-surface px-2 py-1 text-sm text-text"
+                      />
+                    </div>
+                    {initial?.id == null && (
+                      <p className="text-xs text-text-tertiary">
+                        Save the habit first to manage rest days.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </details>
             </fieldset>
 
             {saveError && (

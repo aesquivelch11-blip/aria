@@ -464,5 +464,21 @@ pub fn get_migrations() -> Vec<Migration> {
                 END;
             "#,
         },
+        Migration {
+            version: 15,
+            description: "add_habit_skips_table",
+            kind: MigrationKind::Up,
+            sql: r#"
+                CREATE TABLE IF NOT EXISTS habit_skips (
+                    habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+                    skip_date TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                    PRIMARY KEY (habit_id, skip_date)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_habit_skips_habit_date
+                    ON habit_skips(habit_id, skip_date);
+            "#,
+        },
     ]
 }

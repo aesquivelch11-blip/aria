@@ -113,3 +113,47 @@ export async function getActiveHabitLogs(
     [from, to],
   );
 }
+
+export async function addSkipDate(habitId: number, skipDate: string): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "INSERT OR IGNORE INTO habit_skips (habit_id, skip_date) VALUES ($1, $2)",
+    [habitId, skipDate],
+  );
+}
+
+export async function removeSkipDate(habitId: number, skipDate: string): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "DELETE FROM habit_skips WHERE habit_id = $1 AND skip_date = $2",
+    [habitId, skipDate],
+  );
+}
+
+export async function getSkipDates(habitId: number): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.select<{ skip_date: string }[]>(
+    "SELECT skip_date FROM habit_skips WHERE habit_id = $1 ORDER BY skip_date",
+    [habitId],
+  );
+  return rows.map((r) => r.skip_date);
+}
+
+export async function getSkipDatesForHabits(
+  habitIds: number[],
+): Promise<Map<number, Set<string>>> {
+  if (habitIds.length === 0) return new Map();
+  const db = await getDb();
+  const placeholders = habitIds.map((_, i) => `$${i + 1}`).join(", ");
+  const rows = await db.select<{ habit_id: number; skip_date: string }[]>(
+    `SELECT habit_id, skip_date FROM habit_skips WHERE habit_id IN (${placeholders}) ORDER BY habit_id, skip_date`,
+    habitIds,
+  );
+  const result = new Map<number, Set<string>>();
+  for (const row of rows) {
+    const dates = result.get(row.habit_id) ?? new Set<string>();
+    dates.add(row.skip_date);
+    result.set(row.habit_id, dates);
+  }
+  return result;
+}

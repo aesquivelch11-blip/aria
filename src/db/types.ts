@@ -107,6 +107,12 @@ export interface HabitLog {
   created_at: string;
 }
 
+export interface HabitSkip {
+  habit_id: number;
+  skip_date: string;
+  created_at: string;
+}
+
 export interface AntiGoal {
   id: number;
   big_goal_id: number;

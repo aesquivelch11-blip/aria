@@ -219,6 +219,35 @@ describe("computeChains", () => {
   });
 });
 
+it("removes skip dates from resolved schedule", () => {
+  const habit: HabitLike = {
+    schedule_type: "fixed",
+    schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }), // Mon-Fri
+  };
+  const range = ["2026-07-01", "2026-07-02", "2026-07-03"]; // Wed-Fri
+  const skips = new Set(["2026-07-02"]);
+  expect(resolveScheduledDays(habit, range, skips)).toEqual([
+    "2026-07-01",
+    "2026-07-03",
+  ]);
+});
+
+it("treats empty/undefined skipDates as no skips", () => {
+  const habit: HabitLike = {
+    schedule_type: "fixed",
+    schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }),
+  };
+  const range = ["2026-07-01", "2026-07-02"];
+  expect(resolveScheduledDays(habit, range, undefined)).toEqual([
+    "2026-07-01",
+    "2026-07-02",
+  ]);
+  expect(resolveScheduledDays(habit, range, new Set())).toEqual([
+    "2026-07-01",
+    "2026-07-02",
+  ]);
+});
+
 describe("weekday timezone correctness (regression)", () => {
   // Force a UTC+ timezone so a local-parse / UTC-read mismatch surfaces.
   // Node re-reads process.env.TZ for subsequent Date operations.

@@ -90,6 +90,7 @@ function weekdayPicks(count: number): number[] {
 export function resolveScheduledDays(
   habit: HabitLike,
   range: string[],
+  skipDates?: ReadonlySet<string>,
 ): string[] {
   const config = parseHabitSchedule(habit);
   if (!config) return [];
@@ -136,6 +137,13 @@ export function resolveScheduledDays(
     }
   }
 
+  if (skipDates && skipDates.size > 0) {
+    // Iterate over a snapshot so deletion during iteration is safe.
+    for (const d of [...scheduled]) {
+      if (skipDates.has(d)) scheduled.delete(d);
+    }
+  }
+
   return [...scheduled].sort();
 }
 
@@ -158,8 +166,9 @@ export function computeChains(
   habit: HabitLike,
   doneDates: Set<string>,
   range: string[],
+  skipDates?: ReadonlySet<string>,
 ): ChainResult {
-  const scheduled = resolveScheduledDays(habit, range);
+  const scheduled = resolveScheduledDays(habit, range, skipDates);
   const scheduledDates = new Set(scheduled);
   const beads: Bead[] = range.map((date) => {
     const isScheduled = scheduledDates.has(date);

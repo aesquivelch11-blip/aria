@@ -8,6 +8,14 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { HabitForm } from "./HabitForm";
 
+vi.mock("../../db/repositories/habits", () => ({
+  addSkipDate: vi.fn(),
+  removeSkipDate: vi.fn(),
+  getSkipDates: vi.fn().mockResolvedValue([]),
+}));
+
+import { getSkipDates } from "../../db/repositories/habits";
+
 function renderForm(onSave = vi.fn().mockResolvedValue(undefined)) {
   const onClose = vi.fn();
   render(<HabitForm onSave={onSave} onClose={onClose} />);
@@ -204,4 +212,28 @@ describe("HabitForm", () => {
     );
     expect(screen.getByLabelText("Title")).toHaveValue("Read");
   });
+
+  it("renders the rest-days disclosure with a count when editing a habit with skips", async () => {
+    const initial = makeHabit({ id: 99, title: "Read" });
+    vi.mocked(getSkipDates).mockResolvedValueOnce(["2026-07-15", "2026-07-22"]);
+
+    render(<HabitForm initial={initial} onSave={vi.fn().mockResolvedValue(undefined)} onClose={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Manage rest days \(2\)/)).toBeInTheDocument(),
+    );
+  });
 });
+
+function makeHabit(overrides: Partial<import("../../db/types").Habit> = {}): import("../../db/types").Habit {
+  return {
+    id: 1,
+    title: "Read",
+    description: null,
+    schedule_type: "fixed",
+    schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+    created_at: "2026-07-01T00:00:00",
+    active: 1,
+    ...overrides,
+  };
+}

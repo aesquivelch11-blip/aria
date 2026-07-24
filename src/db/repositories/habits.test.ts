@@ -15,6 +15,10 @@ import {
   clearHabitLog,
   getLogs,
   getActiveHabitLogs,
+  addSkipDate,
+  getSkipDates,
+  getSkipDatesForHabits,
+  removeSkipDate,
 } from "./habits";
 
 // Prime getDb: the first call to getDb() triggers initializeDb which does a
@@ -143,5 +147,78 @@ describe("habits repository", () => {
       expect.stringContaining("INNER JOIN habits"),
       ["2026-07-01", "2026-07-31"],
     );
+  });
+});
+
+describe("habit skips", () => {
+  it("adds and retrieves a skip date", async () => {
+    mockExecute.mockResolvedValue({ lastInsertId: 100 });
+    mockSelect.mockResolvedValueOnce([{ skip_date: "2026-07-15" }]);
+
+    const { createHabit } = await import("./habits");
+
+    const id = await createHabit({
+      title: "Skip test 1",
+      description: null,
+      schedule_type: "fixed",
+      schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+      active: 1,
+    });
+
+    await addSkipDate(id, "2026-07-15");
+    const skips = await getSkipDates(id);
+    expect(skips).toEqual(["2026-07-15"]);
+  });
+
+  it("removes a skip date", async () => {
+    mockExecute.mockResolvedValue({ lastInsertId: 101 });
+    mockSelect.mockResolvedValueOnce([]);
+
+    const { createHabit } = await import("./habits");
+
+    const id = await createHabit({
+      title: "Skip test 2",
+      description: null,
+      schedule_type: "fixed",
+      schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+      active: 1,
+    });
+
+    await addSkipDate(id, "2026-07-15");
+    await removeSkipDate(id, "2026-07-15");
+    expect(await getSkipDates(id)).toEqual([]);
+  });
+
+  it("batches skip dates for multiple habits", async () => {
+    mockExecute.mockResolvedValueOnce({ lastInsertId: 200 });
+    mockExecute.mockResolvedValueOnce({ lastInsertId: 201 });
+    mockSelect.mockResolvedValueOnce([
+      { habit_id: 200, skip_date: "2026-07-15" },
+      { habit_id: 201, skip_date: "2026-07-16" },
+    ]);
+
+    const { createHabit } = await import("./habits");
+
+    const id1 = await createHabit({
+      title: "Skip test 3a",
+      description: null,
+      schedule_type: "fixed",
+      schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+      active: 1,
+    });
+    const id2 = await createHabit({
+      title: "Skip test 3b",
+      description: null,
+      schedule_type: "fixed",
+      schedule_config: JSON.stringify({ days: [1, 3, 5] }),
+      active: 1,
+    });
+
+    await addSkipDate(id1, "2026-07-15");
+    await addSkipDate(id2, "2026-07-16");
+
+    const map = await getSkipDatesForHabits([id1, id2]);
+    expect(map.get(id1)).toEqual(new Set(["2026-07-15"]));
+    expect(map.get(id2)).toEqual(new Set(["2026-07-16"]));
   });
 });
