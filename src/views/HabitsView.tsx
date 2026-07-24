@@ -133,8 +133,9 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
     if (target) {
       setEditing(target);
       setFormOpen(true);
-      if (pendingHabitIdRef) pendingHabitIdRef.current = null;
     }
+    // ponytail: always clear to prevent stale ref if habit was deleted
+    if (pendingHabitIdRef) pendingHabitIdRef.current = null;
   }, [habits, pendingHabitIdRef]);
 
   function shiftMonth(delta: number) {
