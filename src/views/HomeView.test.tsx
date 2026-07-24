@@ -17,6 +17,14 @@ vi.mock("../db/repositories/tasks", () => ({
   completeTask: vi.fn(),
 }));
 
+vi.mock("../db/repositories/habits", () => ({
+  listActiveHabits: vi.fn().mockResolvedValue([]),
+  getActiveHabitLogs: vi.fn().mockResolvedValue([]),
+  getSkipDatesForHabits: vi.fn().mockResolvedValue(new Map()),
+  logHabitDone: vi.fn(),
+  clearHabitLog: vi.fn(),
+}));
+
 vi.mock("../components/home/IntentionLine", () => ({
   IntentionLine: () => <div>Focus field</div>,
 }));
@@ -378,6 +386,29 @@ describe("HomeView", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("Tomorrow task")).toBeInTheDocument();
       expect(tomorrowTab).toHaveAttribute("aria-selected", "true");
+    });
+  });
+});
+
+describe("HomeView with TodayHabits", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(tasksRepo.getTodaysTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([]);
+    vi.mocked(tasksRepo.getTomorrowsTasks).mockResolvedValue([]);
+  });
+
+  it("renders without crashing when no habits are scheduled", async () => {
+    render(
+      <HomeView
+        onOpenNote={vi.fn()}
+        onOpenTask={vi.fn()}
+        onOpenTasks={vi.fn()}
+        onOpenGoal={vi.fn()}
+      />,
+    );
+    await waitFor(() => {
+      expect(document.body.textContent).not.toContain("Today's habits");
     });
   });
 });

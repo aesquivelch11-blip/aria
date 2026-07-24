@@ -6,6 +6,7 @@ import { GoalPulse } from "../components/home/GoalPulse";
 import { IntentionLine } from "../components/home/IntentionLine";
 import { QuickTaskInput } from "../components/home/QuickTaskInput";
 import { RecentNotesCard } from "../components/home/RecentNotesCard";
+import { TodayHabits } from "../components/home/TodayHabits";
 import { PageContainer } from "../components/layout/PageContainer";
 import { ReminderIndicator } from "../components/reminders/ReminderIndicator";
 import { TaskItem } from "../components/tasks/TaskItem";
@@ -383,6 +384,7 @@ export function HomeView({
             </Card>
           )}
 
+          <TodayHabits />
           <ReminderIndicator onOpenTask={onOpenTask} />
           <CalendarEventList
             date={formatLocalDateKey(now)}
