@@ -83,6 +83,8 @@ export function TodayHabits() {
         setError("Couldn't update habit.");
       } finally {
         pendingTogglesRef.current.delete(habit.id);
+        // ponytail: force re-render so disabled state clears; ref mutations don't trigger renders
+        setDoneToday((prev) => new Set(prev));
       }
     },
     [doneToday, today],
