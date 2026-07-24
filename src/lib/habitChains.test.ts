@@ -232,6 +232,38 @@ it("removes skip dates from resolved schedule", () => {
   ]);
 });
 
+it("removes dates strictly after pausedUntil (pause is inclusive)", () => {
+  const habit: HabitLike = {
+    schedule_type: "fixed",
+    schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }), // Mon-Fri
+  };
+  const range = ["2026-07-01", "2026-07-02", "2026-07-03"]; // Wed-Fri
+  expect(resolveScheduledDays(habit, range, undefined, "2026-07-02")).toEqual([
+    "2026-07-01",
+    "2026-07-02",
+  ]);
+  expect(resolveScheduledDays(habit, range, undefined, "2026-07-01")).toEqual([
+    "2026-07-01",
+  ]);
+  expect(resolveScheduledDays(habit, range, undefined, "2026-07-03")).toEqual([
+    "2026-07-01",
+    "2026-07-02",
+    "2026-07-03",
+  ]);
+});
+
+it("treats null pausedUntil as not paused", () => {
+  const habit: HabitLike = {
+    schedule_type: "fixed",
+    schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }),
+  };
+  const range = ["2026-07-01", "2026-07-02"];
+  expect(resolveScheduledDays(habit, range, undefined, null)).toEqual([
+    "2026-07-01",
+    "2026-07-02",
+  ]);
+});
+
 it("treats empty/undefined skipDates as no skips", () => {
   const habit: HabitLike = {
     schedule_type: "fixed",

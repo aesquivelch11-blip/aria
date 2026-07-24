@@ -1,10 +1,12 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { HabitForm } from "./HabitForm";
 
@@ -193,6 +195,7 @@ describe("HabitForm", () => {
       description: "",
       schedule_type: "frequency",
       schedule_config: '{"per":"days","count":1,"every":5}',
+      paused_until: null,
     });
   });
 
@@ -225,6 +228,41 @@ describe("HabitForm", () => {
   });
 });
 
+it("renders the Pause until input pre-populated from initial.paused_until", async () => {
+  const user = userEvent.setup();
+  const initial = makeHabit({ id: 7, paused_until: "2026-08-15" });
+  render(
+    <HabitForm initial={initial} onSave={vi.fn().mockResolvedValue(undefined)} onClose={vi.fn()} />,
+  );
+  const summary = screen.getByText(/Manage rest days/);
+  await act(async () => {
+    const details = summary.closest("details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle", { bubbles: true }));
+  });
+  expect(screen.getByLabelText("Pause until date")).toHaveValue("2026-08-15");
+});
+
+it("submits paused_until in the save payload", async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<HabitForm onSave={onSave} onClose={vi.fn()} />);
+  const summary = screen.getByText(/Manage rest days/);
+  await act(async () => {
+    const details = summary.closest("details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle", { bubbles: true }));
+  });
+  await user.type(screen.getByLabelText("Title"), "Read");
+  await user.clear(screen.getByLabelText("Pause until date"));
+  await user.type(screen.getByLabelText("Pause until date"), "2026-08-15");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ paused_until: "2026-08-15" }),
+  );
+});
+
 function makeHabit(overrides: Partial<import("../../db/types").Habit> = {}): import("../../db/types").Habit {
   return {
     id: 1,
@@ -234,6 +272,7 @@ function makeHabit(overrides: Partial<import("../../db/types").Habit> = {}): imp
     schedule_config: JSON.stringify({ days: [1, 3, 5] }),
     created_at: "2026-07-01T00:00:00",
     active: 1,
+    paused_until: null,
     ...overrides,
   };
 }

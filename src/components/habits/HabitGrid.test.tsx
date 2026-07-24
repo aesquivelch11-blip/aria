@@ -12,6 +12,7 @@ function makeHabit(overrides: Partial<Habit> = {}): Habit {
     schedule_config: JSON.stringify({ days: [0, 1, 2, 3, 4, 5, 6] }),
     created_at: "2026-07-01 00:00:00",
     active: 1,
+    paused_until: null,
     ...overrides,
   };
 }
@@ -409,7 +410,35 @@ describe("HabitGrid", () => {
     expect(swatch?.className).toContain("border-warning-border");
   });
 
-  it("renders a skipped date as not-scheduled (no button, no Missed label)", () => {
+  it("does not schedule dates strictly after a habit's paused_until", () => {
+  const habit = makeHabit({
+    schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }),
+    paused_until: "2026-07-02",
+  });
+  render(
+    <HabitGrid
+      habits={[habit]}
+      doneByHabit={new Map()}
+      skipByHabit={new Map()}
+      range={julyRange()}
+      today="2026-07-15"
+      monthLabel="July 2026"
+      onToggle={noop}
+      onEdit={noop}
+      onDelete={noop}
+      onPrevMonth={noop}
+      onNextMonth={noop}
+      onToday={noop}
+    />,
+  );
+  // 2026-07-03 is Friday — strictly after pausedUntil=2026-07-02.
+  // It must render as "not scheduled".
+  const cell = screen.getByLabelText("Read, 2026-07-03, not scheduled");
+  expect(cell.tagName).toBe("TD");
+  expect(cell.querySelector("button")).toBeNull();
+});
+
+it("renders a skipped date as not-scheduled (no button, no Missed label)", () => {
     const habit = makeHabit({
       schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }), // Mon-Fri
     });

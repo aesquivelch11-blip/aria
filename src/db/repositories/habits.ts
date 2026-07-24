@@ -53,6 +53,7 @@ export async function updateHabit(
   if (patch.schedule_config !== undefined)
     add("schedule_config", patch.schedule_config);
   if (patch.active !== undefined) add("active", patch.active);
+  if (patch.paused_until !== undefined) add("paused_until", patch.paused_until);
   if (sets.length === 0) return;
   await (await getDb()).execute(
     `UPDATE habits SET ${sets.join(", ")} WHERE id = $1`,

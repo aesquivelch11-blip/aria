@@ -14,6 +14,7 @@ export interface HabitDraft {
   description: string;
   schedule_type: HabitScheduleType;
   schedule_config: string;
+  paused_until: string | null;
 }
 
 interface HabitFormProps {
@@ -72,6 +73,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [skipDates, setSkipDates] = useState<string[]>([]);
   const [skipsExpanded, setSkipsExpanded] = useState(false);
+  const [pausedUntil, setPausedUntil] = useState<string | null>(initial?.paused_until ?? null);
 
   const hasValidFixedDays = scheduleType !== "fixed" || days.length > 0;
   const hasValidFrequency =
@@ -122,6 +124,10 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   }, [initial?.id]);
 
   useEffect(() => {
+    setPausedUntil(initial?.paused_until ?? null);
+  }, [initial?.paused_until]);
+
+  useEffect(() => {
     prevFocusRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -155,6 +161,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
         description: description.trim(),
         schedule_type: scheduleType,
         schedule_config,
+        paused_until: pausedUntil,
       });
     } catch {
       setSaveError("Couldn't save this habit. Your changes are still here.");
@@ -414,6 +421,34 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                         Save the habit first to manage rest days.
                       </p>
                     )}
+                    <div className="space-y-2 border-t border-border pt-2">
+                      <span className="block text-xs font-medium text-text-secondary">
+                        Pause until (inclusive)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="date"
+                          aria-label="Pause until date"
+                          disabled={saving}
+                          value={pausedUntil ?? ""}
+                          onChange={(e) => setPausedUntil(e.target.value || null)}
+                          className="flex-1 rounded-input border border-border bg-surface px-2 py-1 text-sm text-text"
+                        />
+                        {pausedUntil && (
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => setPausedUntil(null)}
+                            className="pressable text-xs text-text-tertiary hover:text-text"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-text-tertiary">
+                        The habit runs through this date, then pauses. Leave empty to keep it active.
+                      </p>
+                    </div>
                   </div>
                 )}
               </details>

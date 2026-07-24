@@ -97,6 +97,11 @@ export interface Habit {
   schedule_config: string; // JSON: HabitFixedConfig | HabitFrequencyConfig
   created_at: string;
   active: 0 | 1;
+  /**
+   * Inclusive boundary date (YYYY-MM-DD). Dates strictly after this are not
+   * scheduled. NULL = not paused.
+   */
+  paused_until: string | null;
 }
 
 export interface HabitLog {
@@ -244,10 +249,11 @@ export type DailySystemPatch = Pick<
 >;
 
 export type HabitPatch = Partial<
-  Pick<Habit, "title" | "description" | "schedule_type" | "schedule_config" | "active">
+  Pick<Habit, "title" | "description" | "schedule_type" | "schedule_config" | "active" | "paused_until">
 >;
-export type HabitInput = Omit<Habit, "id" | "created_at" | "active"> & {
+export type HabitInput = Omit<Habit, "id" | "created_at" | "active" | "paused_until"> & {
   active?: 0 | 1;
+  paused_until?: string | null;
 };
 
 export type TaskInput = Omit<

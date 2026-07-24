@@ -2,6 +2,7 @@ export interface HabitLike {
   schedule_type: "fixed" | "frequency";
   schedule_config: string; // JSON
   created_at?: string;
+  paused_until?: string | null;
 }
 
 export interface HabitFixedConfig {
@@ -91,6 +92,7 @@ export function resolveScheduledDays(
   habit: HabitLike,
   range: string[],
   skipDates?: ReadonlySet<string>,
+  pausedUntil?: string | null,
 ): string[] {
   const config = parseHabitSchedule(habit);
   if (!config) return [];
@@ -144,6 +146,14 @@ export function resolveScheduledDays(
     }
   }
 
+  if (pausedUntil != null) {
+    // Pause boundary is INCLUSIVE: dates <= pausedUntil remain scheduled.
+    // Snapshot before iterating to avoid Set mutation during iteration.
+    for (const d of [...scheduled]) {
+      if (d > pausedUntil) scheduled.delete(d);
+    }
+  }
+
   return [...scheduled].sort();
 }
 
@@ -168,7 +178,12 @@ export function computeChains(
   range: string[],
   skipDates?: ReadonlySet<string>,
 ): ChainResult {
-  const scheduled = resolveScheduledDays(habit, range, skipDates);
+  const scheduled = resolveScheduledDays(
+    habit,
+    range,
+    skipDates,
+    habit.paused_until ?? null,
+  );
   const scheduledDates = new Set(scheduled);
   const beads: Bead[] = range.map((date) => {
     const isScheduled = scheduledDates.has(date);

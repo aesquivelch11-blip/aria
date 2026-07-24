@@ -477,5 +477,13 @@ pub fn get_migrations() -> Vec<Migration> {
                 );
             "#,
         },
+        Migration {
+            version: 16,
+            description: "add_habit_paused_until",
+            kind: MigrationKind::Up,
+            sql: r#"
+                ALTER TABLE habits ADD COLUMN paused_until TEXT;
+            "#,
+        },
     ]
 }
