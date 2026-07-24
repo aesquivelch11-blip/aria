@@ -9,13 +9,14 @@ import type {
 export async function createHabit(input: HabitInput): Promise<number> {
   const db = await getDb();
   const result = await db.execute(
-    "INSERT INTO habits (title, description, schedule_type, schedule_config, active) VALUES ($1, $2, $3, $4, $5)",
+    "INSERT INTO habits (title, description, schedule_type, schedule_config, active, paused_until) VALUES ($1, $2, $3, $4, $5, $6)",
     [
       input.title,
       input.description ?? null,
       input.schedule_type,
       input.schedule_config,
       input.active ?? 1,
+      input.paused_until ?? null,
     ],
   );
   return (result as { lastInsertId: number }).lastInsertId;
