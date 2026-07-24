@@ -1,6 +1,9 @@
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { computeChains } from "../../lib/habitChains";
 import type { Habit } from "../../db/types";
+import { Card } from "../ui/Card";
+import { IconButton } from "../ui/IconButton";
 
 export interface HabitGridProps {
   habits: Habit[];
@@ -13,6 +16,7 @@ export interface HabitGridProps {
   onDelete: (habit: Habit) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
+  onToday: () => void;
 }
 
 const EMPTY_DATES = new Set<string>();
@@ -36,7 +40,7 @@ function cellClasses(
         : scheduled
           ? "border border-text-tertiary"
           : "border border-border",
-    isToday && "ring-1 ring-accent ring-offset-1",
+    isToday && "outline outline-1 outline-accent outline-offset-2",
   );
 }
 
@@ -51,26 +55,33 @@ export function HabitGrid({
   onDelete,
   onPrevMonth,
   onNextMonth,
+  onToday,
 }: HabitGridProps) {
   return (
-    <div className="rounded-md border border-border bg-surface-elevated shadow-lift">
+    <Card variant="elevated" padding="none">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <button
-          type="button"
-          aria-label="Previous month"
-          onClick={onPrevMonth}
-          className="pressable rounded-sm px-2 py-1 text-sm text-text-secondary"
-        >
-          &larr;
-        </button>
+        <div className="flex items-center gap-1">
+          <IconButton
+            label="Previous month"
+            icon={<ChevronLeft aria-hidden="true" size={16} strokeWidth={1.75} />}
+            size="sm"
+            onClick={onPrevMonth}
+          />
+          <IconButton
+            label="Next month"
+            icon={<ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} />}
+            size="sm"
+            onClick={onNextMonth}
+          />
+        </div>
         <h2 className="text-sm font-medium text-text">{monthLabel}</h2>
         <button
           type="button"
-          aria-label="Next month"
-          onClick={onNextMonth}
-          className="pressable rounded-sm px-2 py-1 text-sm text-text-secondary"
+          aria-label="Jump to today"
+          onClick={onToday}
+          className="pressable rounded-button border border-border px-3 py-1 text-xs font-medium text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated hover:text-text"
         >
-          &rarr;
+          Today
         </button>
       </div>
 
@@ -118,29 +129,36 @@ export function HabitGrid({
                 <tr key={habit.id} className="border-b border-border last:border-b-0">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-elevated px-3 py-2 align-top font-normal">
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="line-clamp-2 min-w-0 text-sm font-medium"
-                        title={habit.title}
-                      >
-                        {habit.title}
-                      </span>
-                      <div className="flex shrink-0 gap-1">
-                        <button
-                          type="button"
-                          aria-label={`Edit ${habit.title}`}
+                      <div className="min-w-0">
+                        <span
+                          className="line-clamp-1 text-sm font-medium"
+                          title={habit.title}
+                        >
+                          {habit.title}
+                        </span>
+                        {habit.description && (
+                          <p
+                            className="mt-0.5 line-clamp-1 text-xs text-text-tertiary"
+                            title={habit.description}
+                          >
+                            {habit.description}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-0.5">
+                        <IconButton
+                          label={`Edit ${habit.title}`}
+                          icon={<Pencil aria-hidden="true" size={14} strokeWidth={1.75} />}
+                          size="sm"
                           onClick={() => onEdit(habit)}
-                          className="pressable rounded-sm px-1.5 py-0.5 text-xs text-text-secondary"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Delete ${habit.title}`}
+                        />
+                        <IconButton
+                          label={`Delete ${habit.title}`}
+                          icon={<Trash2 aria-hidden="true" size={14} strokeWidth={1.75} />}
+                          size="sm"
+                          variant="danger"
                           onClick={() => onDelete(habit)}
-                          className="pressable rounded-sm px-1.5 py-0.5 text-xs text-text-secondary"
-                        >
-                          Delete
-                        </button>
+                        />
                       </div>
                     </div>
                   </th>
@@ -183,8 +201,11 @@ export function HabitGrid({
                       </td>
                     );
                   })}
-                  <td className="px-3 py-2 text-center text-xs tabular-nums text-text-tertiary">
-                    {total}
+                  <td className="px-3 py-2 text-center align-top">
+                    <div className="text-xs tabular-nums text-text-tertiary">{total}</div>
+                    {chain.atRisk && !chain.broken && (
+                      <div className="mt-1 text-xs font-medium text-warning">At risk</div>
+                    )}
                   </td>
                 </tr>
               );
@@ -203,7 +224,7 @@ export function HabitGrid({
           Missed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-micro border border-warning" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 rounded-micro bg-warning opacity-20 border border-warning" aria-hidden="true" />
           Streak broken
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -211,6 +232,6 @@ export function HabitGrid({
           Not scheduled
         </span>
       </div>
-    </div>
+    </Card>
   );
 }

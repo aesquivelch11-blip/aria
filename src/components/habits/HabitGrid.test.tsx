@@ -39,6 +39,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     expect(screen.getByText("Read")).toBeInTheDocument();
@@ -61,6 +63,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     const cell = screen.getByLabelText("Read, 2026-07-10, done");
@@ -82,6 +86,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     fireEvent.click(screen.getByLabelText("Read, 2026-07-01, missed"));
@@ -104,6 +110,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     const cell = screen.getByLabelText("Read, 2026-07-12, not scheduled");
@@ -126,6 +134,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={onPrevMonth}
         onNextMonth={onNextMonth}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     fireEvent.click(screen.getByLabelText("Previous month"));
@@ -150,6 +160,8 @@ describe("HabitGrid", () => {
         onDelete={onDelete}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     fireEvent.click(screen.getByLabelText("Edit Read"));
@@ -175,6 +187,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     const row = screen.getByText("Read").closest("tr");
@@ -195,6 +209,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     expect(screen.getByLabelText("Previous month")).toBeInTheDocument();
@@ -217,6 +233,8 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     expect(screen.getByRole("columnheader", { name: "Habit" })).toBeInTheDocument();
@@ -224,7 +242,7 @@ describe("HabitGrid", () => {
     expect(screen.getByText("Read")).toBeInTheDocument();
   });
 
-  it("highlights today with accent ring styling", () => {
+  it("highlights today with accent outline styling", () => {
     const habit = makeHabit();
     render(
       <HabitGrid
@@ -238,9 +256,156 @@ describe("HabitGrid", () => {
         onDelete={noop}
         onPrevMonth={noop}
         onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
       />,
     );
     const todayCell = screen.getByRole("button", { name: "Read, 2026-07-01, missed" });
-    expect(todayCell.querySelector("span")?.className).toContain("ring-accent");
+    expect(todayCell.querySelector("span")?.className).toContain("outline-accent");
+  });
+
+  it("shows the habit description as a secondary line when present", () => {
+    const habit = makeHabit({ description: "Read every morning" });
+    render(
+      <HabitGrid
+        habits={[habit]}
+        doneByHabit={new Map()}
+        range={julyRange()}
+        today="2026-07-15"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
+      />,
+    );
+    expect(screen.getByText("Read every morning")).toBeInTheDocument();
+  });
+
+  it("does not render a description line when the description is null", () => {
+    const habit = makeHabit({ description: null });
+    render(
+      <HabitGrid
+        habits={[habit]}
+        doneByHabit={new Map()}
+        range={julyRange()}
+        today="2026-07-15"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
+      />,
+    );
+    expect(screen.queryByText(/morning/i)).not.toBeInTheDocument();
+  });
+
+  it("shows 'At risk' when the last scheduled bead is exactly one consecutive miss and no break", () => {
+    const habit = makeHabit({
+      schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }),
+    });
+    const doneByHabit = new Map([
+      [1, new Set(["2026-07-01", "2026-07-02"])], // Wed + Thu done
+    ]);
+    const range = ["2026-07-01", "2026-07-02", "2026-07-03"]; // Wed-Fri
+    render(
+      <HabitGrid
+        habits={[habit]}
+        doneByHabit={doneByHabit}
+        range={range}
+        today="2026-07-03"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
+      />,
+    );
+    expect(screen.getByText("At risk")).toBeInTheDocument();
+  });
+
+  it("does NOT show 'At risk' when two consecutive misses have already broken the streak", () => {
+    const habit = makeHabit({
+      schedule_config: JSON.stringify({ days: [1, 2, 3, 4, 5] }),
+    });
+    const doneByHabit = new Map([[1, new Set(["2026-07-01"])]]); // Wed done
+    const range = ["2026-07-01", "2026-07-02", "2026-07-03"]; // Wed-Fri
+    render(
+      <HabitGrid
+        habits={[habit]}
+        doneByHabit={doneByHabit}
+        range={range}
+        today="2026-07-03"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
+      />,
+    );
+    expect(screen.queryByText("At risk")).not.toBeInTheDocument();
+  });
+
+  it("does not surface current or longest streak counts in the row (anti-gamification)", () => {
+    const habit = makeHabit();
+    const doneByHabit = new Map([
+      [1, new Set(["2026-07-01", "2026-07-02", "2026-07-03", "2026-07-04"])],
+    ]);
+    render(
+      <HabitGrid
+        habits={[habit]}
+        doneByHabit={doneByHabit}
+        range={julyRange()}
+        today="2026-07-15"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
+      />,
+    );
+    const row = screen.getByText("Read").closest("tr");
+    expect(row).not.toBeNull();
+    expect(row!.textContent).not.toContain("/4");
+  });
+
+  it("renders the Streak broken legend swatch with a warning-tinted fill", () => {
+    render(
+      <HabitGrid
+        habits={[makeHabit()]}
+        doneByHabit={new Map()}
+        range={julyRange()}
+        today="2026-07-15"
+        monthLabel="July 2026"
+        onToggle={noop}
+        onEdit={noop}
+        onDelete={noop}
+        onPrevMonth={noop}
+        onNextMonth={noop}
+        // NEW: Today jump handler (added in Plan 1)
+        onToday={noop}
+      />,
+    );
+    const legendItems = screen.getAllByText(/streak broken|missed|done|not scheduled/i);
+    expect(legendItems.find((el) => el.textContent === "Streak broken")).toBeInTheDocument();
+    const streakBrokenLabel = screen.getByText("Streak broken");
+    const swatch = streakBrokenLabel.querySelector("span") as HTMLElement | null;
+    expect(swatch?.className).toContain("opacity-20");
+    expect(swatch?.className).toContain("border-warning");
   });
 });

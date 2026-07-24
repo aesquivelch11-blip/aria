@@ -1,11 +1,14 @@
-import { Sparkles } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HabitForm, type HabitDraft } from "../components/habits/HabitForm";
 import { HabitGrid } from "../components/habits/HabitGrid";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
+import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
+import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonCard } from "../components/ui/Skeleton";
 import {
   createHabit,
   deleteHabit,
@@ -70,6 +73,7 @@ function daysInMonthRange(year: number, month: number): string[] {
 export function HabitsView() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [doneByHabit, setDoneByHabit] = useState<Map<number, Set<string>>>(new Map());
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
@@ -99,13 +103,19 @@ export function HabitsView() {
   );
 
   const loadData = useCallback(async () => {
-    const [h, logs] = await Promise.all([
-      listActiveHabits(),
-      getActiveHabitLogs(monthRange[0], monthRange[monthRange.length - 1]),
-    ]);
-    setHabits(h);
-    setDoneByHabit(logSets(logs));
-    setLoaded(true);
+    setLoadError(null);
+    try {
+      const [h, logs] = await Promise.all([
+        listActiveHabits(),
+        getActiveHabitLogs(monthRange[0], monthRange[monthRange.length - 1]),
+      ]);
+      setHabits(h);
+      setDoneByHabit(logSets(logs));
+      setLoaded(true);
+    } catch {
+      setLoadError("Couldn't load habits.");
+      setLoaded(true);
+    }
   }, [monthRange]);
 
   useEffect(() => {
@@ -117,6 +127,11 @@ export function HabitsView() {
       const d = new Date(prev.year, prev.month + delta, 1);
       return { year: d.getFullYear(), month: d.getMonth() };
     });
+  }
+
+  function jumpToToday() {
+    const now = new Date();
+    setMonthCursor({ year: now.getFullYear(), month: now.getMonth() });
   }
 
   async function toggle(habit: Habit, date: string) {
@@ -179,20 +194,32 @@ export function HabitsView() {
       <PageHeader
         title="Habits"
         action={
-          <button
+          <Button
             type="button"
+            variant="primary"
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
             }}
-            className="pressable rounded-sm bg-accent px-3 py-1.5 text-sm text-accent-foreground"
           >
+            <Plus aria-hidden="true" size={16} strokeWidth={1.5} />
             New habit
-          </button>
+          </Button>
         }
       />
 
-      {!loaded ? null : habits.length === 0 ? (
+      {!loaded ? (
+        <SkeletonCard />
+      ) : loadError ? (
+        <LoadErrorNotice
+          message={loadError}
+          onRetry={() => {
+            setLoaded(false);
+            setLoadError(null);
+            void loadData();
+          }}
+        />
+      ) : habits.length === 0 ? (
         <EmptyState
           icon={Sparkles}
           title="No habits yet"
@@ -217,6 +244,7 @@ export function HabitsView() {
             onDelete={(habit) => setDeleteTarget(habit)}
             onPrevMonth={() => shiftMonth(-1)}
             onNextMonth={() => shiftMonth(1)}
+            onToday={jumpToToday}
           />
         </>
       )}
