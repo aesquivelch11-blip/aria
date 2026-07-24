@@ -1,5 +1,5 @@
 import { Plus, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HabitForm, type HabitDraft } from "../components/habits/HabitForm";
 import { HabitGrid } from "../components/habits/HabitGrid";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
@@ -20,6 +20,10 @@ import {
 } from "../db/repositories/habits";
 import type { Habit, HabitLog } from "../db/types";
 import { formatLocalDateKey } from "../lib/dateTime";
+
+export interface HabitsViewProps {
+  pendingHabitIdRef?: MutableRefObject<number | null>;
+}
 
 const EMPTY_DATES = new Set<string>();
 
@@ -70,7 +74,7 @@ function daysInMonthRange(year: number, month: number): string[] {
  * Aesthetic posture: Calm graphite-mist, sage-mist accent, anti-gamification.
  * Layout: bullet-journal-style grid — habits as rows, days-of-month as columns.
  */
-export function HabitsView() {
+export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -121,6 +125,17 @@ export function HabitsView() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const habitId = pendingHabitIdRef?.current;
+    if (habitId == null) return;
+    const target = habits.find((h) => h.id === habitId);
+    if (target) {
+      setEditing(target);
+      setFormOpen(true);
+      if (pendingHabitIdRef) pendingHabitIdRef.current = null;
+    }
+  }, [habits, pendingHabitIdRef]);
 
   function shiftMonth(delta: number) {
     setMonthCursor((prev) => {

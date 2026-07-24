@@ -430,5 +430,39 @@ pub fn get_migrations() -> Vec<Migration> {
             "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 14,
+            description: "add_habit_fts5_search_triggers",
+            kind: MigrationKind::Up,
+            sql: r#"
+                CREATE TRIGGER IF NOT EXISTS habit_search_ai
+                AFTER INSERT ON habits
+                BEGIN
+                    INSERT INTO search_index(entity_type, entity_id, title, content)
+                    VALUES ('habit', NEW.id, NEW.title, IFNULL(NEW.description, ''));
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS habit_search_au
+                AFTER UPDATE OF title, description ON habits
+                BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'habit' AND entity_id = OLD.id;
+                    INSERT INTO search_index(entity_type, entity_id, title, content)
+                    VALUES ('habit', NEW.id, NEW.title, IFNULL(NEW.description, ''));
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS habit_search_ad
+                AFTER DELETE ON habits
+                BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'habit' AND entity_id = OLD.id;
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS habit_search_archive
+                AFTER UPDATE OF active ON habits
+                WHEN NEW.active = 0
+                BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'habit' AND entity_id = OLD.id;
+                END;
+            "#,
+        },
     ]
 }

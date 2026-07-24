@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "./components/layout/AppShell";
 import { RouteSkeleton } from "./components/layout/RouteSkeleton";
 import { Sidebar, type ViewId } from "./components/layout/Sidebar";
@@ -43,6 +43,7 @@ export default function App() {
   const [pendingProjectId, setPendingProjectId] = useState<number | null>(null);
   const [pendingGoalTarget, setPendingGoalTarget] =
     useState<GoalSearchTarget | null>(null);
+  const pendingHabitIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!onboarded) return;
@@ -158,7 +159,7 @@ export default function App() {
     ),
     habits: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
-        <HabitsView />
+        <HabitsView pendingHabitIdRef={pendingHabitIdRef} />
       </Suspense>
     ),
     settings: <SettingsView />,
@@ -193,6 +194,9 @@ export default function App() {
             } else if (result.entity_type === "project") {
               setPendingProjectId(result.entity_id);
               setActiveView("projects");
+            } else if (result.entity_type === "habit") {
+              pendingHabitIdRef.current = result.entity_id;
+              setActiveView("habits");
             } else if (
               result.entity_type === "goal" ||
               result.entity_type === "checkpoint" ||

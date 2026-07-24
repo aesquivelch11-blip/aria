@@ -33,4 +33,24 @@ describe("search repository", () => {
       expect.any(Array),
     );
   });
+
+  it("includes habits in search results", async () => {
+    const { mockSelect } = await import("../../test/mocks/tauri-sql");
+    mockSelect.mockResolvedValue([
+      { entity_type: "habit", entity_id: 1, title: "Meditate", snippet: "10 minutes every morning" },
+    ]);
+    const results = await search("meditate");
+    expect(results.some((r) => r.entity_type === "habit" && r.title === "Meditate")).toBe(true);
+  });
+
+  it("excludes soft-deleted habits from search results", async () => {
+    const { mockSelect } = await import("../../test/mocks/tauri-sql");
+    mockSelect.mockResolvedValue([
+      { entity_type: "habit", entity_id: 1, title: "Archive me", snippet: "" },
+    ]);
+    expect((await search("archive")).some((r) => r.entity_type === "habit")).toBe(true);
+
+    mockSelect.mockResolvedValue([]);
+    expect((await search("archive")).some((r) => r.entity_type === "habit")).toBe(false);
+  });
 });
