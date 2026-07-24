@@ -371,8 +371,12 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                               disabled={saving}
                               onClick={async () => {
                                 if (initial?.id == null) return;
-                                await removeSkipDate(initial.id, date);
-                                setSkipDates((prev) => prev.filter((d) => d !== date));
+                                try {
+                                  await removeSkipDate(initial.id, date);
+                                  setSkipDates((prev) => prev.filter((d) => d !== date));
+                                } catch {
+                                  // ponytail: silent failure keeps UI consistent; error state if users report it
+                                }
                               }}
                               className="pressable text-xs text-text-tertiary hover:text-danger"
                             >
@@ -394,9 +398,13 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                             e.target.value = "";
                             return;
                           }
-                          await addSkipDate(initial.id, value);
-                          setSkipDates((prev) => [...prev, value].sort());
-                          e.target.value = "";
+                          try {
+                            await addSkipDate(initial.id, value);
+                            setSkipDates((prev) => [...prev, value].sort());
+                            e.target.value = "";
+                          } catch {
+                            // ponytail: silent failure keeps UI consistent
+                          }
                         }}
                         className="flex-1 rounded-input border border-border bg-surface px-2 py-1 text-sm text-text"
                       />

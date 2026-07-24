@@ -475,9 +475,6 @@ pub fn get_migrations() -> Vec<Migration> {
                     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
                     PRIMARY KEY (habit_id, skip_date)
                 );
-
-                CREATE INDEX IF NOT EXISTS idx_habit_skips_habit_date
-                    ON habit_skips(habit_id, skip_date);
             "#,
         },
     ]
