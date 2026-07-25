@@ -10,7 +10,7 @@ const BACKDROP_URL: Record<"dark" | "light", string> = {
 
 const SCRIM_COLOR: Record<"dark" | "light", string> = {
   dark: "rgba(23, 25, 23, 0.42)",
-  light: "rgba(243, 244, 242, 0.38)",
+  light: "rgba(245, 243, 241, 0.38)",
 };
 
 /**

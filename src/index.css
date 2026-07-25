@@ -100,33 +100,33 @@
 
 :root[data-theme="light"],
 [data-theme-preview="light"] {
-  --bg: #f3f4f2;
-  --surface: #fafbf9;
-  --surface-elevated: #ffffff;
-  --border: #d8ded9;
-  --text: #262b27;
-  --text-secondary: #545b55;
-  --text-tertiary: #616861;
-  --accent: #47695a;
-  --accent-hover: #3a584a;
+  --bg: #f5f3f1;
+  --surface: #fafaf8;
+  --surface-elevated: #fefefe;
+  --border: #d8d9d5;
+  --text: #2a2f2b;
+  --text-secondary: #5a6058;
+  --text-tertiary: #676d65;
+  --accent: #4a6b5c;
+  --accent-hover: #3d5a4c;
   --accent-foreground: #ffffff;
-  --success: #4b7457;
+  --success: #4d7659;
   --warning: #8a642b;
-  --danger: #8a3b41;
+  --danger: #8b3c42;
   --danger-foreground: #ffffff;
   --scrim: rgba(0, 0, 0, 0.3);
   --glass: rgba(255, 255, 255, 0.6);
   --glass-border: rgba(0, 0, 0, 0.06);
   --shadow: rgba(24, 32, 27, 0.08);
   --shadow-ambient: rgba(24, 32, 27, 0.1);
-  --cat-health: #4e6e56;
-  --cat-personal: #5e5680;
-  --cat-professional: #4e6276;
-  --cat-faith: #63558e;
-  --cat-family: #7a5666;
-  --cat-friends: #45707f;
-  --cat-work: #6e6448;
-  --cat-default: #666d77;
+  --cat-health: #507058;
+  --cat-personal: #605882;
+  --cat-professional: #506478;
+  --cat-faith: #655790;
+  --cat-family: #7c5868;
+  --cat-friends: #477281;
+  --cat-work: #70664a;
+  --cat-default: #68707a;
 }
 
 @theme inline {
@@ -271,6 +271,26 @@ textarea:focus-visible,
   }
 }
 
+@keyframes aria-dialog-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@keyframes aria-overlay-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes aria-inline-form-enter {
   from {
     opacity: 0;
@@ -371,7 +391,7 @@ textarea:focus-visible,
  * a persistent resting transform is genuinely required.
  */
 
-.animate-fade-in,
+.motion-fade-in,
 .motion-overlay-enter {
   animation: aria-fade-in var(--motion-duration-base)
     var(--motion-ease-standard) both;
@@ -380,6 +400,16 @@ textarea:focus-visible,
 .motion-dialog-enter {
   animation: aria-dialog-enter var(--motion-duration-slow)
     var(--motion-ease-emphasized) backwards;
+}
+
+.motion-dialog-exit {
+  animation: aria-dialog-exit var(--motion-duration-base)
+    var(--motion-ease-standard) forwards;
+}
+
+.motion-overlay-exit {
+  animation: aria-overlay-exit var(--motion-duration-base)
+    var(--motion-ease-standard) forwards;
 }
 
 .motion-inline-form-enter {
@@ -487,9 +517,11 @@ textarea:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
+  .motion-fade-in,
   .motion-overlay-enter,
+  .motion-overlay-exit,
   .motion-dialog-enter,
+  .motion-dialog-exit,
   .motion-inline-form-enter,
   .motion-note-editor-enter,
   .motion-disclosure-enter,

@@ -3,13 +3,15 @@ import { cn } from "../../lib/utils";
 
 export function DialogBackdrop({
   className,
+  exiting,
   ...props
-}: HTMLAttributes<HTMLDivElement>) {
+}: HTMLAttributes<HTMLDivElement> & { exiting?: boolean }) {
   return (
     <div
       aria-hidden="true"
       className={cn(
-        "motion-overlay-enter absolute inset-0 bg-scrim",
+        exiting ? "motion-overlay-exit" : "motion-overlay-enter",
+        "absolute inset-0 bg-scrim",
         className,
       )}
       {...props}
@@ -19,12 +21,13 @@ export function DialogBackdrop({
 
 export const DialogSurface = forwardRef<
   HTMLDivElement,
-  HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
+  HTMLAttributes<HTMLDivElement> & { exiting?: boolean }
+>(({ className, exiting, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "motion-dialog-enter rounded-lg border border-border shadow-lift",
+      exiting ? "motion-dialog-exit" : "motion-dialog-enter",
+      "rounded-lg border border-border shadow-lift",
       className,
     )}
     {...props}

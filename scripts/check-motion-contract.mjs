@@ -32,8 +32,11 @@ const requiredCss = [
   "--motion-duration-slow: 220ms;",
   "--motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);",
   "--motion-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);",
+  ".motion-fade-in",
   ".motion-overlay-enter",
+  ".motion-overlay-exit",
   ".motion-dialog-enter",
+  ".motion-dialog-exit",
   ".motion-inline-form-enter",
   ".motion-note-editor-enter",
   ".motion-disclosure-enter",
@@ -72,8 +75,11 @@ const reducedBlock =
     : css.slice(reducedStart, notesStart === -1 ? css.length : notesStart);
 
 for (const selector of [
+  ".motion-fade-in",
   ".motion-overlay-enter",
+  ".motion-overlay-exit",
   ".motion-dialog-enter",
+  ".motion-dialog-exit",
   ".motion-inline-form-enter",
   ".motion-note-editor-enter",
   ".motion-disclosure-enter",

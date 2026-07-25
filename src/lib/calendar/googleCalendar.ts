@@ -386,26 +386,54 @@ export async function createGoogleCalendarEvent(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarMutationResultWire>(
-    "create_google_calendar_event",
-    {
-      request: {
-        clientId,
-        clientSecret,
-        googleEventId: input.googleEventId,
-        title: input.title,
-        notes: input.notes,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        allDay: input.allDay,
-        attendees: input.attendees,
-        addMeet: input.addMeet,
-        timeZone: input.timeZone,
+  console.log("[calendar-sync] invoking create_google_calendar_event with:", {
+    clientIdLength: clientId.length,
+    googleEventId: input.googleEventId,
+    title: input.title,
+    allDay: input.allDay,
+    timeZone: input.timeZone,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    startTime: input.startTime,
+    endTime: input.endTime,
+    attendeesCount: input.attendees?.length ?? 0,
+    addMeet: input.addMeet,
+  });
+
+  let result: GoogleCalendarMutationResultWire;
+  try {
+    result = await invoke<GoogleCalendarMutationResultWire>(
+      "create_google_calendar_event",
+      {
+        request: {
+          clientId,
+          clientSecret,
+          googleEventId: input.googleEventId,
+          title: input.title,
+          notes: input.notes,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          allDay: input.allDay,
+          attendees: input.attendees,
+          addMeet: input.addMeet,
+          timeZone: input.timeZone,
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.log("[calendar-sync] invoke error:", msg);
+    return {
+      kind: "request-failed",
+      status: null,
+      reason: "invoke-error",
+      message: msg,
+    } as CalendarMutationResult<CalendarEvent>;
+  }
+
+  console.log("[calendar-sync] raw wire result:", result.kind, result.message);
 
   return mapMutationResult(result);
 }
@@ -417,26 +445,38 @@ export async function updateGoogleCalendarEvent(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarMutationResultWire>(
-    "update_google_calendar_event",
-    {
-      request: {
-        clientId,
-        clientSecret,
-        googleEventId,
-        title: input.title,
-        notes: input.notes,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        allDay: input.allDay,
-        attendees: input.attendees,
-        addMeet: input.addMeet,
-        timeZone: input.timeZone,
+  let result: GoogleCalendarMutationResultWire;
+  try {
+    result = await invoke<GoogleCalendarMutationResultWire>(
+      "update_google_calendar_event",
+      {
+        request: {
+          clientId,
+          clientSecret,
+          googleEventId,
+          title: input.title,
+          notes: input.notes,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          allDay: input.allDay,
+          attendees: input.attendees,
+          addMeet: input.addMeet,
+          timeZone: input.timeZone,
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.log("[calendar-sync] invoke error:", msg);
+    return {
+      kind: "request-failed",
+      status: null,
+      reason: "invoke-error",
+      message: msg,
+    } as CalendarMutationResult<CalendarEvent>;
+  }
 
   return mapMutationResult(result);
 }
@@ -447,12 +487,24 @@ export async function deleteGoogleCalendarEvent(
   const clientId = getClientId();
   const clientSecret = getClientSecret();
 
-  const result = await invoke<GoogleCalendarMutationResultWire>(
-    "delete_google_calendar_event",
-    {
-      request: { googleEventId, clientId, clientSecret },
-    },
-  );
+  let result: GoogleCalendarMutationResultWire;
+  try {
+    result = await invoke<GoogleCalendarMutationResultWire>(
+      "delete_google_calendar_event",
+      {
+        request: { googleEventId, clientId, clientSecret },
+      },
+    );
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.log("[calendar-sync] invoke error:", msg);
+    return {
+      kind: "request-failed",
+      status: null,
+      reason: "invoke-error",
+      message: msg,
+    } as CalendarMutationResult<void>;
+  }
 
   if (result.kind === "success") return { kind: "success", data: undefined };
   return {

@@ -11,7 +11,7 @@ export const DARK_GLASS: RainGlassPalette = {
 };
 
 export const LIGHT_GLASS: RainGlassPalette = {
-  tint: [0.93, 0.95, 0.93],
+  tint: [0.94, 0.95, 0.93],
   tintStrength: 0.22,
 };
 

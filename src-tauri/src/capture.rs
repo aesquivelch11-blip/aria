@@ -21,7 +21,12 @@ pub struct CaptureSaveRequest {
 #[tauri::command]
 pub fn capture_save(app: AppHandle, request: CaptureSaveRequest) -> Result<(), String> {
     let title = request.title.trim().to_string();
-    if title.is_empty() || !request.local_date.chars().all(|c| c.is_ascii_digit() || c == '-') {
+    if title.is_empty()
+        || !request
+            .local_date
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '-')
+    {
         return Err("Quick capture needs a title and YYYY-MM-DD local date".into());
     }
     let path = app

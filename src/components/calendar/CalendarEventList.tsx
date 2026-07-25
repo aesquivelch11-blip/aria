@@ -141,49 +141,53 @@ export function CalendarEventList({
           Loading calendar…
         </p>
       ) : result && events.length === 0 ? (
-        <p className="text-sm text-text-tertiary">
-          {result.source === "network"
-            ? "No events today."
-            : "No cached events for this date."}
-        </p>
+        <div className="motion-fade-in" key="empty">
+          <p className="text-sm text-text-tertiary">
+            {result.source === "network"
+              ? "No events today."
+              : "No cached events for this date."}
+          </p>
+        </div>
       ) : result ? (
-            <div className="divide-y divide-border">
-          {events.map((event) => (
-            <div
-              key={event.id}
-              data-testid={`calendar-event-${event.id}`}
-              className="flex items-center gap-3 py-2"
-            >
-              <span className="w-20 flex-shrink-0 text-xs text-text-tertiary">
-                {event.allDay
-                  ? "All day"
-                  : new Date(event.startTime).toLocaleTimeString(undefined, {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
-              </span>
-              <div className="min-w-0 flex-1">
-                <span className="text-sm text-text">{event.title}</span>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                  {event.meetUrl && (
-                    <a
-                      href={event.meetUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-accent hover:text-accent-hover"
-                    >
-                      Google Meet
-                    </a>
-                  )}
-                  {event.attendees && event.attendees.length > 0 && (
-                    <span className="text-xs text-text-tertiary">
-                      +{event.attendees.length} attendees
-                    </span>
-                  )}
+        <div className="motion-fade-in" key="data">
+          <div className="divide-y divide-border">
+            {events.map((event) => (
+              <div
+                key={event.id}
+                data-testid={`calendar-event-${event.id}`}
+                className="flex items-center gap-3 py-2"
+              >
+                <span className="w-20 flex-shrink-0 text-xs text-text-tertiary">
+                  {event.allDay
+                    ? "All day"
+                    : new Date(event.startTime).toLocaleTimeString(undefined, {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="text-sm text-text">{event.title}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    {event.meetUrl && (
+                      <a
+                        href={event.meetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-accent hover:text-accent-hover"
+                      >
+                        Google Meet
+                      </a>
+                    )}
+                    {event.attendees && event.attendees.length > 0 && (
+                      <span className="text-xs text-text-tertiary">
+                        +{event.attendees.length} attendees
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ) : null}
     </Card>

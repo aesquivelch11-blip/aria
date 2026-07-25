@@ -21,6 +21,7 @@ import {
 } from "../db/repositories/habits";
 import type { Habit, HabitLog } from "../db/types";
 import { formatLocalDateKey } from "../lib/dateTime";
+import { useDialogExit } from "../lib/useDialogExit";
 
 export interface HabitsViewProps {
   pendingHabitIdRef?: MutableRefObject<number | null>;
@@ -82,6 +83,7 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
   const [doneByHabit, setDoneByHabit] = useState<Map<number, Set<string>>>(new Map());
   const [skipByHabit, setSkipByHabit] = useState<Map<number, ReadonlySet<string>>>(new Map());
   const [formOpen, setFormOpen] = useState(false);
+  const { visible: formVisible, exiting: formExiting } = useDialogExit(formOpen);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Habit | null>(null);
@@ -230,47 +232,54 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
 
       {!loaded ? (
         <SkeletonCard />
-      ) : loadError ? (
-        <LoadErrorNotice
-          message={loadError}
-          onRetry={() => {
-            setLoaded(false);
-            setLoadError(null);
-            void loadData();
-          }}
-        />
-      ) : habits.length === 0 ? (
-        <EmptyState
-          icon={Sparkles}
-          title="No habits yet"
-          description="Build and maintain your daily habits."
-          actionLabel="Add your first habit"
-          onAction={() => setFormOpen(true)}
-        />
       ) : (
-        <>
-          {toggleError && <Notice role="alert">{toggleError}</Notice>}
-          <HabitGrid
-            habits={habits}
-            doneByHabit={doneByHabit}
-            skipByHabit={skipByHabit}
-            range={monthRange}
-            today={today}
-            monthLabel={monthLabel}
-            onToggle={toggle}
-            onEdit={(habit) => {
-              setEditing(habit);
-              setFormOpen(true);
-            }}
-            onDelete={(habit) => setDeleteTarget(habit)}
-            onPrevMonth={() => shiftMonth(-1)}
-            onNextMonth={() => shiftMonth(1)}
-            onToday={jumpToToday}
-          />
-        </>
+        <div
+          className="motion-fade-in"
+          key={loadError ? "error" : habits.length === 0 ? "empty" : "data"}
+        >
+          {loadError ? (
+            <LoadErrorNotice
+              message={loadError}
+              onRetry={() => {
+                setLoaded(false);
+                setLoadError(null);
+                void loadData();
+              }}
+            />
+          ) : habits.length === 0 ? (
+            <EmptyState
+              icon={Sparkles}
+              title="No habits yet"
+              description="Build and maintain your daily habits."
+              actionLabel="Add your first habit"
+              onAction={() => setFormOpen(true)}
+            />
+          ) : (
+            <>
+              {toggleError && <Notice role="alert">{toggleError}</Notice>}
+              <HabitGrid
+                habits={habits}
+                doneByHabit={doneByHabit}
+                skipByHabit={skipByHabit}
+                range={monthRange}
+                today={today}
+                monthLabel={monthLabel}
+                onToggle={toggle}
+                onEdit={(habit) => {
+                  setEditing(habit);
+                  setFormOpen(true);
+                }}
+                onDelete={(habit) => setDeleteTarget(habit)}
+                onPrevMonth={() => shiftMonth(-1)}
+                onNextMonth={() => shiftMonth(1)}
+                onToday={jumpToToday}
+              />
+            </>
+          )}
+        </div>
       )}
 
-      {formOpen && (
+      {formVisible && (
         <HabitForm
           initial={editing}
           onSave={save}
@@ -278,6 +287,7 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
             setFormOpen(false);
             setEditing(null);
           }}
+          exiting={formExiting}
         />
       )}
 

@@ -137,7 +137,7 @@ function EventCard({
               <button
                 type="button"
                 aria-label={`Delete ${event.title}`}
-                className="rounded-button p-0.5 text-text-tertiary hover:text-danger"
+                className="pressable rounded-button p-0.5 text-text-tertiary hover:text-danger"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(event);
@@ -500,7 +500,7 @@ export function CalendarBoard({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12 text-sm text-text-tertiary">
-        <Clock size={16} className="mr-2 animate-pulse" strokeWidth={1.5} />
+        <Clock size={16} className="mr-2 motion-skeleton" strokeWidth={1.5} />
         Loading calendar…
       </div>
     );

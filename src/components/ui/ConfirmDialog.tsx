@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 import { Button } from "./Button";
 import { DialogBackdrop, DialogSurface } from "./DialogSurface";
+import { cn } from "../../lib/utils";
+import { useDialogExit } from "../../lib/useDialogExit";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -38,6 +40,8 @@ export function ConfirmDialog({
     onCancelRef.current = onCancel;
     busyRef.current = busy;
   });
+
+  const { visible, exiting, handleClose } = useDialogExit(open);
 
   useEffect(() => {
     if (!open) return;
@@ -89,17 +93,23 @@ export function ConfirmDialog({
     };
   }, [open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!visible && !exiting) onCancel();
+  }, [visible, exiting, onCancel]);
+
+  if (!visible) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <DialogBackdrop
+        exiting={exiting}
         onMouseDown={() => {
-          if (!busy) onCancel();
+          if (!busy) handleClose();
         }}
       />
       <DialogSurface
         ref={dialogRef}
+        exiting={exiting}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

@@ -169,7 +169,7 @@ export function SettingsView() {
       ) : (
         <>
           {settingsActionError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger motion-fade-in">
               {settingsActionError}
             </p>
           )}
@@ -282,7 +282,7 @@ export function SettingsView() {
                     </Button>
                   </div>
                   {hotkeyStatus && (
-                    <span role="status" className="text-xs text-text-tertiary">
+                    <span role="status" className="text-xs text-text-tertiary motion-fade-in">
                       {hotkeyStatus}
                     </span>
                   )}
@@ -419,7 +419,7 @@ export function SettingsView() {
                     (backup)
                   </Button>
                   {exportStatus && (
-                    <span role="status" className="text-xs text-text-tertiary">
+                    <span role="status" className="text-xs text-text-tertiary motion-fade-in">
                       {exportStatus}
                     </span>
                   )}
@@ -427,7 +427,7 @@ export function SettingsView() {
                     <Upload size={14} strokeWidth={1.5} /> Import data (restore)
                   </Button>
                   {importStatus && (
-                    <span role="status" className="text-xs text-text-tertiary">
+                    <span role="status" className="text-xs text-text-tertiary motion-fade-in">
                       {importStatus}
                     </span>
                   )}

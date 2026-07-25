@@ -36,7 +36,7 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           </div>
 
           <div className="rounded-card border border-border bg-surface p-8 shadow-lift">
-            <div key={step}>
+            <div className="motion-fade-in" key={step}>
               {step === 0 && <WelcomeStep onNext={next} />}
               {step === 1 && <ThemeStep onNext={next} />}
               {step === 2 && <MissionsStep onNext={next} />}

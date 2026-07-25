@@ -344,8 +344,17 @@ async fn refresh_access_token(
     client_secret: &str,
 ) -> Result<Option<String>, String> {
     let refresh_token = match credentials::get_refresh_token()? {
-        Some(t) => t,
-        None => return Ok(None),
+        Some(t) => {
+            eprintln!(
+                "[calendar-sync] refresh_access_token: token found in keyring (length: {})",
+                t.len()
+            );
+            t
+        }
+        None => {
+            eprintln!("[calendar-sync] refresh_access_token: no refresh token in keyring");
+            return Ok(None);
+        }
     };
     let params: Vec<(&str, &str)> = vec![
         ("refresh_token", refresh_token.as_str()),
@@ -361,6 +370,7 @@ async fn refresh_access_token(
         .map_err(|e| e.to_string())?;
     if response.status().as_u16() == 400 || response.status().as_u16() == 401 {
         let _ = credentials::delete_refresh_token();
+        eprintln!("[calendar-sync] refresh_access_token: 400/401 deleting stored token");
         return Ok(None);
     }
     if !response.status().is_success() {
@@ -370,6 +380,10 @@ async fn refresh_access_token(
         .json::<TokenResponse>()
         .await
         .map_err(|e| e.to_string())?;
+    eprintln!(
+        "[calendar-sync] refresh_access_token: success, new access_token length: {}",
+        data.access_token.as_ref().map_or(0, |s| s.len())
+    );
     Ok(data.access_token)
 }
 
@@ -439,7 +453,12 @@ fn event_resource(request: &GoogleCalendarEventInput) -> serde_json::Value {
         body.insert("id".to_string(), json!(event_id));
     }
 
-    serde_json::Value::Object(body)
+    let result = serde_json::Value::Object(body);
+    eprintln!(
+        "[calendar-sync] event_resource body: {}",
+        serde_json::to_string_pretty(&result).unwrap_or_default()
+    );
+    result
 }
 
 /// Build query parameters for a calendar event mutation request.
@@ -612,11 +631,21 @@ async fn handle_mutation_error(response: reqwest::Response) -> GoogleCalendarMut
 pub async fn create_google_calendar_event(
     request: GoogleCalendarCreateRequest,
 ) -> Result<GoogleCalendarMutationResult, String> {
-    let Some(access_token) =
-        refresh_access_token(&request.client_id, &request.client_secret).await?
-    else {
-        return Ok(GoogleCalendarMutationResult::AuthExpired);
+    let token_result = refresh_access_token(&request.client_id, &request.client_secret).await
+        .map_err(|e| GoogleCalendarMutationResult::RequestFailed {
+            status: 0,
+            reason: Some("token-refresh-error".to_string()),
+            message: e,
+        });
+    let access_token = match token_result {
+        Ok(Some(token)) => token,
+        Ok(None) => {
+            eprintln!("[calendar-sync] create_google_calendar_event: AuthExpired (no refresh token)");
+            return Ok(GoogleCalendarMutationResult::AuthExpired);
+        }
+        Err(result) => return Ok(result),
     };
+    eprintln!("[calendar-sync] create_google_calendar_event: access_token obtained");
 
     let input = GoogleCalendarEventInput {
         google_event_id: request.google_event_id.clone(),
@@ -632,63 +661,130 @@ pub async fn create_google_calendar_event(
         add_meet: request.add_meet,
     };
     let body = event_resource(&input);
+    eprintln!("[calendar-sync] create_google_calendar_event: sending POST to primary/events");
     let query = event_query(&request);
     let query_refs: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
-    let response = http_client()
+    let response = match http_client()
         .post(CALENDAR_API)
         .bearer_auth(&access_token)
         .query(&query_refs)
         .json(&body)
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+    {
+        Ok(resp) => resp,
+        Err(e) => {
+            return Ok(GoogleCalendarMutationResult::RequestFailed {
+                status: 0,
+                reason: Some("http-error".to_string()),
+                message: e.to_string(),
+            });
+        }
+    };
+    eprintln!(
+        "[calendar-sync] create_google_calendar_event: HTTP status {}",
+        response.status().as_u16()
+    );
 
     // Handle 409 conflict with retry logic
     if response.status().as_u16() == 409 && request.google_event_id.is_some() {
         let event_id = request.google_event_id.as_ref().unwrap();
         let get_url = format!("{}/{}", CALENDAR_API, event_id);
 
-        let get_resp = http_client()
+        let get_resp = match http_client()
             .get(&get_url)
             .bearer_auth(&access_token)
             .send()
             .await
-            .map_err(|e| e.to_string())?;
+        {
+            Ok(resp) => resp,
+            Err(e) => {
+                return Ok(GoogleCalendarMutationResult::RequestFailed {
+                    status: 0,
+                    reason: Some("http-error".to_string()),
+                    message: e.to_string(),
+                });
+            }
+        };
 
         if get_resp.status().is_success() {
             // Event already exists
-            let event: GoogleCalendarItem = get_resp.json().await.map_err(|e| e.to_string())?;
+            let event: GoogleCalendarItem = match get_resp.json().await {
+                Ok(event) => event,
+                Err(e) => {
+                    return Ok(GoogleCalendarMutationResult::RequestFailed {
+                        status: 0,
+                        reason: Some("parse-error".to_string()),
+                        message: e.to_string(),
+                    });
+                }
+            };
             return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
         }
 
         // Retry the insert (id reservation may have expired)
-        let retry = http_client()
+        let retry = match http_client()
             .post(CALENDAR_API)
             .bearer_auth(&access_token)
             .query(&query_refs)
             .json(&body)
             .send()
             .await
-            .map_err(|e| e.to_string())?;
+        {
+            Ok(resp) => resp,
+            Err(e) => {
+                return Ok(GoogleCalendarMutationResult::RequestFailed {
+                    status: 0,
+                    reason: Some("http-error".to_string()),
+                    message: e.to_string(),
+                });
+            }
+        };
 
         if retry.status().is_success() {
-            let event: GoogleCalendarItem = retry.json().await.map_err(|e| e.to_string())?;
+            let event: GoogleCalendarItem = match retry.json().await {
+                Ok(event) => event,
+                Err(e) => {
+                    return Ok(GoogleCalendarMutationResult::RequestFailed {
+                        status: 0,
+                        reason: Some("parse-error".to_string()),
+                        message: e.to_string(),
+                    });
+                }
+            };
             return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
         }
 
         if retry.status().as_u16() == 409 {
             // Try GET one more time
-            let retry_get = http_client()
+            let retry_get = match http_client()
                 .get(&get_url)
                 .bearer_auth(&access_token)
                 .send()
                 .await
-                .map_err(|e| e.to_string())?;
+            {
+                Ok(resp) => resp,
+                Err(e) => {
+                    return Ok(GoogleCalendarMutationResult::RequestFailed {
+                        status: 0,
+                        reason: Some("http-error".to_string()),
+                        message: e.to_string(),
+                    });
+                }
+            };
 
             if retry_get.status().is_success() {
-                let event: GoogleCalendarItem =
-                    retry_get.json().await.map_err(|e| e.to_string())?;
+                let event: GoogleCalendarItem = match retry_get.json().await {
+                    Ok(event) => event,
+                    Err(e) => {
+                        return Ok(GoogleCalendarMutationResult::RequestFailed {
+                            status: 0,
+                            reason: Some("parse-error".to_string()),
+                            message: e.to_string(),
+                        });
+                    }
+                };
                 return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
             }
 
@@ -703,10 +799,27 @@ pub async fn create_google_calendar_event(
     }
 
     if response.status().is_success() {
-        let event: GoogleCalendarItem = response.json().await.map_err(|e| e.to_string())?;
+        let event: GoogleCalendarItem = match response.json().await {
+            Ok(event) => event,
+            Err(e) => {
+                return Ok(GoogleCalendarMutationResult::RequestFailed {
+                    status: 0,
+                    reason: Some("parse-error".to_string()),
+                    message: e.to_string(),
+                });
+            }
+        };
+        eprintln!(
+            "[calendar-sync] create_google_calendar_event: SUCCESS, event id: {}",
+            event.id
+        );
         return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
     }
 
+    eprintln!(
+        "[calendar-sync] create_google_calendar_event: FAILURE, status: {}",
+        response.status().as_u16()
+    );
     Ok(handle_mutation_error(response).await)
 }
 
@@ -714,10 +827,16 @@ pub async fn create_google_calendar_event(
 pub async fn update_google_calendar_event(
     request: GoogleCalendarUpdateRequest,
 ) -> Result<GoogleCalendarMutationResult, String> {
-    let Some(access_token) =
-        refresh_access_token(&request.client_id, &request.client_secret).await?
-    else {
-        return Ok(GoogleCalendarMutationResult::AuthExpired);
+    let token_result = refresh_access_token(&request.client_id, &request.client_secret).await
+        .map_err(|e| GoogleCalendarMutationResult::RequestFailed {
+            status: 0,
+            reason: Some("token-refresh-error".to_string()),
+            message: e,
+        });
+    let access_token = match token_result {
+        Ok(Some(token)) => token,
+        Ok(None) => return Ok(GoogleCalendarMutationResult::AuthExpired),
+        Err(result) => return Ok(result),
     };
 
     let url = format!("{}/{}", CALENDAR_API, request.google_event_id);
@@ -742,17 +861,35 @@ pub async fn update_google_calendar_event(
     }
     let query_refs: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
-    let response = http_client()
+    let response = match http_client()
         .patch(&url)
         .bearer_auth(&access_token)
         .query(&query_refs)
         .json(&body)
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+    {
+        Ok(resp) => resp,
+        Err(e) => {
+            return Ok(GoogleCalendarMutationResult::RequestFailed {
+                status: 0,
+                reason: Some("http-error".to_string()),
+                message: e.to_string(),
+            });
+        }
+    };
 
     if response.status().is_success() {
-        let event: GoogleCalendarItem = response.json().await.map_err(|e| e.to_string())?;
+        let event: GoogleCalendarItem = match response.json().await {
+            Ok(event) => event,
+            Err(e) => {
+                return Ok(GoogleCalendarMutationResult::RequestFailed {
+                    status: 0,
+                    reason: Some("parse-error".to_string()),
+                    message: e.to_string(),
+                });
+            }
+        };
         return Ok(GoogleCalendarMutationResult::Success { event: Some(event) });
     }
 
@@ -763,21 +900,36 @@ pub async fn update_google_calendar_event(
 pub async fn delete_google_calendar_event(
     request: GoogleCalendarDeleteRequest,
 ) -> Result<GoogleCalendarMutationResult, String> {
-    let Some(access_token) =
-        refresh_access_token(&request.client_id, &request.client_secret).await?
-    else {
-        return Ok(GoogleCalendarMutationResult::AuthExpired);
+    let token_result = refresh_access_token(&request.client_id, &request.client_secret).await
+        .map_err(|e| GoogleCalendarMutationResult::RequestFailed {
+            status: 0,
+            reason: Some("token-refresh-error".to_string()),
+            message: e,
+        });
+    let access_token = match token_result {
+        Ok(Some(token)) => token,
+        Ok(None) => return Ok(GoogleCalendarMutationResult::AuthExpired),
+        Err(result) => return Ok(result),
     };
 
     let url = format!("{}/{}", CALENDAR_API, request.google_event_id);
     let query = vec![("sendUpdates", "all")];
-    let response = http_client()
+    let response = match http_client()
         .delete(&url)
         .bearer_auth(&access_token)
         .query(&query)
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+    {
+        Ok(resp) => resp,
+        Err(e) => {
+            return Ok(GoogleCalendarMutationResult::RequestFailed {
+                status: 0,
+                reason: Some("http-error".to_string()),
+                message: e.to_string(),
+            });
+        }
+    };
 
     if response.status().as_u16() == 404 {
         // Already deleted — treat as success

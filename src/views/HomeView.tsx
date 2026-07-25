@@ -263,7 +263,7 @@ export function HomeView({
 
               {tasksError && (
                 <div
-                  className="mb-3 flex flex-wrap items-center justify-between gap-2"
+                  className="motion-fade-in mb-3 flex flex-wrap items-center justify-between gap-2"
                   role="alert"
                 >
                   <p className="text-sm text-danger">{tasksError}</p>
@@ -277,94 +277,96 @@ export function HomeView({
                 </div>
               )}
               {taskActionError && (
-                <p role="alert" className="mb-3 text-sm text-danger">
+                <p role="alert" className="motion-fade-in mb-3 text-sm text-danger">
                   {taskActionError}
                 </p>
               )}
 
-              {leadTask ? (
-                <>
-                  <section
-                    data-testid="home-task-lead"
-                    className="border-y border-border py-2"
-                  >
-                    <p
-                      className={
-                        isTodayTab &&
+              <div className="motion-fade-in" key={activeTab}>
+                {leadTask ? (
+                  <div className="motion-fade-in">
+                    <section
+                      data-testid="home-task-lead"
+                      className="border-y border-border py-2"
+                    >
+                      <p
+                        className={
+                          isTodayTab &&
+                          leadTask.due_date &&
+                          leadTask.due_date < formatLocalDateKey(now)
+                            ? "px-3 pt-1 text-sm font-medium text-warning"
+                            : "px-3 pt-1 text-sm font-medium text-text-secondary"
+                        }
+                      >
+                        {isTodayTab &&
                         leadTask.due_date &&
                         leadTask.due_date < formatLocalDateKey(now)
-                          ? "px-3 pt-1 text-sm font-medium text-warning"
-                          : "px-3 pt-1 text-sm font-medium text-text-secondary"
-                      }
-                    >
-                      {isTodayTab &&
-                      leadTask.due_date &&
-                      leadTask.due_date < formatLocalDateKey(now)
-                        ? "Overdue — start here"
-                        : "Start here"}
-                    </p>
-                    {renderTask(leadTask, isTodayTab)}
-                  </section>
-
-                  {remainingOverdue.length > 0 && (
-                    <section className="mt-4">
-                      <h4 className="mb-1 px-3 text-sm font-medium text-warning">
-                        Also overdue
-                      </h4>
-                      <div className="divide-y divide-border">
-                        {remainingOverdue.map((task) => renderTask(task, true))}
-                      </div>
+                          ? "Overdue — start here"
+                          : "Start here"}
+                      </p>
+                      {renderTask(leadTask, isTodayTab)}
                     </section>
-                  )}
 
-                  {remainingToday.length > 0 && (
-                    <section className="mt-4">
-                      <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
-                        Later today
-                      </h4>
-                      <div className="divide-y divide-border">
-                        {remainingToday.map((task) => renderTask(task, false))}
-                      </div>
-                    </section>
-                  )}
+                    {remainingOverdue.length > 0 && (
+                      <section className="motion-fade-in mt-4">
+                        <h4 className="mb-1 px-3 text-sm font-medium text-warning">
+                          Also overdue
+                        </h4>
+                        <div className="divide-y divide-border">
+                          {remainingOverdue.map((task) => renderTask(task, true))}
+                        </div>
+                      </section>
+                    )}
 
-                  {remainingTomorrow.length > 0 && (
-                    <section className="mt-4">
-                      <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
-                        Tomorrow
-                      </h4>
-                      <div className="divide-y divide-border">
-                        {remainingTomorrow.map((task) =>
-                          renderTask(task, false),
-                        )}
-                      </div>
-                    </section>
-                  )}
+                    {remainingToday.length > 0 && (
+                      <section className="motion-fade-in mt-4">
+                        <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
+                          Later today
+                        </h4>
+                        <div className="divide-y divide-border">
+                          {remainingToday.map((task) => renderTask(task, false))}
+                        </div>
+                      </section>
+                    )}
 
-                  {totalTaskCount > 6 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="mt-3"
-                      onClick={onOpenTasks}
-                    >
-                      View all {totalTaskCount} tasks
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <EmptyState
-                  icon={CheckSquare}
-                  title={
-                    activeTab === "today" ? "A clear day" : "Tomorrow is clear"
-                  }
-                  description={
-                    activeTab === "today"
-                      ? "No tasks scheduled for today. Add one below or leave the space open."
-                      : "No tasks scheduled for tomorrow yet. Add one below to get a head start."
-                  }
-                />
-              )}
+                    {remainingTomorrow.length > 0 && (
+                      <section className="motion-fade-in mt-4">
+                        <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
+                          Tomorrow
+                        </h4>
+                        <div className="divide-y divide-border">
+                          {remainingTomorrow.map((task) =>
+                            renderTask(task, false),
+                          )}
+                        </div>
+                      </section>
+                    )}
+
+                    {totalTaskCount > 6 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="motion-fade-in mt-3"
+                        onClick={onOpenTasks}
+                      >
+                        View all {totalTaskCount} tasks
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={CheckSquare}
+                    title={
+                      activeTab === "today" ? "A clear day" : "Tomorrow is clear"
+                    }
+                    description={
+                      activeTab === "today"
+                        ? "No tasks scheduled for today. Add one below or leave the space open."
+                        : "No tasks scheduled for tomorrow yet. Add one below to get a head start."
+                    }
+                  />
+                )}
+              </div>
 
               <div className="mt-4 border-t border-border pt-4">
                 <QuickTaskInput

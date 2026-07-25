@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Habit, HabitScheduleType } from "../../db/types";
 import { parseHabitSchedule } from "../../lib/habitChains";
+import { useDialogExit } from "../../lib/useDialogExit";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import { addSkipDate, getSkipDates, removeSkipDate } from "../../db/repositories/habits";
 import { Button } from "../ui/Button";
@@ -21,6 +22,7 @@ interface HabitFormProps {
   initial?: Habit | null;
   onSave: (draft: HabitDraft) => Promise<void>;
   onClose: () => void;
+  exiting?: boolean;
 }
 
 const WEEKDAYS = [
@@ -39,7 +41,7 @@ const DEFAULT_FREQ_EVERY = 2;
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
+export function HabitForm({ initial, onSave, onClose, exiting = false }: HabitFormProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -173,11 +175,13 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       <DialogBackdrop
+        exiting={exiting}
         onMouseDown={() => {
           if (!saving) requestDiscard();
         }}
       />
       <DialogSurface
+        exiting={exiting}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -277,81 +281,83 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
                 </label>
               </div>
 
-              {scheduleType === "fixed" ? (
-                <fieldset className="space-y-2 rounded-button border border-border bg-surface-elevated p-3">
-                  <legend className="sr-only">Days of week</legend>
-                  <p className="text-xs text-text-tertiary">Repeat on</p>
-                  <div className="grid grid-cols-7 gap-1.5">
-                    {WEEKDAYS.map((d) => {
-                      const selected = days.includes(d.v);
-                      return (
-                        <button
-                          key={d.v}
-                          type="button"
-                          aria-label={d.ariaLabel}
-                          aria-pressed={selected}
-                          onClick={() =>
-                            setDays((prev) =>
-                              prev.includes(d.v)
-                                ? prev.filter((x) => x !== d.v)
-                                : [...prev, d.v].sort(),
-                            )
-                          }
-                          className={`pressable rounded-button border px-1 py-2 text-xs font-medium transition-colors duration-180 ${
-                            selected
-                              ? "border-accent bg-accent text-accent-foreground"
-                              : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
-                          }`}
-                        >
-                          {d.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ) : (
-                <InputField id="habit-frequency" label="Repeat every">
-                  <div className="flex items-center gap-2">
-                    <TextInput
-                      id="habit-frequency"
-                      aria-describedby="habit-frequency-help"
-                      type="number"
-                      min={1}
-                      max={30}
-                      aria-invalid={!hasValidFrequency}
-                      inputMode="numeric"
-                      value={
-                        Number.isFinite(freqEvery) ? String(freqEvery) : ""
-                      }
-                      onChange={(e) =>
-                        setFreqEvery(
-                          e.target.value === ""
-                            ? Number.NaN
-                            : Number(e.target.value),
-                        )
-                      }
-                      surface="elevated"
-                      density="compact"
-                      className="w-24"
-                    />
-                    <span className="text-sm text-text-secondary">days</span>
-                  </div>
-                  <p
-                    id="habit-frequency-help"
-                    className="mt-1 text-xs text-text-tertiary"
-                  >
-                    Choose a cadence from 1 to 30 days.
-                  </p>
-                </InputField>
-              )}
+              <div className="motion-fade-in" key={scheduleType}>
+                {scheduleType === "fixed" ? (
+                  <fieldset className="space-y-2 rounded-button border border-border bg-surface-elevated p-3">
+                    <legend className="sr-only">Days of week</legend>
+                    <p className="text-xs text-text-tertiary">Repeat on</p>
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {WEEKDAYS.map((d) => {
+                        const selected = days.includes(d.v);
+                        return (
+                          <button
+                            key={d.v}
+                            type="button"
+                            aria-label={d.ariaLabel}
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setDays((prev) =>
+                                prev.includes(d.v)
+                                  ? prev.filter((x) => x !== d.v)
+                                  : [...prev, d.v].sort(),
+                              )
+                            }
+                            className={`pressable rounded-button border px-1 py-2 text-xs font-medium transition-colors duration-180 ${
+                              selected
+                                ? "border-accent bg-accent text-accent-foreground"
+                                : "border-border bg-surface text-text-secondary hover:bg-surface-elevated"
+                            }`}
+                          >
+                            {d.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : (
+                  <InputField id="habit-frequency" label="Repeat every">
+                    <div className="flex items-center gap-2">
+                      <TextInput
+                        id="habit-frequency"
+                        aria-describedby="habit-frequency-help"
+                        type="number"
+                        min={1}
+                        max={30}
+                        aria-invalid={!hasValidFrequency}
+                        inputMode="numeric"
+                        value={
+                          Number.isFinite(freqEvery) ? String(freqEvery) : ""
+                        }
+                        onChange={(e) =>
+                          setFreqEvery(
+                            e.target.value === ""
+                              ? Number.NaN
+                              : Number(e.target.value),
+                          )
+                        }
+                        surface="elevated"
+                        density="compact"
+                        className="w-24"
+                      />
+                      <span className="text-sm text-text-secondary">days</span>
+                    </div>
+                    <p
+                      id="habit-frequency-help"
+                      className="mt-1 text-xs text-text-tertiary"
+                    >
+                      Choose a cadence from 1 to 30 days.
+                    </p>
+                  </InputField>
+                )}
+              </div>
 
               {!hasValidFixedDays && (
-                <p role="alert" className="text-sm text-danger">
+                <p role="alert" className="text-sm text-danger motion-fade-in">
                   Choose at least one day.
                 </p>
               )}
               {!hasValidFrequency && (
-                <p role="alert" className="text-sm text-danger">
+                <p role="alert" className="text-sm text-danger motion-fade-in">
                   Choose a number between 1 and 30.
                 </p>
               )}
@@ -455,7 +461,7 @@ export function HabitForm({ initial, onSave, onClose }: HabitFormProps) {
             </fieldset>
 
             {saveError && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="text-sm text-danger motion-fade-in">
                 {saveError}
               </p>
             )}

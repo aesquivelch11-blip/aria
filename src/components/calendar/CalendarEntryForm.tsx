@@ -7,6 +7,7 @@ import {
   localDateTimeToUtcIso,
   utcIsoToLocalFields,
 } from "../../lib/dateTime";
+import { cn } from "../../lib/utils";
 import { useDiscardConfirmation } from "../../lib/useDiscardConfirmation";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -20,6 +21,7 @@ interface CalendarEntryFormProps {
   onDelete?: (event: CalendarEvent) => void;
   onClose: () => void;
   saving?: boolean;
+  exiting?: boolean;
 }
 
 function formDefaults(event?: CalendarEvent | null) {
@@ -79,6 +81,7 @@ export function CalendarEntryForm({
   onDelete,
   onClose,
   saving: externalSaving = false,
+  exiting = false,
 }: CalendarEntryFormProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -214,12 +217,14 @@ export function CalendarEntryForm({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       <DialogBackdrop
+        exiting={exiting}
         onMouseDown={() => {
           if (!isSaving) requestDiscard();
         }}
       />
       <DialogSurface
         ref={dialogRef}
+        exiting={exiting}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -264,18 +269,20 @@ export function CalendarEntryForm({
                 />
               </InputField>
 
-              {showEndDate && (
-                <InputField id="entry-end-date" label="End date">
-                  <TextInput
-                    id="entry-end-date"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    surface="elevated"
-                    disabled={isSaving}
-                  />
-                </InputField>
-              )}
+              <div className="motion-fade-in">
+                {showEndDate && (
+                  <InputField id="entry-end-date" label="End date">
+                    <TextInput
+                      id="entry-end-date"
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      surface="elevated"
+                      disabled={isSaving}
+                    />
+                  </InputField>
+                )}
+              </div>
             </div>
 
             <label className="flex items-center gap-2 text-sm text-text">
@@ -284,46 +291,48 @@ export function CalendarEntryForm({
                 checked={allDay}
                 onChange={(e) => setAllDay(e.target.checked)}
                 disabled={isSaving}
-                className="h-4 w-4 rounded-sm border-border accent-accent"
+                className="h-4 w-4 rounded-micro border-border accent-accent"
               />
               All day
             </label>
 
-            {showTimeInputs && (
-              <div className="grid grid-cols-2 gap-3">
-                <InputField id="entry-start-time" label="Start time">
-                  <TextInput
-                    id="entry-start-time"
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    surface="elevated"
-                    disabled={isSaving}
-                  />
-                </InputField>
+            <div className="motion-fade-in">
+              {showTimeInputs && (
+                <div className="grid grid-cols-2 gap-3">
+                  <InputField id="entry-start-time" label="Start time">
+                    <TextInput
+                      id="entry-start-time"
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      surface="elevated"
+                      disabled={isSaving}
+                    />
+                  </InputField>
 
-                <InputField id="entry-end-time" label="End time">
-                  <TextInput
-                    id="entry-end-time"
-                    type="time"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    surface="elevated"
-                    disabled={isSaving}
-                    aria-invalid={timeInvalid || undefined}
-                  />
-                </InputField>
-              </div>
-            )}
+                  <InputField id="entry-end-time" label="End time">
+                    <TextInput
+                      id="entry-end-time"
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      surface="elevated"
+                      disabled={isSaving}
+                      aria-invalid={timeInvalid || undefined}
+                    />
+                  </InputField>
+                </div>
+              )}
+            </div>
 
             {timeInvalid && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="text-sm text-danger motion-fade-in">
                 End time must be after start time.
               </p>
             )}
 
             {allDayInvalid && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="text-sm text-danger motion-fade-in">
                 End date must be after start date.
               </p>
             )}
@@ -351,14 +360,14 @@ export function CalendarEntryForm({
                 checked={addMeet}
                 onChange={(e) => setAddMeet(e.target.checked)}
                 disabled={isSaving}
-                className="h-4 w-4 rounded-sm border-border accent-accent"
+                className="h-4 w-4 rounded-micro border-border accent-accent"
               />
               Add Google Meet
             </label>
           </div>
 
           <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-surface px-5 py-4 sm:px-6">
-            <div>
+            <div className="motion-fade-in">
               {isEdit && onDelete && (
                 <Button
                   type="button"

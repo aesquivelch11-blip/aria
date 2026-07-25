@@ -12,17 +12,17 @@ All editable UI palette values live in `src/index.css` (`:root[data-theme="dark"
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| bg | #171917 | #f3f4f2 | app background |
-| surface | #1e211f | #fafbf9 | cards, sidebar |
-| surface-elevated | #262a27 | #ffffff | raised cards, inputs |
-| border | #39403b | #d8ded9 | hairlines |
-| text | #e6e9e6 | #262b27 | primary text |
-| text-secondary | #b2b8b3 | #545b55 | supporting text |
-| text-tertiary | #9ba19c | #616861 | captions, labels |
-| accent | #9fc0ad | #47695a | THE accent (sage-mist); one per app |
-| accent-hover | #b0cdbc | #3a584a | hover state |
+| bg | #171917 | #f5f3f1 | app background |
+| surface | #1e211f | #fafaf8 | cards, sidebar |
+| surface-elevated | #262a27 | #fefefe | raised cards, inputs |
+| border | #39403b | #d8d9d5 | hairlines |
+| text | #e6e9e6 | #2a2f2b | primary text |
+| text-secondary | #b2b8b3 | #5a6058 | supporting text |
+| text-tertiary | #9ba19c | #676d65 | captions, labels |
+| accent | #9fc0ad | #4a6b5c | THE accent (sage-mist); one per app |
+| accent-hover | #b0cdbc | #3d5a4c | hover state |
 | accent-foreground | #17211b | #ffffff | text on accent fills |
-| success / warning / danger | #8fb39a / #d0ad72 / #d09a9a | #4b7457 / #8a642b / #8a3b41 | status only |
+| success / warning / danger | #8fb39a / #d0ad72 / #d09a9a | #4d7659 / #8a642b / #8b3c42 | status only |
 | danger-foreground | #17211b | #ffffff | text/icons on filled danger controls |
 | scrim | rgba(0,0,0,0.30) | rgba(0,0,0,0.30) | modal/search backdrop only |
 

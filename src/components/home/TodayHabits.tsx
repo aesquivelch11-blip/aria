@@ -128,7 +128,7 @@ export function TodayHabits() {
                 )}
               >
                 {isDone && (
-                  <Check aria-hidden="true" size={12} strokeWidth={3} />
+                  <span className="motion-fade-in"><Check aria-hidden="true" size={12} strokeWidth={3} /></span>
                 )}
               </span>
               <span

@@ -300,32 +300,36 @@ export function ProjectDetail({
           title="No tasks yet"
           description="Add the first task to start shaping this project."
         />
-      ) : viewMode === "list" ? (
-        <Card>
-          <TaskList
-            tasks={tasks}
-            onToggleComplete={handleToggleComplete}
-            onClick={(t) => {
-              setEditingTask(t);
-              setShowForm(true);
-            }}
-            onReorder={handleReorder}
-            pendingTaskIds={pendingTaskIds}
-          />
-        </Card>
       ) : (
-        <KanbanBoard
-          tasks={tasks}
-          onMoveTask={handleMoveTask}
-          onTaskClick={(t) => {
-            setEditingTask(t);
-            setShowForm(true);
-          }}
-        />
+        <div className="motion-fade-in" key={viewMode}>
+          {viewMode === "list" ? (
+            <Card>
+              <TaskList
+                tasks={tasks}
+                onToggleComplete={handleToggleComplete}
+                onClick={(t) => {
+                  setEditingTask(t);
+                  setShowForm(true);
+                }}
+                onReorder={handleReorder}
+                pendingTaskIds={pendingTaskIds}
+              />
+            </Card>
+          ) : (
+            <KanbanBoard
+              tasks={tasks}
+              onMoveTask={handleMoveTask}
+              onTaskClick={(t) => {
+                setEditingTask(t);
+                setShowForm(true);
+              }}
+            />
+          )}
+        </div>
       )}
 
       {notes.length > 0 && (
-        <section aria-label="Linked Notes">
+        <section aria-label="Linked Notes" className="motion-fade-in">
           <h3 className="mb-3 text-lg font-semibold text-text">Linked Notes</h3>
           <div className="space-y-2">
             {notes.map((note) => (
@@ -356,7 +360,7 @@ export function ProjectDetail({
         </section>
       )}
 
-      {actionError && <Notice role="alert">{actionError}</Notice>}
+      {actionError && <Notice role="alert" className="motion-fade-in">{actionError}</Notice>}
 
       <ConfirmDialog
         open={taskPendingDelete !== null}

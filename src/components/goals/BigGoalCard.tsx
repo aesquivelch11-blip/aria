@@ -43,7 +43,7 @@ export function BigGoalCard({
           {goal.description && (
             <p
               className={cn(
-                "mt-2 text-pretty text-sm text-text-secondary",
+                "motion-fade-in mt-2 text-pretty text-sm text-text-secondary",
                 !expanded && "line-clamp-2",
               )}
             >
@@ -59,14 +59,14 @@ export function BigGoalCard({
       </div>
 
       {goal.who_does_this_serve && (
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-text-tertiary">
+        <p className="motion-fade-in mt-3 flex items-center gap-1.5 text-xs text-text-tertiary">
           <Compass aria-hidden="true" size={12} strokeWidth={1.5} />
           Serves: {goal.who_does_this_serve}
         </p>
       )}
 
       {goal.next_checkpoint_title && (
-        <div className="mt-4 rounded-button bg-accent-surface-subtle px-3 py-2">
+        <div className="motion-fade-in mt-4 rounded-button bg-accent-surface-subtle px-3 py-2">
           <p className="text-xs font-medium text-accent">Next move</p>
           <p className="mt-0.5 text-sm text-text">
             {goal.next_checkpoint_title}

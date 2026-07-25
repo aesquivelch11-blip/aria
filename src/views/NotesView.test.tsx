@@ -411,12 +411,12 @@ describe("NotesView editor motion", () => {
     const activePanel = editorRegion.querySelector('[data-note-id="2"]');
     expect(activePanel).toHaveClass("motion-note-editor-enter");
     expect(editorRegion).not.toHaveClass(
-      "animate-fade-in",
+      "motion-fade-in",
       "motion-note-editor-enter",
     );
     expect(
       screen.getByRole("complementary", { name: "Notes list" }),
-    ).not.toHaveClass("animate-fade-in", "motion-note-editor-enter");
+    ).not.toHaveClass("motion-fade-in", "motion-note-editor-enter");
   });
 });
 

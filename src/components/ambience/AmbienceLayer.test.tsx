@@ -85,7 +85,7 @@ describe("AmbienceLayer", () => {
     localStorage.setItem("aria-theme", "light");
     renderLayer();
     const scrim = screen.getByTestId("ambience-scrim");
-    expect(scrim.style.backgroundColor).toBe("rgba(243, 244, 242, 0.38)");
+    expect(scrim.style.backgroundColor).toBe("rgba(245, 243, 241, 0.38)");
   });
 
   it("renders the still image fallback when prefers-reduced-motion is set", () => {

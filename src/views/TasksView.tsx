@@ -315,7 +315,7 @@ export function TasksView({
         </InlineForm>
       )}
 
-      {actionError && <Notice role="alert">{actionError}</Notice>}
+      {actionError && <Notice role="alert" className="motion-fade-in">{actionError}</Notice>}
 
       <ConfirmDialog
         open={taskPendingDelete !== null}
@@ -338,31 +338,34 @@ export function TasksView({
       {loading && tasks.length === 0 && <SkeletonCard />}
 
       {!loading && tasks.length === 0 && !showForm && (
-        <EmptyState
-          icon={CheckSquare}
-          title={
-            filterStatus === "completed"
-              ? "Nothing completed yet"
-              : "Your task list is clear"
-          }
-          description={
-            filterStatus === "completed"
-              ? "Tasks you complete will appear here."
-              : "Start by adding a task. Break big goals into small, actionable steps."
-          }
-          actionLabel={filterStatus !== "completed" ? "New task" : undefined}
-          onAction={
-            filterStatus !== "completed"
-              ? () => {
-                  setEditingTask(null);
-                  setShowForm(true);
-                }
-              : undefined
-          }
-        />
+        <div className="motion-fade-in" key="empty">
+          <EmptyState
+            icon={CheckSquare}
+            title={
+              filterStatus === "completed"
+                ? "Nothing completed yet"
+                : "Your task list is clear"
+            }
+            description={
+              filterStatus === "completed"
+                ? "Tasks you complete will appear here."
+                : "Start by adding a task. Break big goals into small, actionable steps."
+            }
+            actionLabel={filterStatus !== "completed" ? "New task" : undefined}
+            onAction={
+              filterStatus !== "completed"
+                ? () => {
+                    setEditingTask(null);
+                    setShowForm(true);
+                  }
+                : undefined
+            }
+          />
+        </div>
       )}
 
-      {groups.map((group) => (
+      <div className="motion-fade-in" key="data">
+        {groups.map((group) => (
         <div key={group.label}>
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h3 className="text-sm font-semibold text-text">{group.label}</h3>
@@ -381,6 +384,7 @@ export function TasksView({
           </Card>
         </div>
       ))}
+      </div>
     </PageContainer>
   );
 }

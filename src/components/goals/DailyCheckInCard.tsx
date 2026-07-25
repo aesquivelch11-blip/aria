@@ -88,82 +88,86 @@ export function DailyCheckInCard() {
 
   if (loadError) {
     return (
-      <Card>
-        <LoadErrorNotice message={loadError} onRetry={() => void load()} />
-      </Card>
+      <div className="motion-fade-in">
+        <Card>
+          <LoadErrorNotice message={loadError} onRetry={() => void load()} />
+        </Card>
+      </div>
     );
   }
 
   if (systems.length === 0) return null;
 
   return (
-    <Card>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <CardTitle className="mb-1">
-            <span className="flex items-center gap-2">
-              <Zap
-                aria-hidden="true"
-                size={18}
-                strokeWidth={1.5}
-                className="text-accent"
-              />
-              Daily check-in
-            </span>
-          </CardTitle>
-          <p className="text-sm text-text-secondary">
-            Choose the effort level you completed today.
-          </p>
-        </div>
-        <span
-          className={cn(
-            "text-xs",
-            engagedCount === systems.length
-              ? "text-accent"
-              : "text-text-tertiary",
-          )}
-        >
-          {engagedCount}/{systems.length} engaged
-        </span>
-      </div>
-
-      {actionError && (
-        <p role="alert" className="mb-3 text-sm text-danger">
-          {actionError}
-        </p>
-      )}
-      <p aria-live="polite" className="mb-2 min-h-4 text-xs text-text-tertiary">
-        {statusMessage}
-      </p>
-
-      <div className="divide-y divide-border">
-        {systems.map((system) => {
-          const selectedLevel = logs[system.id] ?? null;
-          const pending = pendingSystemIds.has(system.id);
-          return (
-            <details key={system.id} className="group py-3">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-button text-sm text-text pressable">
-                <span>{system.title}</span>
-                <span
-                  className={
-                    selectedLevel ? "text-accent" : "text-text-tertiary"
-                  }
-                >
-                  {selectedLevel ? `Level ${selectedLevel}` : "Not logged"}
-                </span>
-              </summary>
-              <div className="mt-3">
-                <DailyLevelChoice
-                  system={system}
-                  selectedLevel={selectedLevel}
-                  pending={pending}
-                  onSelect={(level) => void handleLog(system, level)}
+    <div className="motion-fade-in" key="data">
+      <Card>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="mb-1">
+              <span className="flex items-center gap-2">
+                <Zap
+                  aria-hidden="true"
+                  size={18}
+                  strokeWidth={1.5}
+                  className="text-accent"
                 />
-              </div>
-            </details>
-          );
-        })}
-      </div>
-    </Card>
+                Daily check-in
+              </span>
+            </CardTitle>
+            <p className="text-sm text-text-secondary">
+              Choose the effort level you completed today.
+            </p>
+          </div>
+          <span
+            className={cn(
+              "text-xs",
+              engagedCount === systems.length
+                ? "text-accent"
+                : "text-text-tertiary",
+            )}
+          >
+            {engagedCount}/{systems.length} engaged
+          </span>
+        </div>
+
+        {actionError && (
+          <p role="alert" className="mb-3 text-sm text-danger motion-fade-in">
+            {actionError}
+          </p>
+        )}
+        <p aria-live="polite" className="mb-2 min-h-4 text-xs text-text-tertiary">
+          {statusMessage}
+        </p>
+
+        <div className="divide-y divide-border">
+          {systems.map((system) => {
+            const selectedLevel = logs[system.id] ?? null;
+            const pending = pendingSystemIds.has(system.id);
+            return (
+              <details key={system.id} className="group py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-button text-sm text-text pressable">
+                  <span>{system.title}</span>
+                  <span
+                    className={
+                      selectedLevel ? "text-accent" : "text-text-tertiary"
+                    }
+                  >
+                    {selectedLevel ? `Level ${selectedLevel}` : "Not logged"}
+                  </span>
+                </summary>
+                <div className="mt-3">
+                  <DailyLevelChoice
+                    system={system}
+                    selectedLevel={selectedLevel}
+                    pending={pending}
+                    onSelect={(level) => void handleLog(system, level)}
+                  />
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
   );
 }

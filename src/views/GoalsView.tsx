@@ -333,7 +333,7 @@ export function GoalsView({
         {/* Big goals for selected mission (right) */}
         <div className="flex-1 space-y-4">
           {actionError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="motion-fade-in text-sm text-danger">
               {actionError}
             </p>
           )}
@@ -343,7 +343,7 @@ export function GoalsView({
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="text-sm text-accent"
+              className="motion-fade-in text-sm text-accent"
             >
               {statusMessage}
             </p>
@@ -352,7 +352,7 @@ export function GoalsView({
           {selectedMission && (
             <section
               aria-labelledby="selected-mission-title"
-              className="space-y-3"
+              className="motion-fade-in space-y-3"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 max-w-2xl">

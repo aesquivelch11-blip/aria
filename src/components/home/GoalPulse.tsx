@@ -61,52 +61,56 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
 
   if (error) {
     return (
-      <Card variant="plain">
-        <CardTitle>Goals</CardTitle>
-        <LoadErrorNotice message={error} onRetry={() => void load()} />
-      </Card>
+      <div className="motion-fade-in">
+        <Card variant="plain">
+          <CardTitle>Goals</CardTitle>
+          <LoadErrorNotice message={error} onRetry={() => void load()} />
+        </Card>
+      </div>
     );
   }
 
   if (goals.length === 0) return null;
 
   return (
-    <Card variant="plain">
-      <CardTitle>
-        <span className="flex items-center gap-2">
-          <Target
-            aria-hidden="true"
-            size={18}
-            strokeWidth={1.5}
-            className="text-accent"
-          />
-          Goals
-        </span>
-      </CardTitle>
-      <div className="divide-y divide-border">
-        {goals.map((goal) => (
-          <button
-            key={goal.id}
-            type="button"
-            disabled={!onOpenGoal}
-            aria-label={`Open goal ${goal.title}`}
-            onClick={() => onOpenGoal?.(goal.id)}
-            className="w-full py-3 text-left transition-colors duration-[var(--motion-duration-base)] pressable hover:text-accent disabled:cursor-default disabled:opacity-100"
-          >
-            <span className="block text-sm text-text">{goal.title}</span>
-            {goal.nextCheckpoint ? (
-              <span className="mt-1 flex items-center gap-1 text-xs text-accent">
-                <Compass aria-hidden="true" size={10} strokeWidth={1.5} />
-                Next: {goal.nextCheckpoint.title}
-              </span>
-            ) : (
-              <span className="mt-1 block text-xs text-text-tertiary">
-                All checkpoints complete
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-    </Card>
+    <div className="motion-fade-in" key="data">
+      <Card variant="plain">
+        <CardTitle>
+          <span className="flex items-center gap-2">
+            <Target
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.5}
+              className="text-accent"
+            />
+            Goals
+          </span>
+        </CardTitle>
+        <div className="divide-y divide-border">
+          {goals.map((goal) => (
+            <button
+              key={goal.id}
+              type="button"
+              disabled={!onOpenGoal}
+              aria-label={`Open goal ${goal.title}`}
+              onClick={() => onOpenGoal?.(goal.id)}
+              className="w-full py-3 text-left transition-colors duration-[var(--motion-duration-base)] pressable hover:text-accent disabled:cursor-default disabled:opacity-100"
+            >
+              <span className="block text-sm text-text">{goal.title}</span>
+              {goal.nextCheckpoint ? (
+                <span className="mt-1 flex items-center gap-1 text-xs text-accent">
+                  <Compass aria-hidden="true" size={10} strokeWidth={1.5} />
+                  Next: {goal.nextCheckpoint.title}
+                </span>
+              ) : (
+                <span className="mt-1 block text-xs text-text-tertiary">
+                  All checkpoints complete
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 }

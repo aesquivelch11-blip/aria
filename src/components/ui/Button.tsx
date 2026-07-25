@@ -30,7 +30,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {children}
         {trailingIcon && (
-          <span className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-surface-elevated text-current transition-transform duration-[var(--motion-duration-base)] ease-[var(--motion-ease-emphasized)] group-hover:translate-x-0.5 group-hover:-translate-y-px group-hover:scale-105">
+          <span className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-transparent text-current transition-transform duration-[var(--motion-duration-base)] ease-[var(--motion-ease-emphasized)] group-hover:translate-x-0.5 group-hover:-translate-y-px group-hover:scale-105">
             {trailingIcon}
           </span>
         )}

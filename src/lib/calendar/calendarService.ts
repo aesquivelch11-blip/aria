@@ -250,15 +250,18 @@ export async function loadCalendarRange(range: CalendarRange): Promise<CalendarR
 export async function createCalendarEntry(input: CalendarEntryFormData): Promise<CalendarEvent> {
   // 1. Generate stable Google ID
   const googleEventId = generateGoogleEventId();
+  console.log("[calendar-sync] generateGoogleEventId:", googleEventId);
 
   // 2. Convert form data
   const { entryInput, googleInput } = formDataToEventInput(input, googleEventId);
+  console.log("[calendar-sync] formDataToEventInput googleInput:", JSON.stringify(googleInput));
 
   // 3. Insert local row with pending status
   const entry = await calendarEntriesRepo.insertCalendarEntry(entryInput);
 
   // 4. Call Google
   const result = await createGoogleCalendarEvent(googleInput);
+  console.log("[calendar-sync] createGoogleCalendarEvent result:", result.kind, result.kind === "success" ? JSON.stringify(result.data) : result.message);
 
   // 5. Handle result
   if (result.kind === "success") {

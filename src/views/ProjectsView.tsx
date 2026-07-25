@@ -116,7 +116,7 @@ export function ProjectsView({
           onOpenNote={(id) => onOpenNote?.(id)}
         />
         {actionError && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="motion-fade-in text-sm text-danger">
             {actionError}
           </p>
         )}
@@ -169,7 +169,7 @@ export function ProjectsView({
       />
 
       {actionError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="motion-fade-in text-sm text-danger">
           {actionError}
         </p>
       )}
@@ -197,33 +197,42 @@ export function ProjectsView({
       )}
 
       {loadError ? (
-        <LoadErrorNotice message={loadError} onRetry={() => void loadData()} />
+        <div className="motion-fade-in" key="error">
+          <LoadErrorNotice message={loadError} onRetry={() => void loadData()} />
+        </div>
       ) : loading && projects.length === 0 ? (
         <SkeletonCard />
-      ) : projects.length === 0 && !showForm ? (
-        <EmptyState
-          icon={FolderKanban}
-          title="No projects yet"
-          description="Projects group related tasks toward a bigger outcome. Link one to a goal for extra clarity."
-          actionLabel="New project"
-          onAction={() => {
-            setEditingProject(null);
-            setShowForm(true);
-          }}
-        />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => {
-            const goal = goals.find((g) => g.id === p.goal_id);
-            return (
-              <ProjectCard
-                key={p.id}
-                project={p}
-                goalTitle={goal?.title}
-                onClick={() => setSelectedProject(p)}
-              />
-            );
-          })}
+        <div
+          className="motion-fade-in"
+          key={projects.length === 0 && !showForm ? "empty" : "data"}
+        >
+          {projects.length === 0 && !showForm ? (
+            <EmptyState
+              icon={FolderKanban}
+              title="No projects yet"
+              description="Projects group related tasks toward a bigger outcome. Link one to a goal for extra clarity."
+              actionLabel="New project"
+              onAction={() => {
+                setEditingProject(null);
+                setShowForm(true);
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {projects.map((p) => {
+                const goal = goals.find((g) => g.id === p.goal_id);
+                return (
+                  <ProjectCard
+                    key={p.id}
+                    project={p}
+                    goalTitle={goal?.title}
+                    onClick={() => setSelectedProject(p)}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </PageContainer>

@@ -20,6 +20,7 @@ import {
 } from "react";
 import { type SearchResult, search } from "../../db/repositories/search";
 import { cn } from "../../lib/utils";
+import { useDialogExit } from "../../lib/useDialogExit";
 import { DialogBackdrop, DialogSurface } from "../ui/DialogSurface";
 import { HighlightedSnippet } from "./HighlightedSnippet";
 
@@ -62,6 +63,7 @@ export function SearchPalette({
   const titleId = useId();
   const listboxId = `${titleId}-results`;
   const optionId = (index: number) => `${listboxId}-option-${index}`;
+  const { visible, exiting, handleClose } = useDialogExit(open);
 
   useEffect(() => {
     if (!open) return;
@@ -79,6 +81,10 @@ export function SearchPalette({
       previouslyFocusedRef.current?.focus();
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!visible && !exiting) onClose();
+  }, [visible, exiting, onClose]);
 
   const searchGenerationRef = useRef(0);
 
@@ -103,7 +109,7 @@ export function SearchPalette({
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
+      handleClose();
       return;
     }
 
@@ -140,11 +146,11 @@ export function SearchPalette({
     } else if (event.key === "Enter") {
       event.preventDefault();
       onNavigate(results[selectedIndex]);
-      onClose();
+      handleClose();
     }
   };
 
-  if (!open) return null;
+  if (!visible) return null;
 
   const groupedResults = Object.entries(
     results.reduce<Record<string, SearchResult[]>>((groups, result) => {
@@ -155,9 +161,13 @@ export function SearchPalette({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20">
-      <DialogBackdrop onMouseDown={onClose} />
+      <DialogBackdrop
+        exiting={exiting}
+        onMouseDown={() => handleClose()}
+      />
       <DialogSurface
         ref={dialogRef}
+        exiting={exiting}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -192,7 +202,7 @@ export function SearchPalette({
           />
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => handleClose()}
             className="text-text-tertiary hover:text-text"
             aria-label="Close search"
           >
@@ -234,7 +244,7 @@ export function SearchPalette({
                         onMouseEnter={() => setSelectedIndex(index)}
                         onClick={() => {
                           onNavigate(result);
-                          onClose();
+                          handleClose();
                         }}
                         className={cn(
                           "flex w-full items-center gap-3 rounded-button px-3 py-2 text-left transition-colors",

@@ -7,6 +7,7 @@ import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
+import { useDialogExit } from "../lib/useDialogExit";
 import {
   authenticateGoogleCalendar,
   isGoogleCalendarAuthenticated,
@@ -48,6 +49,7 @@ export function CalendarView() {
 
   // Form/dialog state
   const [formOpen, setFormOpen] = useState(false);
+  const { visible: formVisible, exiting: formExiting } = useDialogExit(formOpen);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [deleting, setDeleting] = useState<CalendarEvent | null>(null);
   const [saving, setSaving] = useState(false);
@@ -214,89 +216,94 @@ export function CalendarView() {
       )}
 
       {authStatus === "error" && (
-        <LoadErrorNotice
-          message="Couldn't check Calendar connection."
-          onRetry={() => void checkConnection()}
-        />
+        <div className="motion-fade-in">
+          <LoadErrorNotice
+            message="Couldn't check Calendar connection."
+            onRetry={() => void checkConnection()}
+          />
+        </div>
       )}
 
-      {/* Connection banner (non-blocking) */}
-      {showConnectBanner && (
-        <CalendarConnect
-          onConnected={() => void checkConnection()}
-          variant="banner"
-        />
-      )}
+      <div className="motion-fade-in" key="data">
+        {/* Connection banner (non-blocking) */}
+        {showConnectBanner && (
+          <CalendarConnect
+            onConnected={() => void checkConnection()}
+            variant="banner"
+          />
+        )}
 
-      {/* Mode selector + Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-button border border-border bg-surface p-0.5">
-          {modeLabels.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              className={`rounded-button px-3 py-1.5 text-sm font-medium transition-colors ${
-                mode === m.value
-                  ? "bg-accent text-accent-foreground"
-                  : "text-text-secondary hover:text-text"
-              }`}
-              onClick={() => setMode(m.value)}
+        {/* Mode selector + Navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1 rounded-button border border-border bg-surface p-0.5">
+            {modeLabels.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                className={`pressable rounded-button px-3 py-1.5 text-sm font-medium transition-colors ${
+                  mode === m.value
+                    ? "bg-accent text-accent-foreground"
+                    : "text-text-secondary hover:text-text"
+                }`}
+                onClick={() => setMode(m.value)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              aria-label="Previous"
+              onClick={() => navigate("prev")}
             >
-              {m.label}
-            </button>
-          ))}
+              <ChevronLeft size={16} strokeWidth={1.5} />
+            </Button>
+
+            <Button variant="secondary" onClick={goToToday}>
+              Today
+            </Button>
+
+            <Button
+              variant="ghost"
+              aria-label="Next"
+              onClick={() => navigate("next")}
+            >
+              <ChevronRight size={16} strokeWidth={1.5} />
+            </Button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            aria-label="Previous"
-            onClick={() => navigate("prev")}
-          >
-            <ChevronLeft size={16} strokeWidth={1.5} />
-          </Button>
+        {/* Board */}
+        <CalendarBoard
+          mode={mode}
+          anchorDate={anchorDate}
+          events={events}
+          loading={loading}
+          issue={issue}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onRetry={handleRetry}
+        />
 
-          <Button variant="secondary" onClick={goToToday}>
-            Today
-          </Button>
-
-          <Button
-            variant="ghost"
-            aria-label="Next"
-            onClick={() => navigate("next")}
-          >
-            <ChevronRight size={16} strokeWidth={1.5} />
-          </Button>
-        </div>
+        {/* Synced-at info */}
+        {syncedAt && !loading && (
+          <p className="text-xs text-text-tertiary">
+            Last synced {new Date(syncedAt).toLocaleString()}
+          </p>
+        )}
       </div>
 
-      {/* Board */}
-      <CalendarBoard
-        mode={mode}
-        anchorDate={anchorDate}
-        events={events}
-        loading={loading}
-        issue={issue}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onRetry={handleRetry}
-      />
-
-      {/* Synced-at info */}
-      {syncedAt && !loading && (
-        <p className="text-xs text-text-tertiary">
-          Last synced {new Date(syncedAt).toLocaleString()}
-        </p>
-      )}
-
       {/* Form dialog */}
-      {formOpen && (
+      {formVisible && (
         <CalendarEntryForm
           event={editing}
           onSave={handleSave}
           onDelete={editing ? handleDelete : undefined}
           onClose={handleCloseForm}
           saving={saving}
+          exiting={formExiting}
         />
       )}
 

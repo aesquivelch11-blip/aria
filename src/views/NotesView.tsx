@@ -312,20 +312,22 @@ export function NotesView({
 
   if (loadError) {
     return (
-      <div
-        role="alert"
-        className="flex h-full flex-col items-center justify-center gap-3"
-      >
-        <p className="text-text-tertiary">{loadError}</p>
-        <Button onClick={retryLoadNotes}>Retry</Button>
+      <div className="motion-fade-in">
+        <div
+          role="alert"
+          className="flex h-full flex-col items-center justify-center gap-3"
+        >
+          <p className="text-text-tertiary">{loadError}</p>
+          <Button onClick={retryLoadNotes}>Retry</Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <>
+    <div className="motion-fade-in" key="data">
       {actionError && (
-        <p role="alert" className="mx-auto mb-3 max-w-7xl text-sm text-danger">
+        <p role="alert" className="motion-fade-in mx-auto mb-3 max-w-7xl text-sm text-danger">
           {actionError}
         </p>
       )}
@@ -540,6 +542,6 @@ export function NotesView({
           if (!deleteBusy) setNotePendingDelete(null);
         }}
       />
-    </>
+    </div>
   );
 }

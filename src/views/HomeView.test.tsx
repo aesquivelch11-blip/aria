@@ -316,7 +316,7 @@ describe("HomeView", () => {
       "Open mocked goalOpen mocked note",
     );
     expect(grid.closest(".max-w-7xl")).not.toBeNull();
-    expect(grid.className).not.toMatch(/motion-.*-enter|animate-fade-in/);
+    expect(grid.className).not.toMatch(/motion-.*-enter|motion-fade-in/);
   });
 
   it("labels the count with what's actually rendered when tasks exceed the 6-item cap", async () => {
