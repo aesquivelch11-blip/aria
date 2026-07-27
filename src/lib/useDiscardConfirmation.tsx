@@ -25,9 +25,9 @@ export function useDiscardConfirmation({
 
   useEscapeKey(requestDiscard, { enabled, ignoreFormFields: false });
 
-  const discardDialog = showDialog ? (
+  const discardDialog = (
     <ConfirmDialog
-      open
+      open={showDialog}
       title="Discard changes?"
       message="Your unsaved changes will be lost."
       confirmLabel="Discard changes"
@@ -38,7 +38,7 @@ export function useDiscardConfirmation({
       }}
       onCancel={() => setShowDialog(false)}
     />
-  ) : null;
+  );
 
   return { requestDiscard, discardDialog };
 }

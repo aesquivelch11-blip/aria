@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
 import type { DailySystem } from "../../db/types";
 import { formatLocalDateKey } from "../../lib/dateTime";
+import { useUpdateFade } from "../../lib/motion";
 import { cn } from "../../lib/utils";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
@@ -20,6 +21,7 @@ export function DailyCheckInCard() {
   const [pendingSystemIds, setPendingSystemIds] = useState<Set<number>>(
     () => new Set(),
   );
+  const updateFade = useUpdateFade();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,7 +101,7 @@ export function DailyCheckInCard() {
   if (systems.length === 0) return null;
 
   return (
-    <div className="motion-fade-in" key="data">
+    <div className={updateFade} key="data">
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>

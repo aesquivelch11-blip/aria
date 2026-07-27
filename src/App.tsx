@@ -169,6 +169,7 @@ export default function App() {
     <ThemeProvider>
       <AmbienceProvider>
         <AppShell
+          routeKey={activeView}
           sidebar={
             <Sidebar
               activeView={activeView}

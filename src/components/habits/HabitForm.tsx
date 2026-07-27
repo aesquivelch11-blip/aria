@@ -281,7 +281,7 @@ export function HabitForm({ initial, onSave, onClose, exiting = false }: HabitFo
                 </label>
               </div>
 
-              <div className="motion-fade-in" key={scheduleType}>
+              <div key={scheduleType}>
                 {scheduleType === "fixed" ? (
                   <fieldset className="space-y-2 rounded-button border border-border bg-surface-elevated p-3">
                     <legend className="sr-only">Days of week</legend>

@@ -18,6 +18,7 @@ import { SkeletonCard } from "../components/ui/Skeleton";
 import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
 import { addLocalDays, formatLocalDateKey } from "../lib/dateTime";
+import { useUpdateFade } from "../lib/motion";
 import { formatDate, getGreeting } from "../lib/utils";
 
 export interface HomeViewProps {
@@ -44,6 +45,7 @@ export function HomeView({
     () => new Set(),
   );
   const completionTimersRef = useRef<Map<number, number>>(new Map());
+  const updateFade = useUpdateFade();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -282,9 +284,12 @@ export function HomeView({
                 </p>
               )}
 
-              <div className="motion-fade-in" key={activeTab}>
+              <div
+                key={activeTab}
+                className={updateFade}
+              >
                 {leadTask ? (
-                  <div className="motion-fade-in">
+                  <div>
                     <section
                       data-testid="home-task-lead"
                       className="border-y border-border py-2"
@@ -308,7 +313,7 @@ export function HomeView({
                     </section>
 
                     {remainingOverdue.length > 0 && (
-                      <section className="motion-fade-in mt-4">
+                      <section className="mt-4">
                         <h4 className="mb-1 px-3 text-sm font-medium text-warning">
                           Also overdue
                         </h4>
@@ -319,7 +324,7 @@ export function HomeView({
                     )}
 
                     {remainingToday.length > 0 && (
-                      <section className="motion-fade-in mt-4">
+                      <section className="mt-4">
                         <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
                           Later today
                         </h4>
@@ -330,7 +335,7 @@ export function HomeView({
                     )}
 
                     {remainingTomorrow.length > 0 && (
-                      <section className="motion-fade-in mt-4">
+                      <section className="mt-4">
                         <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
                           Tomorrow
                         </h4>
@@ -346,7 +351,7 @@ export function HomeView({
                       <Button
                         type="button"
                         variant="ghost"
-                        className="motion-fade-in mt-3"
+                        className="mt-3"
                         onClick={onOpenTasks}
                       >
                         View all {totalTaskCount} tasks

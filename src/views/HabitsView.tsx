@@ -22,6 +22,7 @@ import {
 import type { Habit, HabitLog } from "../db/types";
 import { formatLocalDateKey } from "../lib/dateTime";
 import { useDialogExit } from "../lib/useDialogExit";
+import { useUpdateFade } from "../lib/motion";
 
 export interface HabitsViewProps {
   pendingHabitIdRef?: MutableRefObject<number | null>;
@@ -95,6 +96,7 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
   const doneByHabitRef = useRef(doneByHabit);
   doneByHabitRef.current = doneByHabit;
   const pendingToggleKeysRef = useRef<Set<string>>(new Set());
+  const updateFade = useUpdateFade();
   const today = formatLocalDateKey();
 
   const monthRange = useMemo(
@@ -234,7 +236,7 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
         <SkeletonCard />
       ) : (
         <div
-          className="motion-fade-in"
+          className={updateFade}
           key={loadError ? "error" : habits.length === 0 ? "empty" : "data"}
         >
           {loadError ? (

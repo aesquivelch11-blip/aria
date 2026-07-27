@@ -338,7 +338,7 @@ export function TasksView({
       {loading && tasks.length === 0 && <SkeletonCard />}
 
       {!loading && tasks.length === 0 && !showForm && (
-        <div className="motion-fade-in" key="empty">
+        <div key="empty">
           <EmptyState
             icon={CheckSquare}
             title={
@@ -364,7 +364,7 @@ export function TasksView({
         </div>
       )}
 
-      <div className="motion-fade-in" key="data">
+      <div key="data">
         {groups.map((group) => (
         <div key={group.label}>
           <div className="mb-2 flex items-baseline justify-between gap-3">

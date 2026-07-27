@@ -325,7 +325,7 @@ export function NotesView({
   }
 
   return (
-    <div className="motion-fade-in" key="data">
+    <div key="data">
       {actionError && (
         <p role="alert" className="motion-fade-in mx-auto mb-3 max-w-7xl text-sm text-danger">
           {actionError}

@@ -511,9 +511,11 @@ textarea:focus-visible,
   }
 }
 
+/* Sole entrance animation for a routed view: nothing inside the view should
+   re-fade its own top-level content on mount or the opacities multiply. */
 .motion-route-enter {
-  animation: aria-route-enter var(--motion-duration-base)
-    var(--motion-ease-standard) backwards;
+  animation: aria-route-enter var(--motion-duration-slow)
+    var(--motion-ease-emphasized) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

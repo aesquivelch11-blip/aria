@@ -42,6 +42,7 @@ export function ConfirmDialog({
   });
 
   const { visible, exiting, handleClose } = useDialogExit(open);
+  const skipNextCloseRef = useRef(true);
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +95,10 @@ export function ConfirmDialog({
   }, [open]);
 
   useEffect(() => {
+    if (skipNextCloseRef.current) {
+      skipNextCloseRef.current = false;
+      return;
+    }
     if (!visible && !exiting) onCancel();
   }, [visible, exiting, onCancel]);
 

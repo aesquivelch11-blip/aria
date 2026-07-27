@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as bigGoalsRepo from "../../db/repositories/big_goals";
 import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
 import type { BigGoal, CheckpointGoal } from "../../db/types";
+import { useUpdateFade } from "../../lib/motion";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Skeleton } from "../ui/Skeleton";
@@ -19,6 +20,7 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
   const [goals, setGoals] = useState<GoalWithNext[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const updateFade = useUpdateFade();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,7 +63,7 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
 
   if (error) {
     return (
-      <div className="motion-fade-in">
+      <div className={updateFade}>
         <Card variant="plain">
           <CardTitle>Goals</CardTitle>
           <LoadErrorNotice message={error} onRetry={() => void load()} />
@@ -73,7 +75,7 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
   if (goals.length === 0) return null;
 
   return (
-    <div className="motion-fade-in" key="data">
+    <div className={updateFade} key="data">
       <Card variant="plain">
         <CardTitle>
           <span className="flex items-center gap-2">

@@ -224,7 +224,7 @@ export function CalendarView() {
         </div>
       )}
 
-      <div className="motion-fade-in" key="data">
+      <div key="data">
         {/* Connection banner (non-blocking) */}
         {showConnectBanner && (
           <CalendarConnect

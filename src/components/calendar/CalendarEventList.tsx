@@ -5,6 +5,7 @@ import {
   getEventsForDate,
 } from "../../lib/calendar/googleCalendar";
 import type { CalendarDayResult } from "../../lib/calendar/googleCalendar";
+import { useUpdateFade } from "../../lib/motion";
 import { Button } from "../ui/Button";
 import { Card, CardTitle, type CardVariant } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
@@ -27,6 +28,7 @@ export function CalendarEventList({
   const [reconnecting, setReconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generationRef = useRef(0);
+  const updateFade = useUpdateFade();
 
   const load = useCallback(
     async (signal?: AbortSignal, force = false) => {
@@ -141,7 +143,7 @@ export function CalendarEventList({
           Loading calendar…
         </p>
       ) : result && events.length === 0 ? (
-        <div className="motion-fade-in" key="empty">
+        <div className={updateFade} key="empty">
           <p className="text-sm text-text-tertiary">
             {result.source === "network"
               ? "No events today."
@@ -149,7 +151,7 @@ export function CalendarEventList({
           </p>
         </div>
       ) : result ? (
-        <div className="motion-fade-in" key="data">
+        <div className={updateFade} key="data">
           <div className="divide-y divide-border">
             {events.map((event) => (
               <div

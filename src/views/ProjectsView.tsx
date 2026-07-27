@@ -16,6 +16,7 @@ import { SkeletonCard } from "../components/ui/Skeleton";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
 import * as projectsRepo from "../db/repositories/projects";
 import type { Project } from "../db/types";
+import { useUpdateFade } from "../lib/motion";
 
 export function ProjectsView({
   initialProjectId,
@@ -41,6 +42,7 @@ export function ProjectsView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const requestFormDiscardRef = useRef<(() => void) | null>(null);
+  const updateFade = useUpdateFade();
 
   const closeForm = useCallback(() => {
     setShowForm(false);
@@ -197,14 +199,14 @@ export function ProjectsView({
       )}
 
       {loadError ? (
-        <div className="motion-fade-in" key="error">
+        <div className={updateFade} key="error">
           <LoadErrorNotice message={loadError} onRetry={() => void loadData()} />
         </div>
       ) : loading && projects.length === 0 ? (
         <SkeletonCard />
       ) : (
         <div
-          className="motion-fade-in"
+          className={updateFade}
           key={projects.length === 0 && !showForm ? "empty" : "data"}
         >
           {projects.length === 0 && !showForm ? (

@@ -301,7 +301,7 @@ export function ProjectDetail({
           description="Add the first task to start shaping this project."
         />
       ) : (
-        <div className="motion-fade-in" key={viewMode}>
+        <div key={viewMode}>
           {viewMode === "list" ? (
             <Card>
               <TaskList
