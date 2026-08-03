@@ -1,5 +1,5 @@
 import { Compass, Pencil, Plus, Target, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AntiGoalList } from "../components/goals/AntiGoalList";
 import { BigGoalCard } from "../components/goals/BigGoalCard";
 import {
@@ -15,7 +15,6 @@ import {
 import { RitualLauncher } from "../components/goals/rituals/RitualLauncher";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { IconButton } from "../components/ui/IconButton";
@@ -40,6 +39,8 @@ type GoalSummary = BigGoal & {
 };
 
 type MissionSummary = Mission & { goal_count: number };
+
+const SELECTED_MISSION_STORAGE_KEY = "aria-goals-selected-mission-id";
 
 export function GoalsView({
   initialTarget,
@@ -92,7 +93,14 @@ export function GoalsView({
             );
             if (preserved) return preserved;
           }
-          return nextMissions[0] ?? null;
+          const storedId = Number.parseInt(
+            localStorage.getItem(SELECTED_MISSION_STORAGE_KEY) ?? "",
+            10,
+          );
+          const storedMission = Number.isInteger(storedId)
+            ? (nextMissions.find((m) => m.id === storedId) ?? null)
+            : null;
+          return storedMission ?? nextMissions[0] ?? null;
         });
         return nextMissions;
       } catch {
@@ -128,6 +136,28 @@ export function GoalsView({
     }
   }, []);
 
+  const refreshSelectedGoalSummary = useCallback(() => {
+    if (selectedMission !== null) {
+      void loadBigGoals(selectedMission);
+    }
+  }, [selectedMission, loadBigGoals]);
+
+  const requestGoalDelete = useCallback(
+    async (goalId: number) => {
+      if (selectedMission === null) return;
+      setActionError(null);
+      try {
+        const rows = await bigGoalsRepo.getGoalScreenRows(selectedMission.id);
+        setBigGoals(rows);
+        const currentGoal = rows.find((row) => row.id === goalId);
+        if (currentGoal) setGoalPendingDelete(currentGoal);
+      } catch {
+        setActionError("Couldn't delete the goal. Nothing was changed.");
+      }
+    },
+    [selectedMission],
+  );
+
   useEffect(() => {
     void loadMissions();
   }, [loadMissions]);
@@ -140,6 +170,15 @@ export function GoalsView({
     const timeoutId = window.setTimeout(() => setStatusMessage(null), 4000);
     return () => window.clearTimeout(timeoutId);
   }, [statusMessage]);
+
+  useEffect(() => {
+    if (selectedMission) {
+      localStorage.setItem(
+        SELECTED_MISSION_STORAGE_KEY,
+        String(selectedMission.id),
+      );
+    }
+  }, [selectedMission]);
 
   const selectMission = (mission: MissionSummary) => {
     setSelectedMission(mission);
@@ -245,8 +284,91 @@ export function GoalsView({
   };
 
   const goalDeleteMessage = goalPendingDelete
-    ? `This deletes ${goalPendingDelete.checkpoint_count} ${goalPendingDelete.checkpoint_count === 1 ? "checkpoint" : "checkpoints"} and ${goalPendingDelete.anti_goal_count} ${goalPendingDelete.anti_goal_count === 1 ? "guardrail" : "guardrails"}, including their daily systems and logs. Tasks and projects are kept and become unlinked.`
+    ? `This deletes ${goalPendingDelete.checkpoint_count} ${goalPendingDelete.checkpoint_count === 1 ? "milestone" : "milestones"} and ${goalPendingDelete.anti_goal_count} ${goalPendingDelete.anti_goal_count === 1 ? "guardrail" : "guardrails"}, including their daily systems and logs. Tasks and projects are kept and become unlinked.`
     : "";
+  const editingGoalIsVisible =
+    editingGoal !== null && bigGoals.some((goal) => goal.id === editingGoal.id);
+
+  const missionForm = (
+    <InlineForm
+      title={editingMission ? "Edit Mission" : "New Mission"}
+      closeLabel="Close mission form"
+      onClose={() => {
+        setShowMissionForm(false);
+        setEditingMission(null);
+      }}
+      headerAction={
+        editingMission && (
+          <Button
+            variant="ghost"
+            className="text-danger"
+            onClick={() => {
+              const summary = missions.find(
+                (mission) => mission.id === editingMission.id,
+              );
+              if ((summary?.goal_count ?? 0) > 0) {
+                setActionError(
+                  "Move or delete this mission's goals before deleting it. Edit a goal to change its mission.",
+                );
+                return;
+              }
+              setActionError(null);
+              setMissionPendingDelete(editingMission);
+            }}
+          >
+            <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} /> Delete
+            mission
+          </Button>
+        )
+      }
+    >
+      <MissionForm
+        key={editingMission?.id ?? "new"}
+        initial={editingMission}
+        onSave={handleSaveMission}
+        onCancel={() => {
+          setShowMissionForm(false);
+          setEditingMission(null);
+        }}
+      />
+    </InlineForm>
+  );
+
+  const goalForm = (
+    <InlineForm
+      title={editingGoal ? "Edit Goal" : "New Goal"}
+      closeLabel="Close goal form"
+      onClose={() => {
+        setShowGoalForm(false);
+        setEditingGoal(null);
+      }}
+      headerAction={
+        editingGoal && (
+          <Button
+            variant="ghost"
+            className="text-danger"
+            onClick={() => {
+              if (editingGoal) void requestGoalDelete(editingGoal.id);
+            }}
+          >
+            <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} /> Delete
+            goal
+          </Button>
+        )
+      }
+    >
+      <BigGoalForm
+        initial={editingGoal}
+        missions={missions}
+        defaultMissionId={selectedMission?.id ?? null}
+        onSave={handleSaveGoal}
+        onCancel={() => {
+          setShowGoalForm(false);
+          setEditingGoal(null);
+        }}
+      />
+    </InlineForm>
+  );
 
   return (
     <PageContainer width="roomy">
@@ -264,8 +386,6 @@ export function GoalsView({
           </Button>
         }
       />
-      <RitualLauncher />
-
       {missionLoadError && (
         <LoadErrorNotice
           message={missionLoadError}
@@ -288,298 +408,272 @@ export function GoalsView({
           />
         )}
 
-      <div className="flex flex-col gap-6 desk:flex-row">
-        <div className="desk:hidden">
-          <label
-            htmlFor="goals-mission-select"
-            className="mb-1 block text-xs font-medium text-text-secondary"
-          >
-            Mission
-          </label>
-          <SelectInput
-            id="goals-mission-select"
-            value={selectedMission?.id ?? ""}
-            onChange={(event) => {
-              const mission = missions.find(
-                (item) => item.id === Number(event.target.value),
-              );
-              if (mission) selectMission(mission);
-            }}
-            className="focus:border-accent"
-          >
-            {missions.map((mission) => (
-              <option key={mission.id} value={mission.id}>
-                {mission.title}
-              </option>
-            ))}
-          </SelectInput>
-        </div>
+      {showMissionForm && !editingMission && missionForm}
 
-        <div
-          role="group"
-          aria-label="Mission selector"
-          className="hidden desk:flex desk:w-[var(--layout-rail-compact)] desk:flex-shrink-0 desk:flex-col desk:space-y-2"
+      {actionError && (
+        <p role="alert" className="motion-fade-in text-sm text-danger">
+          {actionError}
+        </p>
+      )}
+
+      {statusMessage && (
+        <output
+          aria-live="polite"
+          aria-atomic="true"
+          className="motion-fade-in text-sm text-accent"
         >
-          {missions.map((mission) => (
-            <MissionCard
-              key={mission.id}
-              mission={mission}
-              isActive={selectedMission?.id === mission.id}
-              onClick={() => selectMission(mission)}
-            />
-          ))}
-        </div>
+          {statusMessage}
+        </output>
+      )}
 
-        {/* Big goals for selected mission (right) */}
-        <div className="flex-1 space-y-4">
-          {actionError && (
-            <p role="alert" className="motion-fade-in text-sm text-danger">
-              {actionError}
-            </p>
-          )}
-
-          {statusMessage && (
-            <p
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              className="motion-fade-in text-sm text-accent"
-            >
-              {statusMessage}
-            </p>
-          )}
-
-          {selectedMission && (
-            <section
-              aria-labelledby="selected-mission-title"
-              className="motion-fade-in space-y-3"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 max-w-2xl">
-                  <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
-                    <Compass
-                      aria-hidden="true"
-                      size={14}
-                      strokeWidth={1.5}
-                      className="text-accent"
-                    />
-                    {selectedMission.category}
-                  </span>
-                  <h3
-                    id="selected-mission-title"
-                    className="mt-1 text-balance text-xl font-semibold tracking-tight text-text"
-                  >
-                    {selectedMission.title}
-                  </h3>
-                  {selectedMission.description && (
-                    <p className="mt-1 max-w-prose text-pretty text-sm text-text-secondary">
-                      {selectedMission.description}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <IconButton
-                    label={`Edit mission: ${selectedMission.title}`}
-                    onClick={() => {
-                      setEditingMission(selectedMission);
-                      setShowMissionForm(true);
-                    }}
-                    icon={
-                      <Pencil aria-hidden="true" size={16} strokeWidth={1.5} />
-                    }
-                  />
-                  <Button
-                    onClick={() => {
-                      setEditingGoal(null);
-                      setShowGoalForm(true);
-                    }}
-                  >
-                    <Plus aria-hidden="true" size={14} strokeWidth={1.5} /> New
-                    Goal
-                  </Button>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {showMissionForm && (
-            <InlineForm
-              title={editingMission ? "Edit Mission" : "New Mission"}
-              closeLabel="Close mission form"
-              onClose={() => {
-                setShowMissionForm(false);
-                setEditingMission(null);
-              }}
-              headerAction={
-                editingMission && (
-                  <Button
-                    variant="ghost"
-                    className="text-danger"
-                    onClick={() => {
-                      const summary = missions.find(
-                        (mission) => mission.id === editingMission.id,
-                      );
-                      if ((summary?.goal_count ?? 0) > 0) {
-                        setActionError(
-                          "Move or delete this mission's goals before deleting it. Edit a goal to change its mission.",
-                        );
-                        return;
-                      }
-                      setActionError(null);
-                      setMissionPendingDelete(editingMission);
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" size={14} strokeWidth={1.5} />{" "}
-                    Delete mission
-                  </Button>
-                )
-              }
-            >
-              <MissionForm
-                key={editingMission?.id ?? "new"}
-                initial={editingMission}
-                onSave={handleSaveMission}
-                onCancel={() => {
-                  setShowMissionForm(false);
-                  setEditingMission(null);
+      <div className="flex flex-col gap-6">
+        {missions.length > 0 && (
+          <div
+            data-testid="goals-workspace"
+            className="order-1 flex flex-col gap-6 desk:order-2 desk:flex-row desk:items-start desk:gap-8"
+          >
+            <div className="desk:hidden">
+              <label
+                htmlFor="goals-mission-select"
+                className="mb-1 block text-xs font-medium text-text-secondary"
+              >
+                Mission
+              </label>
+              <SelectInput
+                id="goals-mission-select"
+                value={selectedMission?.id ?? ""}
+                onChange={(event) => {
+                  const mission = missions.find(
+                    (item) => item.id === Number(event.target.value),
+                  );
+                  if (mission) selectMission(mission);
                 }}
-              />
-            </InlineForm>
-          )}
-
-          {showGoalForm && (
-            <InlineForm
-              title={editingGoal ? "Edit Goal" : "New Goal"}
-              closeLabel="Close goal form"
-              onClose={() => {
-                setShowGoalForm(false);
-                setEditingGoal(null);
-              }}
-              headerAction={
-                editingGoal && (
-                  <Button
-                    variant="ghost"
-                    className="text-danger"
-                    onClick={() => {
-                      const summary = bigGoals.find(
-                        (goal) => goal.id === editingGoal.id,
-                      );
-                      if (summary) setGoalPendingDelete(summary);
-                    }}
-                  >
-                    <Trash2 size={14} strokeWidth={1.5} /> Delete goal
-                  </Button>
-                )
-              }
-            >
-              <BigGoalForm
-                initial={editingGoal}
-                missions={missions}
-                defaultMissionId={selectedMission?.id ?? null}
-                onSave={handleSaveGoal}
-                onCancel={() => {
-                  setShowGoalForm(false);
-                  setEditingGoal(null);
-                }}
-              />
-            </InlineForm>
-          )}
-
-          {goalLoadError && (
-            <LoadErrorNotice
-              message={goalLoadError}
-              onRetry={() => void loadBigGoals(selectedMission)}
-            />
-          )}
-          {goalLoading && selectedMission && (
-            <div
-              role="status"
-              aria-label={`Loading goals for ${selectedMission.title}`}
-              className="space-y-3"
-            >
-              <span className="sr-only">
-                Loading goals for {selectedMission.title}.
-              </span>
-              <SkeletonCard />
+                className="focus:border-accent"
+              >
+                {missions.map((mission) => (
+                  <option key={mission.id} value={mission.id}>
+                    {mission.title}
+                  </option>
+                ))}
+              </SelectInput>
             </div>
-          )}
-          {!goalLoadError &&
-            !goalLoading &&
-            bigGoals.length === 0 &&
-            !showGoalForm &&
-            selectedMission && (
-              <p className="py-8 text-center text-text-tertiary">
-                No goals yet for this mission. Add one to get started.
-              </p>
-            )}
-          {!goalLoadError &&
-            !goalLoading &&
-            bigGoals.map((goal) => {
-              const detailsId = `goal-details-${goal.id}`;
-              const expanded = expandedGoalId === goal.id;
-              return (
+
+            <fieldset className="m-0 hidden min-w-0 border-0 p-0 desk:flex desk:w-[var(--layout-rail-compact)] desk:flex-shrink-0 desk:flex-col desk:space-y-2 desk:self-start">
+              <legend className="sr-only">Mission selector</legend>
+              <div className="mb-1 flex items-center justify-between px-1">
+                <span className="text-xs font-medium text-text-secondary">
+                  Missions
+                </span>
+                <span className="text-xs tabular-nums text-text-tertiary">
+                  {missions.length}
+                </span>
+              </div>
+              {missions.map((mission) => (
+                <MissionCard
+                  key={mission.id}
+                  mission={mission}
+                  isActive={selectedMission?.id === mission.id}
+                  onClick={() => selectMission(mission)}
+                />
+              ))}
+            </fieldset>
+
+            {/* Big goals for selected mission (right) */}
+            <div className="min-w-0 flex-1 space-y-4">
+              {selectedMission && (
                 <section
-                  key={goal.id}
-                  aria-labelledby={`goal-title-${goal.id}`}
-                  className="overflow-hidden rounded-card border border-border bg-surface"
+                  aria-labelledby="selected-mission-title"
+                  className="motion-fade-in min-w-0 space-y-5"
                 >
-                  <BigGoalCard
-                    goal={goal}
-                    expanded={expanded}
-                    detailsId={detailsId}
-                    onTogglePlan={() =>
-                      setExpandedGoalId(expanded ? null : goal.id)
-                    }
-                    onEdit={() => {
-                      setEditingGoal(goal);
-                      setShowGoalForm(true);
-                    }}
-                  />
-                  {expanded && (
-                    <div
-                      id={detailsId}
-                      className="motion-disclosure-enter space-y-6 border-t border-border px-5 py-4"
-                    >
-                      <section
-                        aria-labelledby={`goal-checkpoints-${goal.id}`}
-                        className="space-y-3"
+                  <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="min-w-0 max-w-2xl">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary">
+                        <Compass
+                          aria-hidden="true"
+                          size={14}
+                          strokeWidth={1.5}
+                          className="text-accent"
+                        />
+                        {selectedMission.category}
+                      </span>
+                      <h3
+                        id="selected-mission-title"
+                        className="mt-1 break-words text-balance text-xl font-semibold tracking-tight text-text"
                       >
-                        <div>
-                          <h4
-                            id={`goal-checkpoints-${goal.id}`}
-                            className="text-sm font-semibold text-text"
-                          >
-                            Checkpoints
-                          </h4>
-                          <p className="mt-0.5 text-xs text-text-secondary">
-                            Milestones that show the path forward.
-                          </p>
-                        </div>
-                        <CheckpointList bigGoalId={goal.id} />
-                      </section>
-                      <section
-                        aria-labelledby={`goal-guardrails-${goal.id}`}
-                        className="space-y-3"
-                      >
-                        <div>
-                          <h4
-                            id={`goal-guardrails-${goal.id}`}
-                            className="text-sm font-semibold text-text"
-                          >
-                            Guardrails
-                          </h4>
-                          <p className="mt-0.5 text-xs text-text-secondary">
-                            Boundaries that protect what matters while you
-                            pursue this goal.
-                          </p>
-                        </div>
-                        <AntiGoalList bigGoalId={goal.id} />
-                      </section>
+                        {selectedMission.title}
+                      </h3>
+                      {selectedMission.description && (
+                        <p className="mt-1 max-w-prose break-words text-pretty text-sm text-text-secondary">
+                          {selectedMission.description}
+                        </p>
+                      )}
                     </div>
+                    <IconButton
+                      label={`Edit mission: ${selectedMission.title}`}
+                      onClick={() => {
+                        setEditingMission(selectedMission);
+                        setShowMissionForm(true);
+                      }}
+                      icon={
+                        <Pencil
+                          aria-hidden="true"
+                          size={16}
+                          strokeWidth={1.5}
+                        />
+                      }
+                    />
+                  </div>
+
+                  {showMissionForm && editingMission && missionForm}
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <h4
+                      id={`mission-goals-${selectedMission.id}`}
+                      className="text-lg font-semibold text-text"
+                    >
+                      Goals in this direction
+                    </h4>
+                    <Button
+                      className="w-full sm:w-auto"
+                      onClick={() => {
+                        setEditingGoal(null);
+                        setShowGoalForm(true);
+                      }}
+                    >
+                      <Plus aria-hidden="true" size={14} strokeWidth={1.5} />{" "}
+                      Add goal
+                    </Button>
+                  </div>
+
+                  {showGoalForm &&
+                    (!editingGoal || !editingGoalIsVisible) &&
+                    goalForm}
+
+                  {goalLoadError && (
+                    <LoadErrorNotice
+                      message={goalLoadError}
+                      onRetry={() => void loadBigGoals(selectedMission)}
+                    />
                   )}
+                  {goalLoading && selectedMission && (
+                    <output
+                      aria-label={`Loading goals for ${selectedMission.title}`}
+                      className="block space-y-3"
+                    >
+                      <span className="sr-only">
+                        Loading goals for {selectedMission.title}.
+                      </span>
+                      <SkeletonCard />
+                    </output>
+                  )}
+                  {!goalLoadError &&
+                    !goalLoading &&
+                    bigGoals.length === 0 &&
+                    !showGoalForm &&
+                    selectedMission && (
+                      <EmptyState
+                        icon={Target}
+                        title="No goals yet"
+                        description="Choose one positive outcome that moves this direction forward."
+                        actionLabel="Add goal"
+                        onAction={() => {
+                          setEditingGoal(null);
+                          setShowGoalForm(true);
+                        }}
+                        className="py-8"
+                      />
+                    )}
+                  {!goalLoadError &&
+                    !goalLoading &&
+                    bigGoals.map((goal) => {
+                      const detailsId = `goal-details-${goal.id}`;
+                      const expanded = expandedGoalId === goal.id;
+                      return (
+                        <Fragment key={goal.id}>
+                          {showGoalForm &&
+                            editingGoal?.id === goal.id &&
+                            goalForm}
+                          <section
+                            aria-labelledby={`goal-title-${goal.id}`}
+                            className="overflow-hidden rounded-card border border-border bg-surface"
+                          >
+                            <BigGoalCard
+                              goal={goal}
+                              expanded={expanded}
+                              detailsId={detailsId}
+                              onTogglePlan={() =>
+                                setExpandedGoalId(expanded ? null : goal.id)
+                              }
+                              onEdit={() => {
+                                setEditingGoal(goal);
+                                setShowGoalForm(true);
+                              }}
+                            />
+                            {expanded && (
+                              <div
+                                id={detailsId}
+                                className="motion-disclosure-enter divide-y divide-border border-t border-border px-card-comfortable"
+                              >
+                                <section
+                                  aria-labelledby={`goal-checkpoints-${goal.id}`}
+                                  className="space-y-3 py-5"
+                                >
+                                  <div>
+                                    <h5
+                                      id={`goal-checkpoints-${goal.id}`}
+                                      className="text-sm font-semibold text-text"
+                                    >
+                                      Milestones
+                                    </h5>
+                                    <p className="mt-0.5 text-xs text-text-secondary">
+                                      Milestones that show the path forward.
+                                    </p>
+                                  </div>
+                                  <CheckpointList
+                                    bigGoalId={goal.id}
+                                    goalOptions={bigGoals.map(
+                                      ({ id, title }) => ({
+                                        id,
+                                        title,
+                                      }),
+                                    )}
+                                    onMutation={refreshSelectedGoalSummary}
+                                  />
+                                </section>
+                                <section
+                                  aria-labelledby={`goal-guardrails-${goal.id}`}
+                                  className="space-y-3 py-5"
+                                >
+                                  <div>
+                                    <h5
+                                      id={`goal-guardrails-${goal.id}`}
+                                      className="text-sm font-semibold text-text"
+                                    >
+                                      Guardrails
+                                    </h5>
+                                    <p className="mt-0.5 text-xs text-text-secondary">
+                                      Boundaries that protect what matters while
+                                      you pursue this goal.
+                                    </p>
+                                  </div>
+                                  <AntiGoalList
+                                    bigGoalId={goal.id}
+                                    onMutation={refreshSelectedGoalSummary}
+                                  />
+                                </section>
+                              </div>
+                            )}
+                          </section>
+                        </Fragment>
+                      );
+                    })}
                 </section>
-              );
-            })}
+              )}
+            </div>
+          </div>
+        )}
+        <div className="order-2 border-t border-border pt-5 desk:order-1 desk:border-b desk:border-t-0 desk:pb-5 desk:pt-0">
+          <RitualLauncher />
         </div>
       </div>
       <ConfirmDialog

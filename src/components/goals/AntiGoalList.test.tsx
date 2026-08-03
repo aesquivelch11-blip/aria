@@ -11,6 +11,22 @@ vi.mock("../../db/repositories/anti_goals", () => ({
   deleteAntiGoal: vi.fn().mockResolvedValue(undefined),
 }));
 
+describe("AntiGoalList onMutation", () => {
+  it("calls onMutation after successful deletion", async () => {
+    const onMutation = vi.fn();
+    render(<AntiGoalList bigGoalId={1} onMutation={onMutation} />);
+
+    const deleteButtons = await screen.findAllByRole("button", {
+      name: /Delete guardrail:/,
+    });
+    fireEvent.click(deleteButtons[0]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete guardrail permanently" }),
+    );
+    await waitFor(() => expect(onMutation).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe("AntiGoalList", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -67,7 +83,9 @@ describe("AntiGoalList", () => {
     fireEvent.click(deleteButtons[0]);
     fireEvent.click(screen.getByRole("button", { name: "Keep guardrail" }));
     expect(antiGoalsRepo.deleteAntiGoal).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 
   it("keeps the anti-goal visible and reports a delete failure", async () => {

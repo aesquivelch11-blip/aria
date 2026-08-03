@@ -35,4 +35,17 @@ describe("big_goals repository", () => {
     expect(mockSelect).toHaveBeenCalledTimes(1 + pragmaCallCount);
     expect(mockSelect.mock.calls[1][0]).toContain("COUNT(DISTINCT cg.id)");
   });
+
+  it("orders next checkpoint by sort_order, created_at (not target_date)", async () => {
+    mockSelect.mockResolvedValue([]);
+    await getGoalScreenRows(1);
+    const sql = mockSelect.mock.calls
+      .map(([query]) => query)
+      .find((query): query is string =>
+        typeof query === "string" && query.includes("FROM big_goals"),
+      );
+    expect(sql).toContain("ORDER BY next.sort_order, next.created_at LIMIT 1");
+    expect(sql).toContain("sort_order");
+    expect(sql).not.toContain("target_date");
+  });
 });

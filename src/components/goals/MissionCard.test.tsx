@@ -27,10 +27,10 @@ describe("MissionCard", () => {
     );
     const button = container.querySelector("button");
     expect(button).toHaveClass(
-      "rounded-lg",
-      "border",
-      "bg-surface",
-      "p-card-comfortable",
+      "min-h-11",
+      "rounded-button",
+      "px-3",
+      "py-2.5",
     );
     expect(button).not.toHaveClass("bezel-outer");
     expect(button?.querySelector(".bezel-inner")).toBeNull();
@@ -63,8 +63,7 @@ describe("MissionCard", () => {
     const { container } = render(
       <MissionCard mission={activeMission} isActive onClick={vi.fn()} />,
     );
-    const categorySpan = container.querySelector("span");
-    const textSpans = container.querySelectorAll("span.text-text-secondary");
+    const textSpans = container.querySelectorAll(".text-text-secondary");
     expect(textSpans.length).toBeGreaterThanOrEqual(1);
   });
 

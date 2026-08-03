@@ -81,7 +81,8 @@ export function RitualLauncher() {
       )}
 
       <Button
-        variant="secondary"
+        variant="ghost"
+        className="text-text-tertiary"
         aria-expanded={reviewsOpen}
         aria-controls="goal-reviews-panel"
         onClick={() => setReviewsOpen((open) => !open)}

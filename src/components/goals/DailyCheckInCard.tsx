@@ -10,7 +10,7 @@ import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { SkeletonCard } from "../ui/Skeleton";
 import { type DailyLevel, DailyLevelChoice } from "./DailyLevelChoice";
 
-export function DailyCheckInCard() {
+export function DailyCheckInCard({ className }: { className?: string }) {
   const [systems, setSystems] = useState<DailySystem[]>([]);
   const [logs, setLogs] = useState<Record<number, DailyLevel | null>>({});
   const [engagedCount, setEngagedCount] = useState(0);
@@ -42,6 +42,12 @@ export function DailyCheckInCard() {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("daily-systems-changed", refresh);
+    return () => window.removeEventListener("daily-systems-changed", refresh);
   }, [load]);
 
   const handleLog = async (system: DailySystem, level: DailyLevel) => {
@@ -102,7 +108,7 @@ export function DailyCheckInCard() {
 
   return (
     <div className={updateFade} key="data">
-      <Card>
+      <Card className={className}>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle className="mb-1">

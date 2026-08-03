@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
 import { DailyCheckInCard } from "./DailyCheckInCard";
@@ -107,5 +107,23 @@ describe("DailyCheckInCard", () => {
     expect(
       dailySystemsRepo.getActiveDailySystemsWithTodayLevel,
     ).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads daily actions when a milestone changes", async () => {
+    vi.mocked(dailySystemsRepo.getActiveDailySystemsWithTodayLevel)
+      .mockResolvedValueOnce([systemWithLevel])
+      .mockResolvedValueOnce([]);
+
+    render(<DailyCheckInCard />);
+    expect(await screen.findByText(systemWithLevel.title)).toBeInTheDocument();
+
+    await act(async () => {
+      window.dispatchEvent(new Event("daily-systems-changed"));
+    });
+
+    await waitFor(() =>
+      expect(dailySystemsRepo.getActiveDailySystemsWithTodayLevel).toHaveBeenCalledTimes(2),
+    );
+    expect(screen.queryByText(systemWithLevel.title)).not.toBeInTheDocument();
   });
 });

@@ -17,7 +17,7 @@ export async function getGoalScreenRows(
       COUNT(DISTINCT ag.id) AS anti_goal_count,
       (SELECT title FROM checkpoint_goals next
        WHERE next.big_goal_id = bg.id AND next.completed = 0
-       ORDER BY next.target_date IS NULL, next.target_date, next.created_at LIMIT 1) AS next_checkpoint_title
+       ORDER BY next.sort_order, next.created_at LIMIT 1) AS next_checkpoint_title
     FROM big_goals bg
     LEFT JOIN checkpoint_goals cg ON cg.big_goal_id = bg.id
     LEFT JOIN anti_goals ag ON ag.big_goal_id = bg.id

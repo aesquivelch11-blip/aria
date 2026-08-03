@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
 import { DailySystemList } from "./DailySystemList";
@@ -20,22 +20,25 @@ vi.mock("../../db/repositories/daily_systems", () => ({
   logDailyLevel: vi.fn(),
   clearDailyLevel: vi.fn(),
   createDailySystem: vi.fn(),
-  deleteDailySystem: vi.fn().mockResolvedValue(undefined),
+  retireDailySystem: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe("DailySystemList deletion", () => {
-  it("deletes only after confirmation", async () => {
+  it("retires only after confirmation", async () => {
     render(<DailySystemList checkpointId={3} />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Delete daily system" }),
-    );
-    expect(dailySystemsRepo.deleteDailySystem).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Delete daily system permanently" }),
+      await screen.findByRole("button", { name: "Retire daily system" }),
+    );
+    expect(dailySystemsRepo.retireDailySystem).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Retire daily system",
+      }),
     );
     await waitFor(() =>
-      expect(dailySystemsRepo.deleteDailySystem).toHaveBeenCalledWith(5),
+      expect(dailySystemsRepo.retireDailySystem).toHaveBeenCalledWith(5),
     );
   });
 });

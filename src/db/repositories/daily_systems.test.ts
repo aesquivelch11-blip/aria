@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockSelect } from "../../test/mocks/tauri-sql";
 import {
+  getActiveDailySystemsWithTodayLevel,
   getDailySystemsWithTodayLevel,
   getEngagedCountForDate,
   getTodayLog,
   logDailyLevel,
+  retireDailySystem,
 } from "./daily_systems";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
@@ -67,5 +69,26 @@ describe("daily_systems repository", () => {
     expect(mockSelect.mock.calls[0][0]).toContain(
       "LEFT JOIN daily_system_logs",
     );
+  });
+
+  it("retireDailySystem sets active = 0", async () => {
+    const { mockExecute } = await import("../../test/mocks/tauri-sql");
+    mockExecute.mockResolvedValue(undefined);
+    await retireDailySystem(42);
+    expect(mockExecute).toHaveBeenCalledWith(
+      "UPDATE daily_systems SET active = 0 WHERE id = $1",
+      [42],
+    );
+  });
+
+  it("excludes systems whose parent milestone is complete", async () => {
+    const { mockSelect } = await import("../../test/mocks/tauri-sql");
+    mockSelect.mockResolvedValue([]);
+
+    await getActiveDailySystemsWithTodayLevel("2026-07-29");
+
+    const sql = mockSelect.mock.calls[0][0] as string;
+    expect(sql).toContain("JOIN checkpoint_goals cg ON cg.id = ds.checkpoint_goal_id");
+    expect(sql).toContain("WHERE ds.active = 1 AND cg.completed = 0");
   });
 });

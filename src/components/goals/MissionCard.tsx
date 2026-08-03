@@ -23,34 +23,31 @@ export function MissionCard({ mission, isActive, onClick }: MissionCardProps) {
 
   return (
     <InteractiveCard
+      density="compact"
       selected={isActive}
       aria-pressed={isActive}
       onClick={onClick}
     >
-      <div className="mb-1 flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <Compass
           aria-hidden="true"
           size={16}
           strokeWidth={1.5}
           style={{ color }}
+          className="flex-shrink-0"
         />
-        <h3 className="text-sm font-medium text-text">{mission.title}</h3>
+        <h3 className="min-w-0 flex-1 break-words text-sm font-medium text-text">
+          {mission.title}
+        </h3>
       </div>
-      {mission.description && (
-        <p className="text-xs text-text-secondary line-clamp-2">
-          {mission.description}
-        </p>
-      )}
-      <div className="mt-2 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-xs text-text-secondary">
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full"
-            style={{ backgroundColor: color }}
-          />
-          {mission.category}
-        </span>
-        <span className="text-xs text-text-tertiary">
+      <div className="mt-1 flex items-center gap-2 text-xs text-text-secondary">
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+        <span className="break-words">{mission.category}</span>
+        <span className="ml-auto shrink-0 text-text-tertiary">
           {mission.goal_count ?? 0}{" "}
           {(mission.goal_count ?? 0) === 1 ? "goal" : "goals"}
         </span>

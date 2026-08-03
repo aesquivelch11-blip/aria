@@ -44,6 +44,13 @@ export async function updateMission(
 
 export async function deleteMission(id: number): Promise<void> {
   const db = await getDb();
+  const rows = await db.select<{ count: number }[]>(
+    "SELECT COUNT(*) as count FROM big_goals WHERE mission_id = $1",
+    [id],
+  );
+  if (rows[0].count > 0) {
+    throw new Error("Cannot delete mission with existing goals.");
+  }
   await db.execute("DELETE FROM missions WHERE id = $1", [id]);
 }
 

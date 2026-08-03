@@ -26,9 +26,9 @@ export function CheckpointForm({ onSave, onCancel }: CheckpointFormProps) {
   return (
     <div className="space-y-3">
       {discardDialog}
-      <div className="rounded-button border border-accent-border-subtle bg-accent-surface-subtle p-2">
+      <div className="rounded-button bg-accent-surface-subtle p-2">
         <p className="text-xs text-text-secondary">
-          Checkpoints are the campsites on the climb. Work backwards from your
+          Milestones are the campsites on the climb. Work backwards from your
           Big Goal to find them.
         </p>
       </div>
@@ -37,7 +37,7 @@ export function CheckpointForm({ onSave, onCancel }: CheckpointFormProps) {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Checkpoint title"
+          placeholder="Milestone title"
           autoFocus
           onKeyDown={(e) => {
             if (e.key === "Enter" && title.trim())
@@ -49,7 +49,7 @@ export function CheckpointForm({ onSave, onCancel }: CheckpointFormProps) {
         <TextArea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="What does this checkpoint look like?"
+          placeholder="What does this milestone look like?"
           rows={2}
         />
       </InputField>
@@ -61,7 +61,7 @@ export function CheckpointForm({ onSave, onCancel }: CheckpointFormProps) {
           onClick={() => onSave({ title: title.trim(), description })}
           disabled={!title.trim()}
         >
-          Add Checkpoint
+          Add Milestone
         </Button>
       </div>
     </div>

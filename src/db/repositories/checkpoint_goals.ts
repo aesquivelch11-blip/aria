@@ -64,3 +64,24 @@ export async function getNextIncompleteCheckpoint(
   );
   return rows.length > 0 ? rows[0] : null;
 }
+
+export async function updateCheckpoint(
+  id: number,
+  patch: { title: string; big_goal_id: number },
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE checkpoint_goals SET title = $1, big_goal_id = $2 WHERE id = $3",
+    [patch.title, patch.big_goal_id, id],
+  );
+}
+
+export async function reorderCheckpoints(ids: number[]): Promise<void> {
+  const db = await getDb();
+  for (const [sortOrder, id] of ids.entries()) {
+    await db.execute(
+      "UPDATE checkpoint_goals SET sort_order = $1 WHERE id = $2",
+      [sortOrder, id],
+    );
+  }
+}

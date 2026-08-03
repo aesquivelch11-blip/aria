@@ -30,7 +30,7 @@ export function DailySystemForm({ onSave, onCancel }: DailySystemFormProps) {
   return (
     <div className="space-y-3">
       {discardDialog}
-      <div className="rounded-button border border-accent-border-subtle bg-accent-surface-subtle p-2">
+      <div className="rounded-button bg-accent-surface-subtle p-2">
         <p className="text-xs text-text-secondary">
           Daily Systems are the simplest daily actions that compound.
           A=ambitious, B=base, C=minimum viable. On great days hit A, on bad
@@ -46,7 +46,7 @@ export function DailySystemForm({ onSave, onCancel }: DailySystemFormProps) {
           autoFocus
         />
       </InputField>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid gap-2 sm:grid-cols-3">
         <InputField id="system-level-a" label="A (ambitious)">
           <TextInput
             type="text"

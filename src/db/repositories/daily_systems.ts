@@ -30,10 +30,11 @@ export async function getActiveDailySystemsWithTodayLevel(
 ): Promise<DailySystemTodayRow[]> {
   const db = await getDb();
   return db.select<DailySystemTodayRow[]>(
-    `
-    SELECT ds.*, dsl.level_hit FROM daily_systems ds
-    LEFT JOIN daily_system_logs dsl ON dsl.daily_system_id = ds.id AND dsl.log_date = $1
-    WHERE ds.active = 1 ORDER BY ds.created_at`,
+    `SELECT ds.*, dsl.level_hit FROM daily_systems ds
+     LEFT JOIN daily_system_logs dsl ON dsl.daily_system_id = ds.id AND dsl.log_date = $1
+     JOIN checkpoint_goals cg ON cg.id = ds.checkpoint_goal_id
+     WHERE ds.active = 1 AND cg.completed = 0
+     ORDER BY ds.created_at`,
     [date],
   );
 }
@@ -175,7 +176,7 @@ export async function updateDailySystem(
     );
 }
 
-export async function deleteDailySystem(id: number): Promise<void> {
+export async function retireDailySystem(id: number): Promise<void> {
   const db = await getDb();
   await db.execute("UPDATE daily_systems SET active = 0 WHERE id = $1", [id]);
 }

@@ -1,10 +1,9 @@
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import * as dailySystemsRepo from "../../db/repositories/daily_systems";
 import type { DailySystem } from "../../db/types";
 import { formatLocalDateKey } from "../../lib/dateTime";
 import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { IconButton } from "../ui/IconButton";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
@@ -27,7 +26,7 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
     useState<DailySystem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setError(null);
       const rows = await dailySystemsRepo.getDailySystemsWithTodayLevel(
@@ -39,11 +38,11 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
     } catch {
       setError("Couldn't load daily systems.");
     }
-  };
+  }, [checkpointId]);
 
   useEffect(() => {
-    load();
-  }, [checkpointId]);
+    void load();
+  }, [load]);
 
   const handleAdd = async (data: DailySystemFormData) => {
     await dailySystemsRepo.createDailySystem({
@@ -99,36 +98,39 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
   return (
     <div className="space-y-2">
       {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
-      {systems.map((sys) => (
-        <div
-          key={sys.id}
-          className="rounded-button border border-border bg-surface p-3"
-        >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-text">{sys.title}</p>
-            <IconButton
-              label="Delete daily system"
-              variant="danger"
-              size="sm"
-              onClick={() => setSystemPendingDelete(sys)}
-              icon={<Trash2 size={14} />}
-            />
-          </div>
-          <DailyLevelChoice
-            system={sys}
-            selectedLevel={logs[sys.id] ?? null}
-            pending={pendingSystemIds.has(sys.id)}
-            onSelect={(level) => void handleLog(sys.id, level)}
-          />
-        </div>
-      ))}
+      {systems.length > 0 && (
+        <ul aria-label="Daily systems" className="divide-y divide-border">
+          {systems.map((sys) => (
+            <li key={sys.id} className="py-3">
+              <div className="mb-2 flex items-start justify-between gap-2">
+                <p className="min-w-0 break-words text-sm font-medium text-text">
+                  {sys.title}
+                </p>
+                <IconButton
+                  label="Retire daily system"
+                  variant="danger"
+                  className="shrink-0"
+                  onClick={() => setSystemPendingDelete(sys)}
+                  icon={<Trash2 size={14} />}
+                />
+              </div>
+              <DailyLevelChoice
+                system={sys}
+                selectedLevel={logs[sys.id] ?? null}
+                pending={pendingSystemIds.has(sys.id)}
+                onSelect={(level) => void handleLog(sys.id, level)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       {showForm && (
-        <Card padding="compact" className="motion-inline-form-enter">
+        <div className="motion-inline-form-enter bg-surface-elevated p-4">
           <DailySystemForm
             onSave={handleAdd}
             onCancel={() => setShowForm(false)}
           />
-        </Card>
+        </div>
       )}
       {!showForm && systems.length > 0 && (
         <Button variant="ghost" onClick={() => setShowForm(true)}>
@@ -138,20 +140,20 @@ export function DailySystemList({ checkpointId }: DailySystemListProps) {
       <ConfirmDialog
         open={systemPendingDelete !== null}
         busy={deleteBusy}
-        title="Delete this daily system?"
-        message="This also deletes its daily logs. This cannot be undone."
-        confirmLabel="Delete daily system permanently"
-        cancelLabel="Keep daily system"
+        title="Retire this daily system?"
+        message="It keeps daily logs but hides it from active view. You can undo this later."
+        confirmLabel="Retire daily system"
+        cancelLabel="Cancel"
         onConfirm={async () => {
           if (!systemPendingDelete) return;
           setDeleteBusy(true);
           try {
-            await dailySystemsRepo.deleteDailySystem(systemPendingDelete.id);
+            await dailySystemsRepo.retireDailySystem(systemPendingDelete.id);
             setSystemPendingDelete(null);
             await load();
           } catch {
             setSystemPendingDelete(null);
-            setError("Couldn't delete the daily system. Nothing was changed.");
+            setError("Couldn't retire the daily system. Nothing was changed.");
           } finally {
             setDeleteBusy(false);
           }
