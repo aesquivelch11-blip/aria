@@ -21,4 +21,21 @@ describe("InteractiveCard", () => {
       "bg-accent-surface-subtle",
     );
   });
+
+  it("supports a compact selected-surface recipe", () => {
+    render(
+      <InteractiveCard density="compact" selected>
+        Mission
+      </InteractiveCard>,
+    );
+
+    expect(screen.getByRole("button", { name: "Mission" })).toHaveClass(
+      "min-h-11",
+      "rounded-button",
+      "px-3",
+      "py-2.5",
+      "border-accent-border-hover",
+      "bg-accent-surface-subtle",
+    );
+  });
 });

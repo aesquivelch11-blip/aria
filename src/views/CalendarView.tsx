@@ -196,18 +196,7 @@ export function CalendarView() {
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Calendar"
-        action={
-          <Button
-            variant="primary"
-            onClick={handleAddEntry}
-            trailingIcon={<Plus size={16} strokeWidth={1.5} />}
-          >
-            Add entry
-          </Button>
-        }
-      />
+      <PageHeader title="Calendar" />
 
       {authStatus === "loading" && (
         <div className="text-center text-sm text-text-tertiary">
@@ -234,7 +223,7 @@ export function CalendarView() {
         )}
 
         {/* Mode selector + Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-1 rounded-button border border-border bg-surface p-0.5">
             {modeLabels.map((m) => (
               <button
@@ -272,8 +261,23 @@ export function CalendarView() {
             >
               <ChevronRight size={16} strokeWidth={1.5} />
             </Button>
+
+            <Button
+              variant="primary"
+              onClick={handleAddEntry}
+              trailingIcon={<Plus size={16} strokeWidth={1.5} />}
+            >
+              Add entry
+            </Button>
           </div>
         </div>
+
+        {/* Synced-at info */}
+        {syncedAt && !loading && (
+          <p className="text-xs text-text-tertiary">
+            Last synced {new Date(syncedAt).toLocaleString()}
+          </p>
+        )}
 
         {/* Board */}
         <CalendarBoard
@@ -286,13 +290,6 @@ export function CalendarView() {
           onDelete={handleDelete}
           onRetry={handleRetry}
         />
-
-        {/* Synced-at info */}
-        {syncedAt && !loading && (
-          <p className="text-xs text-text-tertiary">
-            Last synced {new Date(syncedAt).toLocaleString()}
-          </p>
-        )}
       </div>
 
       {/* Form dialog */}

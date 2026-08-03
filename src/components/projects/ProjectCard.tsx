@@ -12,7 +12,10 @@ export function ProjectCard({ project, goalTitle, onClick }: ProjectCardProps) {
   const total = project.task_count ?? 0;
   const done = project.completed_task_count ?? 0;
   return (
-    <InteractiveCard onClick={onClick}>
+    <InteractiveCard
+      onClick={onClick}
+      className={total > 0 && done < total ? "border-l-2 border-l-accent" : ""}
+    >
       <div className="mb-2 flex items-center gap-2">
         <FolderKanban
           size={18}

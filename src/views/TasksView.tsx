@@ -366,7 +366,10 @@ export function TasksView({
 
       <div key="data">
         {groups.map((group) => (
-        <div key={group.label}>
+        <div
+          key={group.label}
+          className={group.label === "Overdue" ? "border-l-2 border-l-warning pl-3" : ""}
+        >
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h3 className="text-sm font-semibold text-text">{group.label}</h3>
             <span className="text-xs text-text-tertiary">

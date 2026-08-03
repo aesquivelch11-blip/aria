@@ -310,7 +310,7 @@ describe("HomeView", () => {
       "desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]",
     );
     expect(screen.getByTestId("home-primary")).toHaveTextContent(
-      "Open mocked reminderCalendar Schedule plainDaily check-in",
+      "Daily check-inCalendar Schedule plainOpen mocked reminder",
     );
     expect(screen.getByTestId("home-secondary")).toHaveTextContent(
       "Open mocked goalOpen mocked note",

@@ -356,7 +356,7 @@ export function NotesView({
                 </Button>
               </div>
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2 desk:flex-row">
               <TextInput
                 type="search"
                 aria-label="Search notes"
@@ -364,14 +364,14 @@ export function NotesView({
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search notes"
                 surface="elevated"
-                className="placeholder:text-text-tertiary focus:border-accent focus:outline-none"
+                className="desk:flex-1 placeholder:text-text-tertiary focus:border-accent focus:outline-none"
               />
               <SelectInput
                 aria-label="Filter notes by project"
                 value={projectFilter}
                 onChange={(event) => setProjectFilter(event.target.value)}
                 surface="elevated"
-                className="focus:border-accent focus:outline-none"
+                className="desk:w-auto focus:border-accent focus:outline-none"
               >
                 <option value="all">All projects</option>
                 <option value="none">No project</option>
@@ -430,9 +430,10 @@ export function NotesView({
                     type="button"
                     onClick={() => setShowMobileEditor(false)}
                     aria-label="Back to notes"
-                    className="rounded-button text-text-tertiary hover:text-text desk:hidden pressable"
+                    className="flex items-center gap-1 rounded-button text-text-tertiary hover:text-text desk:hidden pressable"
                   >
                     <ArrowLeft size={18} />
+                    <span className="text-sm">Notes</span>
                   </button>
                   <input
                     type="text"

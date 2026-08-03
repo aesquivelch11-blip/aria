@@ -8,6 +8,7 @@ import { Skeleton } from "../ui/Skeleton";
 
 interface RecentNotesCardProps {
   onOpenNote: (noteId: number) => void;
+  onEmpty?: () => void;
 }
 
 function preview(markdown: string): string {
@@ -25,7 +26,7 @@ function updatedLabel(value: string): string {
   })}`;
 }
 
-export function RecentNotesCard({ onOpenNote }: RecentNotesCardProps) {
+export function RecentNotesCard({ onOpenNote, onEmpty }: RecentNotesCardProps) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [visible, setVisible] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -49,6 +50,15 @@ export function RecentNotesCard({ onOpenNote }: RecentNotesCardProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!loading && (!visible || notes.length === 0)) {
+      onEmpty?.();
+    }
+    // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
+    // a setState no-op, and React strict-mode would fire twice anyway.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, visible, notes.length]);
 
   if (loading) {
     return (

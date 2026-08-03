@@ -100,7 +100,7 @@ export function ProjectsView({
 
   if (selectedProject) {
     return (
-      <>
+      <PageContainer width="roomy">
         <ProjectDetail
           project={selectedProject}
           goals={goals}
@@ -150,7 +150,7 @@ export function ProjectsView({
             if (!deleteBusy) setProjectPendingDelete(null);
           }}
         />
-      </>
+      </PageContainer>
     );
   }
 

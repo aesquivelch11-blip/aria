@@ -47,6 +47,9 @@ export function HomeView({
   const completionTimersRef = useRef<Map<number, number>>(new Map());
   const updateFade = useUpdateFade();
   const [now, setNow] = useState(() => new Date());
+  const [goalPulseEmpty, setGoalPulseEmpty] = useState(false);
+  const [recentNotesEmpty, setRecentNotesEmpty] = useState(false);
+  const hasSecondaryContent = !(goalPulseEmpty && recentNotesEmpty);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(new Date()), 30_000);
@@ -189,13 +192,12 @@ export function HomeView({
         </h2>
       </header>
 
-      <IntentionLine />
-
       <div
         data-testid="home-grid"
-        className="grid grid-cols-1 gap-8 desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]"
+        className={`grid grid-cols-1 gap-8 ${hasSecondaryContent ? "desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]" : ""}`}
       >
         <div data-testid="home-primary" className="min-w-0 space-y-8">
+          <IntentionLine />
           {tasksLoading ? (
             <output className="block" aria-label="Loading Home tasks">
               <SkeletonCard />
@@ -391,24 +393,34 @@ export function HomeView({
             </Card>
           )}
 
-          <TodayHabits />
-          <ReminderIndicator onOpenTask={onOpenTask} />
+          <div className="space-y-6">
+            <TodayHabits />
+            <DailyCheckInCard className="border-l-2 border-l-accent" />
+          </div>
           <CalendarEventList
             date={formatLocalDateKey(now)}
             heading="Schedule"
             variant="plain"
           />
-          <DailyCheckInCard />
+          <ReminderIndicator onOpenTask={onOpenTask} />
         </div>
 
-        <aside
-          data-testid="home-secondary"
-          className="min-w-0 space-y-8"
-          aria-label="Home supporting information"
-        >
-          <GoalPulse onOpenGoal={onOpenGoal} />
-          <RecentNotesCard onOpenNote={onOpenNote} />
-        </aside>
+        {hasSecondaryContent && (
+          <aside
+            data-testid="home-secondary"
+            className="min-w-0 space-y-8"
+            aria-label="Home supporting information"
+          >
+            <GoalPulse
+              onOpenGoal={onOpenGoal}
+              onEmpty={() => setGoalPulseEmpty(true)}
+            />
+            <RecentNotesCard
+              onOpenNote={onOpenNote}
+              onEmpty={() => setRecentNotesEmpty(true)}
+            />
+          </aside>
+        )}
       </div>
     </PageContainer>
   );

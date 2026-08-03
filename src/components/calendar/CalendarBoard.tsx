@@ -348,7 +348,7 @@ function WeekView({
                 </div>
               )}
 
-              <div className="relative min-h-[720px] border-t border-border bg-surface px-1 py-1">
+              <div className="relative min-h-[480px] border-t border-border bg-surface px-1 py-1">
                 {timed.map((event) => {
                   const offset = eventTimedOffset(event, dk);
                   if (!offset) return null;
@@ -453,7 +453,7 @@ function MonthView({
                 role="gridcell"
                 aria-label={parseDate(dk).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
                 className={cn(
-                  "min-h-[80px] border-b border-r border-border px-1 py-1",
+                  "min-h-[100px] border-b border-r border-border px-1 py-1",
                   !inMonth && "opacity-50",
                 )}
               >

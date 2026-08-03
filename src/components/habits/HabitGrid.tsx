@@ -62,13 +62,14 @@ export function HabitGrid({
   return (
     <Card variant="elevated" padding="none">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           <IconButton
             label="Previous month"
             icon={<ChevronLeft aria-hidden="true" size={16} strokeWidth={1.75} />}
             size="sm"
             onClick={onPrevMonth}
           />
+          <h2 className="text-sm font-medium text-text">{monthLabel}</h2>
           <IconButton
             label="Next month"
             icon={<ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} />}
@@ -76,7 +77,6 @@ export function HabitGrid({
             onClick={onNextMonth}
           />
         </div>
-        <h2 className="text-sm font-medium text-text">{monthLabel}</h2>
         <button
           type="button"
           aria-label="Jump to today"

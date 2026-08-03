@@ -14,9 +14,10 @@ interface GoalWithNext extends BigGoal {
 
 interface GoalPulseProps {
   onOpenGoal?: (goalId: number) => void;
+  onEmpty?: () => void;
 }
 
-export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
+export function GoalPulse({ onOpenGoal, onEmpty }: GoalPulseProps) {
   const [goals, setGoals] = useState<GoalWithNext[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +47,15 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!loading && !error && goals.length === 0) {
+      onEmpty?.();
+    }
+    // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
+    // a setState no-op, and React strict-mode would fire twice anyway.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, error, goals.length]);
 
   if (loading) {
     return (
@@ -106,7 +116,7 @@ export function GoalPulse({ onOpenGoal }: GoalPulseProps) {
                 </span>
               ) : (
                 <span className="mt-1 block text-xs text-text-tertiary">
-                  All checkpoints complete
+                  All milestones complete
                 </span>
               )}
             </button>
