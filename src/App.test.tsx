@@ -87,6 +87,12 @@ vi.mock("./components/search/SearchPalette", () => ({
       >
         Search: checkpoint result
       </button>
+      <button
+        type="button"
+        onClick={() => onNavigate({ entity_type: "database_row", entity_id: 55 })}
+      >
+        Search: database row result
+      </button>
     </div>
   ),
 }));
@@ -159,6 +165,13 @@ vi.mock("./views/TasksView", () => ({
 vi.mock("./views/CalendarView", () => ({
   CalendarView: () => <div>Calendar</div>,
 }));
+vi.mock("./views/DatabasesView", () => ({
+  DatabasesView: ({
+    initialRowId,
+  }: {
+    initialRowId?: number | null;
+  }) => <div>Databases (initial row: {initialRowId ?? "none"})</div>,
+}));
 vi.mock("./views/SettingsView", () => ({
   SettingsView: () => <div>Settings</div>,
 }));
@@ -211,6 +224,14 @@ describe("App recent note navigation", () => {
     expect(
       await screen.findByText("Goals (target: goal-19)"),
     ).toBeInTheDocument();
+  });
+
+  it("routes a database-row search result with the row id", async () => {
+    render(<App />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search: database row result" }),
+    );
+    expect(await screen.findByText(/initial row: 55/)).toBeInTheDocument();
   });
 });
 

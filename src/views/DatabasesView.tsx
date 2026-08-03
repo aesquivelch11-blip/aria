@@ -1,0 +1,380 @@
+import { Database, MoreHorizontal, Plus } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  createDatabase,
+  deleteDatabase,
+  duplicateDatabase,
+  getAllDatabases,
+  getDatabaseIdForRow,
+  updateDatabase,
+} from "../db/repositories/databases";
+import type { Database as DatabaseType } from "../db/types";
+import { DatabaseForm } from "../components/databases/DatabaseForm";
+import { getIconComponent } from "../components/databases/IconPicker";
+import { DatabaseWorkspace } from "../components/databases/DatabaseWorkspace";
+import { PageContainer } from "../components/layout/PageContainer";
+import { PageHeader } from "../components/layout/PageContainer";
+import { Button } from "../components/ui/Button";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { EmptyState } from "../components/ui/EmptyState";
+import { IconButton } from "../components/ui/IconButton";
+import { InteractiveCard } from "../components/ui/InteractiveCard";
+import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
+
+type DatabaseListItem = DatabaseType & {
+  row_count: number;
+  column_count: number;
+};
+
+function relativeTime(dateStr: string): string {
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  // ponytail: guard against invalid or future dates
+  if (Number.isNaN(diffDays) || diffDays < 0) {
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  }
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+interface DatabasesViewProps {
+  initialDatabaseId?: number | null;
+  onInitialDatabaseHandled?: () => void;
+  initialRowId?: number | null;
+  onInitialRowHandled?: () => void;
+}
+
+export function DatabasesView({
+  initialDatabaseId,
+  onInitialDatabaseHandled,
+  initialRowId,
+  onInitialRowHandled,
+}: DatabasesViewProps) {
+  const [databases, setDatabases] = useState<DatabaseListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [editingDb, setEditingDb] = useState<DatabaseListItem | null>(null);
+  const [deletingDb, setDeletingDb] = useState<DatabaseListItem | null>(null);
+  const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
+  const [selectedDatabaseId, setSelectedDatabaseId] = useState<number | null>(null);
+  const [rowLinkError, setRowLinkError] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const loadDatabases = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const list = await getAllDatabases();
+      setDatabases(list);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load databases");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDatabases();
+  }, [loadDatabases]);
+
+  useEffect(() => {
+    if (initialDatabaseId != null) {
+      setSelectedDatabaseId(initialDatabaseId);
+      onInitialDatabaseHandled?.();
+    }
+  }, [initialDatabaseId, onInitialDatabaseHandled]);
+
+  // Deep link to a database row: resolve its owning database first
+  useEffect(() => {
+    if (initialRowId == null) return;
+    let cancelled = false;
+    void (async () => {
+      const databaseId = await getDatabaseIdForRow(initialRowId);
+      if (cancelled) return;
+      if (databaseId != null) {
+        setSelectedDatabaseId(databaseId);
+      } else {
+        setRowLinkError(true);
+      }
+      onInitialRowHandled?.();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialRowId, onInitialRowHandled]);
+
+  async function handleCreate(name: string, icon: string) {
+    try {
+      await createDatabase({ name, icon });
+      setShowCreate(false);
+      await loadDatabases();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create database");
+      setShowCreate(false);
+    }
+  }
+
+  async function handleEdit(name: string, icon: string) {
+    if (!editingDb) return;
+    try {
+      setBusy(true);
+      await updateDatabase(editingDb.id, { name, icon });
+      setEditingDb(null);
+      await loadDatabases();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update database");
+      setEditingDb(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deletingDb) return;
+    try {
+      setBusy(true);
+      await deleteDatabase(deletingDb.id);
+      setDeletingDb(null);
+      await loadDatabases();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete database");
+      setDeletingDb(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDuplicate(id: number) {
+    setMenuOpenId(null);
+    try {
+      await duplicateDatabase(id);
+      await loadDatabases();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to duplicate database");
+    }
+  }
+
+  // Close context menu on outside click
+  useEffect(() => {
+    if (menuOpenId === null) return;
+    function handleClick(e: MouseEvent) {
+      const target = e.target as HTMLElement;
+      if (!target.closest("[data-menu]")) setMenuOpenId(null);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [menuOpenId]);
+
+  if (selectedDatabaseId !== null) {
+    return (
+      <PageContainer>
+        <DatabaseWorkspace
+          databaseId={selectedDatabaseId}
+          onBack={() => setSelectedDatabaseId(null)}
+          initialRowId={initialRowId}
+          onInitialRowHandled={onInitialRowHandled}
+        />
+      </PageContainer>
+    );
+  }
+
+  if (rowLinkError) {
+    return (
+      <PageContainer>
+        <PageHeader title="Databases" />
+        <div role="alert" className="text-sm text-danger">
+          This row is no longer available.
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <PageHeader title="Databases" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="motion-skeleton h-32 rounded-lg bg-surface-elevated"
+            />
+          ))}
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer>
+        <PageHeader title="Databases" />
+        <LoadErrorNotice message={error} onRetry={loadDatabases} />
+      </PageContainer>
+    );
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Databases"
+        action={
+          !showCreate && !editingDb ? (
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+              New database
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {showCreate && (
+        <DatabaseForm
+          onSubmit={handleCreate}
+          onCancel={() => setShowCreate(false)}
+          submitLabel="Create"
+        />
+      )}
+
+      {editingDb && (
+        <DatabaseForm
+          initial={{ name: editingDb.name, icon: editingDb.icon }}
+          onSubmit={handleEdit}
+          onCancel={() => setEditingDb(null)}
+          submitLabel="Save"
+        />
+      )}
+
+      {databases.length === 0 && !showCreate ? (
+        <EmptyState
+          icon={Database}
+          title="No databases yet"
+          description="Create your first database to start tracking anything"
+          actionLabel="Create database"
+          onAction={() => setShowCreate(true)}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {databases.map((db) => {
+            const Icon = getIconComponent(db.icon);
+            return (
+              <div key={db.id} className="relative">
+                <InteractiveCard
+                  className="flex h-full flex-col"
+                  onClick={() => setSelectedDatabaseId(db.id)}
+                >
+                  <div className="mb-2 flex items-center gap-2">
+                    <Icon
+                      size={20}
+                      strokeWidth={1.5}
+                      className="text-accent"
+                      aria-hidden="true"
+                    />
+                    <h3 className="text-lg font-semibold text-text">
+                      {db.name}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-text-tertiary">
+                    {db.row_count} {db.row_count === 1 ? "row" : "rows"} ·{" "}
+                    {db.column_count}{" "}
+                    {db.column_count === 1 ? "column" : "columns"}
+                  </p>
+                  <p className="mt-auto pt-2 text-xs text-text-tertiary">
+                    Updated {relativeTime(db.updated_at)}
+                  </p>
+                </InteractiveCard>
+
+                <div className="absolute right-2 top-2">
+                  <IconButton
+                    label={`Actions for ${db.name}`}
+                    icon={
+                      <MoreHorizontal
+                        size={16}
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    }
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenuOpenId(menuOpenId === db.id ? null : db.id);
+                    }}
+                  />
+                  {menuOpenId === db.id && (
+                    <div data-menu className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+                      <button
+                        type="button"
+                        className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+                        onClick={() => {
+                          setMenuOpenId(null);
+                          setEditingDb(db);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+                        onClick={() => handleDuplicate(db.id)}
+                      >
+                        Duplicate
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full px-3 py-1.5 text-left text-sm text-danger hover:bg-surface"
+                        onClick={() => {
+                          setMenuOpenId(null);
+                          setDeletingDb(db);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          <InteractiveCard
+            className="flex flex-col items-center justify-center border-dashed py-8"
+            onClick={() => setShowCreate(true)}
+          >
+            <Plus
+              size={24}
+              strokeWidth={1.5}
+              className="mb-2 text-text-tertiary"
+              aria-hidden="true"
+            />
+            <span className="text-sm text-text-tertiary">New database</span>
+          </InteractiveCard>
+        </div>
+      )}
+
+      {deletingDb && (
+        <ConfirmDialog
+          open={true}
+          title="Delete database"
+          message={`Delete ${deletingDb.name} and all its rows? This can't be undone.`}
+          confirmLabel="Delete"
+          onConfirm={handleDelete}
+          onCancel={() => setDeletingDb(null)}
+          busy={busy}
+        />
+      )}
+    </PageContainer>
+  );
+}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockSelect } from "../../test/mocks/tauri-sql";
-import { search } from "./search";
+import { getSearchResultsForRefs, search } from "./search";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
 
@@ -52,5 +52,25 @@ describe("search repository", () => {
 
     mockSelect.mockResolvedValue([]);
     expect((await search("archive")).some((r) => r.entity_type === "habit")).toBe(false);
+  });
+
+  it("resolves titles for relation refs by entity type and id", async () => {
+    const { mockSelect } = await import("../../test/mocks/tauri-sql");
+    mockSelect.mockResolvedValue([
+      { entity_type: "note", entity_id: 12, title: "Reading notes", snippet: "" },
+    ]);
+    const results = await getSearchResultsForRefs([
+      { entity_type: "note", entity_id: 12 },
+      { entity_type: "task", entity_id: 7 },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(mockSelect).toHaveBeenCalledWith(
+      expect.stringContaining("entity_type = $1 AND entity_id = $2"),
+      ["note", 12, "task", 7],
+    );
+  });
+
+  it("returns no rows without hitting the database for empty refs", async () => {
+    await expect(getSearchResultsForRefs([])).resolves.toEqual([]);
   });
 });

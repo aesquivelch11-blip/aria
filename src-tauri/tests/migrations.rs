@@ -6,6 +6,15 @@ fn apply_migrations(connection: &Connection) {
     }
 }
 
+fn apply_migrations_through(connection: &Connection, version: i64) {
+    for migration in aria_lib::migrations::get_migrations()
+        .iter()
+        .filter(|migration| migration.version <= version)
+    {
+        connection.execute_batch(migration.sql).unwrap();
+    }
+}
+
 #[test]
 fn sqlite_plugin_registration_exposes_the_ordered_migration_catalog() {
     let _plugin = aria_lib::sqlite_plugin();
@@ -14,7 +23,7 @@ fn sqlite_plugin_registration_exposes_the_ordered_migration_catalog() {
         .map(|migration| migration.version)
         .collect();
 
-    assert_eq!(versions, (1..=13).collect::<Vec<_>>());
+    assert_eq!(versions, (1..=19).collect::<Vec<_>>());
 }
 
 #[test]
@@ -334,6 +343,108 @@ fn bounded_task_read_uses_index() {
             .any(|detail| detail.contains("idx_tasks_due_reminder_pending")),
         "{details:?}"
     );
+}
+
+#[test]
+fn migration_v19_adds_record_fields_views_and_relation_columns() {
+    let connection = Connection::open_in_memory().unwrap();
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON;")
+        .unwrap();
+    apply_migrations_through(&connection, 18);
+
+    connection
+        .execute(
+            "INSERT INTO databases (id, name, icon) VALUES (1, 'Books', 'Book')",
+            [],
+        )
+        .unwrap();
+    connection.execute("INSERT INTO database_columns (id, database_id, name, column_type, config) VALUES (1, 1, 'Name', 'text', '{}')", []).unwrap();
+    connection
+        .execute(
+            "INSERT INTO database_rows (id, database_id) VALUES (1, 1)",
+            [],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO database_cells (row_id, column_id, value) VALUES (1, 1, 'Dune')",
+            [],
+        )
+        .unwrap();
+
+    let migrations = aria_lib::migrations::get_migrations();
+    let migration = migrations
+        .iter()
+        .find(|migration| migration.version == 19)
+        .unwrap();
+    connection.execute_batch(migration.sql).unwrap();
+
+    let row_fields: Vec<String> = connection
+        .prepare("PRAGMA table_info(database_rows)")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(1))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(row_fields.contains(&"title".to_string()));
+    assert!(row_fields.contains(&"body".to_string()));
+
+    let (title, body): (String, String) = connection
+        .query_row(
+            "SELECT title, body FROM database_rows WHERE id = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(title, "Dune");
+    assert_eq!(body, "");
+
+    connection.execute("INSERT INTO database_columns (database_id, name, column_type, config) VALUES (1, 'Related', 'relation', '{\"targets\":[\"note\"]}')", []).unwrap();
+
+    let (view_name, is_system, is_default): (String, i64, i64) = connection
+        .query_row(
+            "SELECT name, is_system, is_default FROM database_views WHERE database_id = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(view_name, "All items");
+    assert_eq!(is_system, 1);
+    assert_eq!(is_default, 1);
+}
+
+#[test]
+fn migration_v19_indexes_database_record_title_body_and_cells() {
+    let connection = Connection::open_in_memory().unwrap();
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON;")
+        .unwrap();
+    apply_migrations(&connection);
+
+    connection
+        .execute("INSERT INTO databases (id, name) VALUES (1, 'Books')", [])
+        .unwrap();
+    connection.execute("INSERT INTO database_columns (id, database_id, name, column_type) VALUES (1, 1, 'Status', 'text')", []).unwrap();
+    connection.execute("INSERT INTO database_rows (id, database_id, title, body) VALUES (1, 1, 'Quiet reading', 'Rainy window notes')", []).unwrap();
+
+    let body_count: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM search_index WHERE search_index MATCH 'Rainy' AND entity_type = 'database_row' AND entity_id = 1",
+        [], |row| row.get(0),
+    ).unwrap();
+    assert_eq!(body_count, 1);
+
+    connection
+        .execute(
+            "UPDATE database_rows SET title = 'Deep reading', body = 'Morning notes' WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    let title_count: i64 = connection.query_row(
+        "SELECT COUNT(*) FROM search_index WHERE search_index MATCH 'Deep' AND entity_type = 'database_row' AND entity_id = 1",
+        [], |row| row.get(0),
+    ).unwrap();
+    assert_eq!(title_count, 1);
 }
 
 #[test]

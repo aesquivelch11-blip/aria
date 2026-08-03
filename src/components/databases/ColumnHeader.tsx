@@ -1,0 +1,219 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Hash,
+  Calendar,
+  CheckSquare,
+  List,
+  Link,
+  Link2,
+  DollarSign,
+  Star,
+  Type,
+  Check,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { ColumnType, DatabaseColumn } from "../../db/types";
+import { cn } from "../../lib/utils";
+
+const TYPE_ICONS: Record<ColumnType, typeof Type> = {
+  text: Type,
+  number: Hash,
+  date: Calendar,
+  select: List,
+  multi_select: List,
+  checkbox: Check,
+  url: Link,
+  currency: DollarSign,
+  rating: Star,
+  relation: Link2,
+};
+
+type SortDir = "ASC" | "DESC" | null;
+
+interface ColumnHeaderProps {
+  column: DatabaseColumn;
+  sortDir: SortDir;
+  onSort: (dir: SortDir) => void;
+  onRename: (name: string) => void;
+  onChangeType: () => void;
+  onMoveLeft: () => void;
+  onMoveRight: () => void;
+  onDelete: () => void;
+}
+
+export function ColumnHeader({
+  column,
+  sortDir,
+  onSort,
+  onRename,
+  onChangeType,
+  onMoveLeft,
+  onMoveRight,
+  onDelete,
+}: ColumnHeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(column.name);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const Icon = TYPE_ICONS[column.column_type] ?? Type;
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [menuOpen]);
+
+  function handleSortClick() {
+    if (sortDir === null) onSort("ASC");
+    else if (sortDir === "ASC") onSort("DESC");
+    else onSort(null);
+  }
+
+  function commitRename() {
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== column.name) {
+      onRename(trimmed);
+    } else {
+      setDraft(column.name);
+    }
+    setEditing(false);
+  }
+
+  return (
+    <th
+      scope="col"
+      className="group relative border-b border-border bg-surface-elevated px-3 py-2 text-left"
+    >
+      <div className="flex items-center gap-1.5" ref={menuRef}>
+        <Icon
+          size={12}
+          strokeWidth={1.5}
+          className="shrink-0 text-text-tertiary"
+          aria-hidden="true"
+        />
+
+        {editing ? (
+          <input
+            ref={inputRef}
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitRename();
+              if (e.key === "Escape") {
+                setDraft(column.name);
+                setEditing(false);
+              }
+            }}
+            className="min-w-0 flex-1 rounded-sm border border-accent bg-surface px-1 py-0.5 text-xs font-medium text-text outline-none"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={handleSortClick}
+            className="flex min-w-0 flex-1 items-center gap-1 text-xs font-medium text-text-tertiary hover:text-text"
+          >
+            <span className="truncate">{column.name}</span>
+            {sortDir === "ASC" && (
+              <ArrowUp
+                size={10}
+                strokeWidth={2}
+                className="shrink-0 text-accent"
+                aria-hidden="true"
+              />
+            )}
+            {sortDir === "DESC" && (
+              <ArrowDown
+                size={10}
+                strokeWidth={2}
+                className="shrink-0 text-accent"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label={`Column menu: ${column.name}`}
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-button text-text-tertiary opacity-0 transition-opacity hover:bg-surface hover:text-text group-hover:opacity-100"
+        >
+          <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+
+        {menuOpen && (
+          <div className="absolute top-full left-0 z-30 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={() => {
+                setMenuOpen(false);
+                setEditing(true);
+              }}
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={() => {
+                setMenuOpen(false);
+                onChangeType();
+              }}
+            >
+              Change type
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={() => {
+                setMenuOpen(false);
+                onMoveLeft();
+              }}
+            >
+              Move left
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={() => {
+                setMenuOpen(false);
+                onMoveRight();
+              }}
+            >
+              Move right
+            </button>
+            <div className="my-1 border-t border-border" />
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-danger hover:bg-surface"
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete();
+              }}
+            >
+              Delete column
+            </button>
+          </div>
+        )}
+      </div>
+    </th>
+  );
+}

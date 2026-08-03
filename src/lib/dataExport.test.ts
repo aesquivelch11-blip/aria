@@ -158,6 +158,24 @@ describe("importAllData", () => {
       [1, "Orphaned", "Body", null],
     );
   });
+
+  it("restores saved views before database columns", async () => {
+    mocks.readTextFile.mockResolvedValue(JSON.stringify({
+      version: 2,
+      data: {
+        databases: [{ id: 1, name: "Books" }],
+        database_views: [{ id: 2, database_id: 1, name: "Reading", view_type: "table", config: "{}", is_system: 0, is_default: 0 }],
+        database_columns: [{ id: 3, database_id: 1, name: "Status", column_type: "text" }],
+      },
+    }));
+    await expect(importAllData()).resolves.toBe(true);
+    const statements = mockExecute.mock.calls.map((call: unknown[]) => String(call[0]));
+    expect(statements.some((s: string) => s.includes("INSERT INTO database_views"))).toBe(true);
+    expect(statements.findIndex((s: string) => s.includes("INSERT INTO database_views"))).toBeLessThan(
+      statements.findIndex((s: string) => s.includes("INSERT INTO database_columns")),
+    );
+    expect(statements.some((s: string) => s.includes("UPDATE database_rows SET title"))).toBe(true);
+  });
 });
 
 describe("exportAllData", () => {

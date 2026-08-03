@@ -29,6 +29,9 @@ const CalendarView = lazy(() =>
 const HabitsView = lazy(() =>
   import("./views/HabitsView").then((m) => ({ default: m.HabitsView })),
 );
+const DatabasesView = lazy(() =>
+  import("./views/DatabasesView").then((m) => ({ default: m.DatabasesView })),
+);
 
 const preloadNotesView = () => void import("./views/NotesView");
 
@@ -43,6 +46,9 @@ export default function App() {
   const [pendingProjectId, setPendingProjectId] = useState<number | null>(null);
   const [pendingGoalTarget, setPendingGoalTarget] =
     useState<GoalSearchTarget | null>(null);
+  const [pendingDatabaseId, setPendingDatabaseId] = useState<number | null>(null);
+  const [pendingDatabaseRowId, setPendingDatabaseRowId] =
+    useState<number | null>(null);
   const pendingHabitIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -85,6 +91,11 @@ export default function App() {
   const onOpenGoal = useCallback((goalId: number) => {
     setPendingGoalTarget({ type: "goal", id: goalId });
     setActiveView("goals");
+  }, []);
+
+  const onOpenDatabase = useCallback((databaseId: number) => {
+    setPendingDatabaseId(databaseId);
+    setActiveView("databases");
   }, []);
 
   const onInitialNoteHandled = useCallback(() => {
@@ -162,6 +173,16 @@ export default function App() {
         <HabitsView pendingHabitIdRef={pendingHabitIdRef} />
       </Suspense>
     ),
+    databases: (
+      <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
+        <DatabasesView
+          initialDatabaseId={pendingDatabaseId}
+          onInitialDatabaseHandled={() => setPendingDatabaseId(null)}
+          initialRowId={pendingDatabaseRowId}
+          onInitialRowHandled={() => setPendingDatabaseRowId(null)}
+        />
+      </Suspense>
+    ),
     settings: <SettingsView />,
   };
 
@@ -195,6 +216,9 @@ export default function App() {
             } else if (result.entity_type === "project") {
               setPendingProjectId(result.entity_id);
               setActiveView("projects");
+            } else if (result.entity_type === "database_row") {
+              setPendingDatabaseRowId(result.entity_id);
+              setActiveView("databases");
             } else if (result.entity_type === "habit") {
               pendingHabitIdRef.current = result.entity_id;
               setActiveView("habits");

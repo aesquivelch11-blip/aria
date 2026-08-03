@@ -143,6 +143,34 @@ export const BACKUP_TABLES = {
     ],
     required: ["id", "title", "start_time", "end_time", "date_key"],
   },
+  databases: {
+    allowed: ["id", "name", "icon", "sort_order", "created_at", "updated_at"],
+    required: ["id", "name"],
+  },
+  database_views: {
+    allowed: ["id", "database_id", "name", "view_type", "config", "is_system", "is_default", "sort_order", "created_at", "updated_at"],
+    required: ["id", "database_id", "name", "view_type"],
+  },
+  database_columns: {
+    allowed: [
+      "id",
+      "database_id",
+      "name",
+      "column_type",
+      "config",
+      "sort_order",
+      "created_at",
+    ],
+    required: ["id", "database_id", "name", "column_type"],
+  },
+  database_rows: {
+    allowed: ["id", "database_id", "title", "body", "sort_order", "created_at", "updated_at"],
+    required: ["id", "database_id"],
+  },
+  database_cells: {
+    allowed: ["id", "row_id", "column_id", "value"],
+    required: ["id", "row_id", "column_id"],
+  },
 } as const;
 
 export interface ValidatedBackup {

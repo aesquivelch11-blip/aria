@@ -386,4 +386,22 @@ describe("validateBackup", () => {
       ).toThrow("must be YYYY-MM-DD");
     });
   });
+
+  it("accepts new database row fields and saved views", () => {
+    const result = validateBackup({
+      version: 2,
+      data: {
+        databases: [{ id: 1, name: "Books" }],
+        database_rows: [{ id: 2, database_id: 1, title: "Dune", body: "Notes" }],
+        database_views: [{ id: 3, database_id: 1, name: "All items", view_type: "table", config: "{}", is_system: 1, is_default: 1 }],
+      },
+    });
+    expect(result.data.database_rows?.[0].title).toBe("Dune");
+    expect(result.data.database_views).toHaveLength(1);
+  });
+
+  it("accepts old database rows without title or body", () => {
+    const result = validateBackup({ version: 1, data: { database_rows: [{ id: 2, database_id: 1 }] } });
+    expect(result.data.database_rows).toHaveLength(1);
+  });
 });

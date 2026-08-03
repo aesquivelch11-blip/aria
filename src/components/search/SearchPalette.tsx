@@ -1,6 +1,7 @@
 import {
   CheckSquare,
   Compass,
+  Database,
   FolderKanban,
   ListChecks,
   Mountain,
@@ -38,6 +39,7 @@ const ENTITY_ICONS: Record<string, LucideIcon> = {
   checkpoint: Mountain,
   mission: Compass,
   habit: ListChecks,
+  database_row: Database,
 };
 
 const FOCUSABLE_SELECTOR = [

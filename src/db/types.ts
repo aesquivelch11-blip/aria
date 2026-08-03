@@ -290,6 +290,134 @@ export type NoteUpdate = Partial<
 >;
 export type CheckInInput = Pick<CheckIn, "type" | "date" | "content_markdown">;
 
+// ── Databases ────────────────────────────────────────────────────────────
+
+export type ColumnType =
+  | "text"
+  | "number"
+  | "date"
+  | "select"
+  | "multi_select"
+  | "checkbox"
+  | "url"
+  | "currency"
+  | "rating"
+  | "relation";
+
+export interface SelectOption {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export type RelationTargetType = "note" | "task" | "project" | "goal" | "checkpoint" | "mission";
+
+export interface RelationRef {
+  entity_type: RelationTargetType;
+  entity_id: number;
+}
+
+export interface DatabaseColumnConfig {
+  options?: SelectOption[]; // select, multi_select
+  symbol?: string; // currency
+  decimals?: number; // currency
+  max?: number; // rating
+  targets?: RelationTargetType[]; // relation
+}
+
+export type DatabaseViewType = "table" | "board";
+
+export type DatabaseFilterOperator = "is" | "is_not" | "contains" | "is_empty" | "is_not_empty" | "before" | "after";
+
+export interface DatabaseFilterRule {
+  columnId: number | "title";
+  operator: DatabaseFilterOperator;
+  value: string | null;
+}
+
+export interface DatabaseSortRule {
+  columnId: number | "title";
+  dir: "ASC" | "DESC";
+}
+
+export interface DatabaseViewConfig {
+  visibleColumnIds: number[];
+  sort: DatabaseSortRule[];
+  filters: DatabaseFilterRule[];
+  groupByColumnId: number | null;
+}
+
+export interface DatabaseView {
+  id: number;
+  database_id: number;
+  name: string;
+  view_type: DatabaseViewType;
+  config: string;
+  is_system: 0 | 1;
+  is_default: 0 | 1;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Database {
+  id: number;
+  name: string;
+  icon: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatabaseColumn {
+  id: number;
+  database_id: number;
+  name: string;
+  column_type: ColumnType;
+  config: string; // JSON.stringify(DatabaseColumnConfig)
+  sort_order: number;
+  created_at: string;
+}
+
+export interface DatabaseRow {
+  id: number;
+  database_id: number;
+  title: string;
+  body: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatabaseCell {
+  id: number;
+  row_id: number;
+  column_id: number;
+  value: string | null;
+}
+
+export type DatabaseInput = Omit<
+  Database,
+  "id" | "sort_order" | "created_at" | "updated_at"
+>;
+
+export type DatabasePatch = Partial<
+  Pick<Database, "name" | "icon" | "sort_order">
+>;
+
+export type DatabaseColumnInput = Omit<
+  DatabaseColumn,
+  "id" | "sort_order" | "created_at"
+>;
+
+export type DatabaseColumnPatch = Partial<
+  Pick<DatabaseColumn, "name" | "column_type" | "config" | "sort_order">
+>;
+
+export type DatabaseRowPatch = Partial<Pick<DatabaseRow, "title" | "body" | "sort_order">>;
+export type DatabaseViewInput = Pick<DatabaseView, "database_id" | "name" | "view_type" | "config">;
+export type DatabaseViewPatch = Partial<Pick<DatabaseView, "name" | "view_type" | "config" | "is_default" | "sort_order">>;
+
 export type BackupTableName =
   | "_meta"
   | "missions"
@@ -304,7 +432,12 @@ export type BackupTableName =
   | "tasks"
   | "habits"
   | "habit_logs"
-  | "calendar_entries";
+  | "calendar_entries"
+  | "databases"
+  | "database_views"
+  | "database_columns"
+  | "database_rows"
+  | "database_cells";
 
 export type BackupData = Partial<{
   [K in BackupTableName]: BackupRowByTable[K][];
@@ -325,4 +458,9 @@ export type BackupRowByTable = {
   habits: Partial<Habit>;
   habit_logs: Partial<HabitLog>;
   calendar_entries: Partial<CalendarEntry>;
+  databases: Partial<Database>;
+  database_views: Partial<DatabaseView>;
+  database_columns: Partial<DatabaseColumn>;
+  database_rows: Partial<DatabaseRow>;
+  database_cells: Partial<DatabaseCell>;
 };

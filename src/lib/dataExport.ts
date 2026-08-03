@@ -20,6 +20,11 @@ const TABLES = [
   "habits",
   "habit_logs",
   "calendar_entries",
+  "databases",
+  "database_views",
+  "database_columns",
+  "database_rows",
+  "database_cells",
 ] as const;
 
 /** Returns the written path, or null if the user cancelled the dialog. */
@@ -66,6 +71,11 @@ const INSERT_ORDER = [
   "habits",
   "habit_logs",
   "calendar_entries",
+  "databases",
+  "database_views",
+  "database_columns",
+  "database_rows",
+  "database_cells",
   "tasks",
 ] as const;
 
@@ -115,6 +125,8 @@ export async function importAllData(): Promise<boolean> {
         );
       }
     }
+    // Backfill titles for pre-title backups: first text cell wins, else "Row <id>".
+    await db.execute(`UPDATE database_rows SET title = COALESCE((SELECT c.value FROM database_cells c JOIN database_columns col ON col.id = c.column_id WHERE c.row_id = database_rows.id AND col.column_type = 'text' AND c.value IS NOT NULL AND c.value != '' ORDER BY col.sort_order, col.created_at LIMIT 1), 'Row ' || database_rows.id) WHERE title IS NULL OR title = ''`);
   });
   return true;
 }

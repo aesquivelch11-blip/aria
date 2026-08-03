@@ -2,6 +2,7 @@ import {
   Calendar,
   CheckSquare,
   CloudRain,
+  Database,
   FolderKanban,
   ListChecks,
   Home,
@@ -24,6 +25,7 @@ export type ViewId =
   | "notes"
   | "calendar"
   | "habits"
+  | "databases"
   | "settings";
 
 interface SidebarProps {
@@ -42,6 +44,7 @@ const NAV_ITEMS: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "notes", label: "Notes", icon: StickyNote },
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "habits", label: "Habits", icon: ListChecks },
+  { id: "databases", label: "Databases", icon: Database },
 ];
 
 export function Sidebar({

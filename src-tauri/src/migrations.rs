@@ -485,5 +485,302 @@ pub fn get_migrations() -> Vec<Migration> {
                 ALTER TABLE habits ADD COLUMN paused_until TEXT;
             "#,
         },
+        Migration {
+            version: 17,
+            description: "create_databases_tables",
+            kind: MigrationKind::Up,
+            sql: r#"
+                CREATE TABLE IF NOT EXISTS databases (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    icon TEXT NOT NULL DEFAULT 'Database',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE TABLE IF NOT EXISTS database_columns (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    database_id INTEGER NOT NULL REFERENCES databases(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    column_type TEXT NOT NULL CHECK(column_type IN ('text','number','date','select','multi_select','checkbox','url','currency','rating')),
+                    config TEXT NOT NULL DEFAULT '{}',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE TABLE IF NOT EXISTS database_rows (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    database_id INTEGER NOT NULL REFERENCES databases(id) ON DELETE CASCADE,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE TABLE IF NOT EXISTS database_cells (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    row_id INTEGER NOT NULL REFERENCES database_rows(id) ON DELETE CASCADE,
+                    column_id INTEGER NOT NULL REFERENCES database_columns(id) ON DELETE CASCADE,
+                    value TEXT,
+                    UNIQUE(row_id, column_id)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_database_columns_db ON database_columns(database_id, sort_order);
+                CREATE INDEX IF NOT EXISTS idx_database_rows_db ON database_rows(database_id, sort_order);
+                CREATE INDEX IF NOT EXISTS idx_database_cells_row ON database_cells(row_id);
+                CREATE INDEX IF NOT EXISTS idx_database_cells_col ON database_cells(column_id);
+            "#,
+        },
+        Migration {
+            version: 18,
+            description: "add_database_fts5_triggers",
+            sql: "
+                CREATE TRIGGER IF NOT EXISTS database_cells_ai AFTER INSERT ON database_cells
+                BEGIN
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row',
+                        NEW.row_id,
+                        COALESCE(
+                            (SELECT c.value FROM database_cells c
+                             JOIN database_columns col ON c.column_id = col.id
+                             WHERE c.row_id = NEW.row_id AND col.column_type = 'text'
+                             ORDER BY col.sort_order LIMIT 1),
+                            'Row ' || NEW.row_id
+                        ),
+                        (SELECT GROUP_CONCAT(c.value, ' ')
+                         FROM database_cells c
+                         WHERE c.row_id = NEW.row_id AND c.value IS NOT NULL AND c.value != ''
+                        );
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS database_cells_au AFTER UPDATE ON database_cells
+                BEGIN
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row',
+                        NEW.row_id,
+                        COALESCE(
+                            (SELECT c.value FROM database_cells c
+                             JOIN database_columns col ON c.column_id = col.id
+                             WHERE c.row_id = NEW.row_id AND col.column_type = 'text'
+                             ORDER BY col.sort_order LIMIT 1),
+                            'Row ' || NEW.row_id
+                        ),
+                        (SELECT GROUP_CONCAT(c.value, ' ')
+                         FROM database_cells c
+                         WHERE c.row_id = NEW.row_id AND c.value IS NOT NULL AND c.value != ''
+                        );
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS database_cells_ad AFTER DELETE ON database_cells
+                BEGIN
+                    DELETE FROM search_index
+                    WHERE entity_type = 'database_row' AND entity_id = OLD.row_id;
+
+                    INSERT INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row',
+                        OLD.row_id,
+                        COALESCE(
+                            (SELECT c.value FROM database_cells c
+                             JOIN database_columns col ON c.column_id = col.id
+                             WHERE c.row_id = OLD.row_id AND col.column_type = 'text'
+                             ORDER BY col.sort_order LIMIT 1),
+                            'Row ' || OLD.row_id
+                        ),
+                        (SELECT GROUP_CONCAT(c.value, ' ')
+                         FROM database_cells c
+                         WHERE c.row_id = OLD.row_id AND c.value IS NOT NULL AND c.value != ''
+                        )
+                    WHERE EXISTS (SELECT 1 FROM database_rows WHERE id = OLD.row_id);
+                END;
+
+                CREATE TRIGGER IF NOT EXISTS database_rows_ad AFTER DELETE ON database_rows
+                BEGIN
+                    DELETE FROM search_index
+                    WHERE entity_type = 'database_row' AND entity_id = OLD.id;
+                END;
+
+                INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                SELECT
+                    'database_row',
+                    r.id,
+                    COALESCE(
+                        (SELECT c.value FROM database_cells c
+                         JOIN database_columns col ON c.column_id = col.id
+                         WHERE c.row_id = r.id AND col.column_type = 'text'
+                         ORDER BY col.sort_order LIMIT 1),
+                        'Row ' || r.id
+                    ),
+                    (SELECT GROUP_CONCAT(c.value, ' ')
+                     FROM database_cells c
+                     WHERE c.row_id = r.id AND c.value IS NOT NULL AND c.value != ''
+                    )
+                FROM database_rows r;
+            ",
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 19,
+            description: "database_workspace_foundation",
+            kind: MigrationKind::Up,
+            sql: r#"
+                ALTER TABLE database_rows ADD COLUMN title TEXT NOT NULL DEFAULT '';
+                ALTER TABLE database_rows ADD COLUMN body TEXT NOT NULL DEFAULT '';
+
+                UPDATE database_rows
+                SET title = COALESCE(
+                    (
+                        SELECT c.value
+                        FROM database_cells c
+                        JOIN database_columns col ON col.id = c.column_id
+                        WHERE c.row_id = database_rows.id
+                          AND col.column_type = 'text'
+                          AND c.value IS NOT NULL
+                          AND c.value != ''
+                        ORDER BY col.sort_order, col.created_at
+                        LIMIT 1
+                    ),
+                    'Row ' || database_rows.id
+                )
+                WHERE title = '';
+
+                DROP TRIGGER IF EXISTS database_cells_ai;
+                DROP TRIGGER IF EXISTS database_cells_au;
+                DROP TRIGGER IF EXISTS database_cells_ad;
+                DROP TRIGGER IF EXISTS database_rows_ad;
+                DROP TRIGGER IF EXISTS database_rows_ai;
+                DROP TRIGGER IF EXISTS database_rows_au;
+
+                PRAGMA foreign_keys = OFF;
+
+                ALTER TABLE database_columns RENAME TO database_columns_v18;
+                ALTER TABLE database_cells RENAME TO database_cells_v18;
+
+                CREATE TABLE database_columns (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    database_id INTEGER NOT NULL REFERENCES databases(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    column_type TEXT NOT NULL CHECK(column_type IN ('text','number','date','select','multi_select','checkbox','url','currency','rating','relation')),
+                    config TEXT NOT NULL DEFAULT '{}',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                INSERT INTO database_columns (id, database_id, name, column_type, config, sort_order, created_at)
+                SELECT id, database_id, name, column_type, config, sort_order, created_at
+                FROM database_columns_v18;
+
+                CREATE TABLE database_cells (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    row_id INTEGER NOT NULL REFERENCES database_rows(id) ON DELETE CASCADE,
+                    column_id INTEGER NOT NULL REFERENCES database_columns(id) ON DELETE CASCADE,
+                    value TEXT,
+                    UNIQUE(row_id, column_id)
+                );
+
+                INSERT INTO database_cells (id, row_id, column_id, value)
+                SELECT id, row_id, column_id, value
+                FROM database_cells_v18;
+
+                DROP TABLE database_cells_v18;
+                DROP TABLE database_columns_v18;
+
+                CREATE INDEX IF NOT EXISTS idx_database_columns_db ON database_columns(database_id, sort_order);
+                CREATE INDEX IF NOT EXISTS idx_database_rows_db ON database_rows(database_id, sort_order);
+                CREATE INDEX IF NOT EXISTS idx_database_cells_row ON database_cells(row_id);
+                CREATE INDEX IF NOT EXISTS idx_database_cells_col ON database_cells(column_id);
+
+                PRAGMA foreign_keys = ON;
+
+                CREATE TABLE database_views (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    database_id INTEGER NOT NULL REFERENCES databases(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    view_type TEXT NOT NULL CHECK(view_type IN ('table', 'board')),
+                    config TEXT NOT NULL DEFAULT '{}',
+                    is_system INTEGER NOT NULL DEFAULT 0,
+                    is_default INTEGER NOT NULL DEFAULT 0,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE INDEX idx_database_views_db ON database_views(database_id, sort_order);
+
+                INSERT INTO database_views (
+                    database_id, name, view_type, config, is_system, is_default, sort_order
+                )
+                SELECT d.id, 'All items', 'table', '{}', 1, 1, 0
+                FROM databases d
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM database_views v WHERE v.database_id = d.id
+                );
+
+                CREATE TRIGGER database_rows_ai AFTER INSERT ON database_rows
+                BEGIN
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row', NEW.id,
+                        COALESCE(NULLIF(NEW.title, ''), 'Row ' || NEW.id),
+                        TRIM(COALESCE(NEW.title, '') || ' ' || COALESCE(NEW.body, '') || ' ' || COALESCE((SELECT GROUP_CONCAT(c.value, ' ') FROM database_cells c WHERE c.row_id = NEW.id AND c.value IS NOT NULL AND c.value != ''), ''));
+                END;
+
+                CREATE TRIGGER database_rows_au AFTER UPDATE OF title, body ON database_rows
+                BEGIN
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row', NEW.id,
+                        COALESCE(NULLIF(NEW.title, ''), 'Row ' || NEW.id),
+                        TRIM(COALESCE(NEW.title, '') || ' ' || COALESCE(NEW.body, '') || ' ' || COALESCE((SELECT GROUP_CONCAT(c.value, ' ') FROM database_cells c WHERE c.row_id = NEW.id AND c.value IS NOT NULL AND c.value != ''), ''));
+                END;
+
+                CREATE TRIGGER database_cells_ai AFTER INSERT ON database_cells
+                BEGIN
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row', r.id,
+                        COALESCE(NULLIF(r.title, ''), 'Row ' || r.id),
+                        TRIM(COALESCE(r.title, '') || ' ' || COALESCE(r.body, '') || ' ' || COALESCE((SELECT GROUP_CONCAT(c.value, ' ') FROM database_cells c WHERE c.row_id = r.id AND c.value IS NOT NULL AND c.value != ''), ''))
+                    FROM database_rows r WHERE r.id = NEW.row_id;
+                END;
+
+                CREATE TRIGGER database_cells_au AFTER UPDATE ON database_cells
+                BEGIN
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row', r.id,
+                        COALESCE(NULLIF(r.title, ''), 'Row ' || r.id),
+                        TRIM(COALESCE(r.title, '') || ' ' || COALESCE(r.body, '') || ' ' || COALESCE((SELECT GROUP_CONCAT(c.value, ' ') FROM database_cells c WHERE c.row_id = r.id AND c.value IS NOT NULL AND c.value != ''), ''))
+                    FROM database_rows r WHERE r.id = NEW.row_id;
+                END;
+
+                CREATE TRIGGER database_cells_ad AFTER DELETE ON database_cells
+                BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'database_row' AND entity_id = OLD.row_id;
+                    INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                    SELECT
+                        'database_row', r.id,
+                        COALESCE(NULLIF(r.title, ''), 'Row ' || r.id),
+                        TRIM(COALESCE(r.title, '') || ' ' || COALESCE(r.body, '') || ' ' || COALESCE((SELECT GROUP_CONCAT(c.value, ' ') FROM database_cells c WHERE c.row_id = r.id AND c.value IS NOT NULL AND c.value != ''), ''))
+                    FROM database_rows r WHERE r.id = OLD.row_id;
+                END;
+
+                CREATE TRIGGER database_rows_ad AFTER DELETE ON database_rows
+                BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'database_row' AND entity_id = OLD.id;
+                END;
+
+                DELETE FROM search_index WHERE entity_type = 'database_row';
+
+                INSERT OR REPLACE INTO search_index (entity_type, entity_id, title, content)
+                SELECT
+                    'database_row', r.id,
+                    COALESCE(NULLIF(r.title, ''), 'Row ' || r.id),
+                    TRIM(COALESCE(r.title, '') || ' ' || COALESCE(r.body, '') || ' ' || COALESCE((SELECT GROUP_CONCAT(c.value, ' ') FROM database_cells c WHERE c.row_id = r.id AND c.value IS NOT NULL AND c.value != ''), ''))
+                FROM database_rows r;
+            "#,
+        },
     ]
 }
