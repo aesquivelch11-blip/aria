@@ -25,4 +25,25 @@ describe("ConfirmDialog", () => {
     );
     expect(screen.getByRole("dialog")).toHaveClass("shadow-lift");
   });
+
+  it("associates its consequence message with the dialog", () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete milestone?"
+        message="This also deletes its daily systems and logs."
+        confirmLabel="Delete milestone permanently"
+        cancelLabel="Keep milestone"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const messageId = dialog.getAttribute("aria-describedby");
+    expect(messageId).toBeTruthy();
+    expect(document.getElementById(messageId as string)).toHaveTextContent(
+      "This also deletes its daily systems and logs.",
+    );
+  });
 });

@@ -29,6 +29,7 @@ export function ConfirmDialog({
   busy = false,
 }: ConfirmDialogProps) {
   const titleId = useId();
+  const messageId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -99,8 +100,8 @@ export function ConfirmDialog({
       skipNextCloseRef.current = false;
       return;
     }
-    if (!visible && !exiting) onCancel();
-  }, [visible, exiting, onCancel]);
+    if (!open && !visible && !exiting) onCancel();
+  }, [open, visible, exiting, onCancel]);
 
   if (!visible) return null;
 
@@ -118,6 +119,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={message ? messageId : undefined}
         tabIndex={-1}
         className="bg-surface p-6"
         onMouseDown={(e) => e.stopPropagation()}
@@ -126,7 +128,9 @@ export function ConfirmDialog({
           {title}
         </h2>
         {message && (
-          <p className="mb-4 text-sm text-text-secondary">{message}</p>
+          <p id={messageId} className="mb-4 text-sm text-text-secondary">
+            {message}
+          </p>
         )}
         <div className="flex justify-end gap-2">
           <Button
