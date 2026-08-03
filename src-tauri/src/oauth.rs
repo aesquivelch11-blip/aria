@@ -631,7 +631,8 @@ async fn handle_mutation_error(response: reqwest::Response) -> GoogleCalendarMut
 pub async fn create_google_calendar_event(
     request: GoogleCalendarCreateRequest,
 ) -> Result<GoogleCalendarMutationResult, String> {
-    let token_result = refresh_access_token(&request.client_id, &request.client_secret).await
+    let token_result = refresh_access_token(&request.client_id, &request.client_secret)
+        .await
         .map_err(|e| GoogleCalendarMutationResult::RequestFailed {
             status: 0,
             reason: Some("token-refresh-error".to_string()),
@@ -640,7 +641,9 @@ pub async fn create_google_calendar_event(
     let access_token = match token_result {
         Ok(Some(token)) => token,
         Ok(None) => {
-            eprintln!("[calendar-sync] create_google_calendar_event: AuthExpired (no refresh token)");
+            eprintln!(
+                "[calendar-sync] create_google_calendar_event: AuthExpired (no refresh token)"
+            );
             return Ok(GoogleCalendarMutationResult::AuthExpired);
         }
         Err(result) => return Ok(result),
@@ -827,7 +830,8 @@ pub async fn create_google_calendar_event(
 pub async fn update_google_calendar_event(
     request: GoogleCalendarUpdateRequest,
 ) -> Result<GoogleCalendarMutationResult, String> {
-    let token_result = refresh_access_token(&request.client_id, &request.client_secret).await
+    let token_result = refresh_access_token(&request.client_id, &request.client_secret)
+        .await
         .map_err(|e| GoogleCalendarMutationResult::RequestFailed {
             status: 0,
             reason: Some("token-refresh-error".to_string()),
@@ -900,7 +904,8 @@ pub async fn update_google_calendar_event(
 pub async fn delete_google_calendar_event(
     request: GoogleCalendarDeleteRequest,
 ) -> Result<GoogleCalendarMutationResult, String> {
-    let token_result = refresh_access_token(&request.client_id, &request.client_secret).await
+    let token_result = refresh_access_token(&request.client_id, &request.client_secret)
+        .await
         .map_err(|e| GoogleCalendarMutationResult::RequestFailed {
             status: 0,
             reason: Some("token-refresh-error".to_string()),
