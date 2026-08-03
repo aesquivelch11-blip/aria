@@ -12,12 +12,23 @@ export interface NoteAutosaveController {
   dispose(): Promise<void>;
 }
 
-export function createNoteAutosaveController(
-  save: (snapshot: NoteSaveSnapshot) => Promise<void>,
+export type AutosaveKey = string | number;
+
+export interface AutosaveController<T> {
+  schedule(snapshot: T): void;
+  flush(): Promise<void>;
+  retry(): Promise<void>;
+  cancel(key: AutosaveKey): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+export function createAutosaveController<T>(
+  save: (snapshot: T) => Promise<void>,
+  getKey: (snapshot: T) => AutosaveKey,
   delayMs = 1000,
-): NoteAutosaveController {
-  let pending: NoteSaveSnapshot | null = null;
-  let failed: NoteSaveSnapshot | null = null;
+): AutosaveController<T> {
+  let pending: T | null = null;
+  let failed: T | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let queue: Promise<void> = Promise.resolve();
 
@@ -41,7 +52,7 @@ export function createNoteAutosaveController(
     try {
       await run;
     } catch (error) {
-      // Do not replace a later edit for this same note; it contains all newer text.
+      // Do not replace a later edit for this same key; it contains all newer text.
       if (pending === null) failed = snapshot;
       throw error;
     }
@@ -50,7 +61,7 @@ export function createNoteAutosaveController(
   return {
     schedule(snapshot) {
       pending = snapshot;
-      if (failed?.noteId === snapshot.noteId) failed = null;
+      if (failed && getKey(failed) === getKey(snapshot)) failed = null;
       clearTimer();
       timer = setTimeout(() => {
         void flush().catch(() => undefined);
@@ -58,17 +69,35 @@ export function createNoteAutosaveController(
     },
     flush,
     retry: flush,
-    async cancel(noteId) {
-      if (pending?.noteId === noteId) {
+    async cancel(key) {
+      if (pending && getKey(pending) === key) {
         pending = null;
         clearTimer();
       }
-      if (failed?.noteId === noteId) failed = null;
+      if (failed && getKey(failed) === key) failed = null;
       await queue;
     },
     async dispose() {
       await flush();
       clearTimer();
     },
+  };
+}
+
+export function createNoteAutosaveController(
+  save: (snapshot: NoteSaveSnapshot) => Promise<void>,
+  delayMs = 1000,
+): NoteAutosaveController {
+  const generic = createAutosaveController(
+    save,
+    (snapshot) => snapshot.noteId,
+    delayMs,
+  );
+  return {
+    schedule: generic.schedule,
+    flush: generic.flush,
+    retry: generic.retry,
+    cancel: (noteId) => generic.cancel(noteId),
+    dispose: generic.dispose,
   };
 }

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createNoteAutosaveController } from "./noteAutosave";
+import {
+  createAutosaveController,
+  createNoteAutosaveController,
+} from "./noteAutosave";
 
 afterEach(() => vi.useRealTimers());
 
@@ -130,6 +133,26 @@ describe("createNoteAutosaveController", () => {
 
     controller.schedule(snapshot);
     await expect(controller.flush()).rejects.toThrow("disk full");
+    await controller.retry();
+
+    expect(save).toHaveBeenNthCalledWith(1, snapshot);
+    expect(save).toHaveBeenNthCalledWith(2, snapshot);
+  });
+
+  it("serializes database record snapshots and retries the latest failed snapshot", async () => {
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(undefined);
+    const controller = createAutosaveController(
+      save,
+      (snapshot: { rowId: number }) => snapshot.rowId,
+      1000,
+    );
+    const snapshot = { rowId: 7, title: "Draft", body: "Body" };
+
+    controller.schedule(snapshot);
+    await expect(controller.flush()).rejects.toThrow("offline");
     await controller.retry();
 
     expect(save).toHaveBeenNthCalledWith(1, snapshot);
