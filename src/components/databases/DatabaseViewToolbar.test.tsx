@@ -34,4 +34,28 @@ describe("DatabaseViewToolbar", () => {
     expect(titleCheckbox).toBeChecked();
     expect(titleCheckbox).toBeDisabled();
   });
+
+  it("creates a sort rule when the displayed default sort is changed", async () => {
+    const user = userEvent.setup();
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DatabaseViewToolbar
+        query=""
+        onQueryChange={vi.fn()}
+        viewType="table"
+        columns={columns}
+        config={baseConfig}
+        onConfigChange={onConfigChange}
+        onAddRow={vi.fn()}
+        onAddColumn={vi.fn()}
+        onClearFilters={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    await user.selectOptions(screen.getByLabelText("Sort property"), "1");
+    expect(onConfigChange).toHaveBeenCalledWith({
+      ...baseConfig,
+      sort: [{ columnId: 1, dir: "ASC" }],
+    });
+  });
 });

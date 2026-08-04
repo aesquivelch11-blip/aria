@@ -108,7 +108,7 @@ export function DatabaseViewToolbar({
     setOpenPanel(openPanel === panel ? null : panel);
   }
 
-  const sortRows =
+  const editableSort =
     config.sort.length > 0 ? config.sort : [TITLE_SORT];
 
   return (
@@ -217,7 +217,7 @@ export function DatabaseViewToolbar({
 
           {openPanel === "sort" && (
             <div className="space-y-3">
-              {sortRows.map((rule, i) => (
+              {editableSort.map((rule, i) => (
                 <div key={i} className="space-y-1.5">
                   <InputField
                     id={`sort-prop-${i}`}
@@ -229,7 +229,7 @@ export function DatabaseViewToolbar({
                       onChange={(e) =>
                         applyConfig({
                           ...config,
-                          sort: config.sort.map((r, j) =>
+                          sort: editableSort.map((r, j) =>
                             j === i
                               ? {
                                   ...r,
@@ -263,7 +263,7 @@ export function DatabaseViewToolbar({
                       onChange={(e) =>
                         applyConfig({
                           ...config,
-                          sort: config.sort.map((r, j) =>
+                          sort: editableSort.map((r, j) =>
                             j === i
                               ? { ...r, dir: e.target.value as "ASC" | "DESC" }
                               : r,
