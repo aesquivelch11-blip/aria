@@ -179,7 +179,7 @@ export function DatabasesView({
 
   if (selectedDatabaseId !== null) {
     return (
-      <PageContainer>
+      <PageContainer width="wide">
         <DatabaseWorkspace
           databaseId={selectedDatabaseId}
           onBack={() => setSelectedDatabaseId(null)}
@@ -192,7 +192,7 @@ export function DatabasesView({
 
   if (rowLinkError) {
     return (
-      <PageContainer>
+      <PageContainer width="roomy">
         <PageHeader title="Databases" />
         <div role="alert" className="text-sm text-danger">
           This row is no longer available.
@@ -203,9 +203,9 @@ export function DatabasesView({
 
   if (loading) {
     return (
-      <PageContainer>
+      <PageContainer width="roomy">
         <PageHeader title="Databases" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
@@ -219,7 +219,7 @@ export function DatabasesView({
 
   if (error) {
     return (
-      <PageContainer>
+      <PageContainer width="roomy">
         <PageHeader title="Databases" />
         <LoadErrorNotice message={error} onRetry={loadDatabases} />
       </PageContainer>
@@ -227,7 +227,7 @@ export function DatabasesView({
   }
 
   return (
-    <PageContainer>
+    <PageContainer width="roomy">
       <PageHeader
         title="Databases"
         action={
@@ -266,34 +266,40 @@ export function DatabasesView({
           onAction={() => setShowCreate(true)}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
           {databases.map((db) => {
             const Icon = getIconComponent(db.icon);
             return (
               <div key={db.id} className="relative">
                 <InteractiveCard
-                  className="flex h-full flex-col"
+                  className="flex min-h-28 w-full items-center gap-4 rounded-card border-border px-5 py-4"
                   onClick={() => setSelectedDatabaseId(db.id)}
                 >
-                  <div className="mb-2 flex items-center gap-2">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-button bg-accent-surface-selected">
                     <Icon
                       size={20}
                       strokeWidth={1.5}
                       className="text-accent"
                       aria-hidden="true"
                     />
-                    <h3 className="text-lg font-semibold text-text">
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-base font-semibold text-text">
                       {db.name}
                     </h3>
+                    <p className="mt-1 text-sm text-text-secondary">
+                      {db.row_count}{" "}
+                      {db.row_count === 1 ? "record" : "records"} ·{" "}
+                      {db.column_count}{" "}
+                      {db.column_count === 1 ? "property" : "properties"}
+                    </p>
                   </div>
-                  <p className="text-xs text-text-tertiary">
-                    {db.row_count} {db.row_count === 1 ? "row" : "rows"} ·{" "}
-                    {db.column_count}{" "}
-                    {db.column_count === 1 ? "column" : "columns"}
-                  </p>
-                  <p className="mt-auto pt-2 text-xs text-text-tertiary">
+                  <time
+                    className="shrink-0 text-xs text-text-tertiary"
+                    dateTime={db.updated_at}
+                  >
                     Updated {relativeTime(db.updated_at)}
-                  </p>
+                  </time>
                 </InteractiveCard>
 
                 <div className="absolute right-2 top-2">
@@ -348,19 +354,6 @@ export function DatabasesView({
               </div>
             );
           })}
-
-          <InteractiveCard
-            className="flex flex-col items-center justify-center border-dashed py-8"
-            onClick={() => setShowCreate(true)}
-          >
-            <Plus
-              size={24}
-              strokeWidth={1.5}
-              className="mb-2 text-text-tertiary"
-              aria-hidden="true"
-            />
-            <span className="text-sm text-text-tertiary">New database</span>
-          </InteractiveCard>
         </div>
       )}
 

@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe("DatabasesView", () => {
   const openCard = (user: ReturnType<typeof userEvent.setup>) => async () => {
-    const card = await screen.findByRole("button", { name: /^Books 1 row/ });
+    const card = await screen.findByRole("button", { name: /^Books 1 record/ });
     await user.click(card);
   };
 
@@ -80,7 +80,7 @@ describe("DatabasesView", () => {
       screen.queryByTestId("database-workspace"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Databases" })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Books 1 row/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Books 1 record/ })).toBeVisible();
   });
 
   it("resolves initialRowId to database and passes to workspace", async () => {
@@ -112,5 +112,13 @@ describe("DatabasesView", () => {
     expect(
       screen.queryByTestId("database-workspace"),
     ).not.toBeInTheDocument();
+  });
+
+  it("renders one create action rather than a duplicate create card", async () => {
+    render(<DatabasesView />);
+    expect(
+      await screen.findByRole("button", { name: /^Books 1 record/ }),
+    ).toHaveClass("w-full");
+    expect(screen.getAllByRole("button", { name: "New database" })).toHaveLength(1);
   });
 });
