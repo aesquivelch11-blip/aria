@@ -62,7 +62,7 @@ export function resolveBoardDropGroup(
   overId: string | number,
 ): string | null {
   const directGroup = String(overId);
-  if (groups.has(directGroup)) return directGroup;
+  if (typeof overId === "string" && groups.has(directGroup)) return directGroup;
 
   const rowId = Number(overId);
   for (const [groupId, groupRows] of groups) {
