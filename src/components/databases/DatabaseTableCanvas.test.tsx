@@ -88,7 +88,7 @@ describe("DatabaseTableCanvas", () => {
     const user = userEvent.setup();
     const textColumn = { ...columns[0], column_type: "text" as const, config: "{}" };
     const onSaveCell = vi.fn().mockRejectedValue(new Error("offline"));
-    render(
+    const { container } = render(
       <StatefulCanvas
         {...props}
         columns={[textColumn]}
@@ -97,7 +97,7 @@ describe("DatabaseTableCanvas", () => {
       />,
     );
 
-    await user.click(screen.getByText("—"));
+    await user.click(container.querySelectorAll("td button")[1]);
     await user.type(screen.getByRole("textbox"), "Done");
     await user.keyboard("{Enter}");
 
@@ -105,5 +105,11 @@ describe("DatabaseTableCanvas", () => {
       "Could not save this value. Try again.",
     );
     expect(screen.getByRole("textbox")).toBeVisible();
+  });
+
+  it("renders a continuation cue and does not show dashes for empty table cells", () => {
+    const { container } = render(<DatabaseTableCanvas {...props} />);
+    expect(container.querySelector("[data-table-overflow-cue]")).not.toBeNull();
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 });

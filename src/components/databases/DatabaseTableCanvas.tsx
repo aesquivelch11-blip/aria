@@ -88,8 +88,9 @@ export function DatabaseTableCanvas({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
+    <div className="relative">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
             <th
@@ -138,6 +139,12 @@ export function DatabaseTableCanvas({
           })}
         </tbody>
       </table>
+      </div>
+      <div
+        aria-hidden="true"
+        data-table-overflow-cue
+        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-bg to-transparent"
+      />
     </div>
   );
 }
@@ -222,6 +229,7 @@ function FragmentRow({
                   columnType={col.column_type}
                   config={col.config}
                   value={value}
+                  showEmpty={false}
                 />
               </button>
             )}

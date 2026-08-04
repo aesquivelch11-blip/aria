@@ -7,6 +7,7 @@ interface CellRendererProps {
   columnType: ColumnType;
   config: string; // JSON
   value: string | null;
+  showEmpty?: boolean;
 }
 
 function parseConfig(config: string): DatabaseColumnConfig {
@@ -62,9 +63,12 @@ export function CellRenderer({
   columnType,
   config,
   value,
+  showEmpty = true,
 }: CellRendererProps) {
   if (value === null || value === "") {
-    return <span className="text-xs text-text-tertiary">—</span>;
+    return showEmpty ? (
+      <span className="text-xs text-text-tertiary">—</span>
+    ) : null;
   }
 
   const cfg = parseConfig(config);
