@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { DatabaseBoard, resolveBoardDropGroup } from "./DatabaseBoard";
 
 describe("resolveBoardDropGroup", () => {
@@ -44,11 +45,34 @@ describe("DatabaseBoard", () => {
         cellsMap={new Map()}
         groupColumnId={1}
         onRefresh={vi.fn()}
+        onAddColumn={vi.fn()}
         onAddRow={vi.fn()}
         onOpenRow={vi.fn()}
         onMoveCell={vi.fn()}
       />,
     );
     expect(screen.queryByText("Group by:")).not.toBeInTheDocument();
+  });
+
+  it("offers to add a select property when board grouping is unavailable", async () => {
+    const user = userEvent.setup();
+    const onAddColumn = vi.fn();
+    render(
+      <DatabaseBoard
+        databaseId={1}
+        columns={[{ id: 1, database_id: 1, name: "Amount", column_type: "number", config: "{}", sort_order: 0, created_at: "" }]}
+        rows={[]}
+        cellsMap={new Map()}
+        groupColumnId={null}
+        onRefresh={vi.fn()}
+        onAddColumn={onAddColumn}
+        onAddRow={vi.fn()}
+        onOpenRow={vi.fn()}
+        onMoveCell={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Add select property" }));
+    expect(onAddColumn).toHaveBeenCalledTimes(1);
   });
 });

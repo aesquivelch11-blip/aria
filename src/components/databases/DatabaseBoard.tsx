@@ -34,6 +34,7 @@ export interface DatabaseBoardProps {
   cellsMap: Map<number, DatabaseCell[]>;
   onRefresh: () => void;
   groupColumnId: number | null;
+  onAddColumn: () => void;
   onAddRow: (groupId: string) => Promise<number>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onMoveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
@@ -193,6 +194,7 @@ export function DatabaseBoard({
   cellsMap,
   onRefresh,
   groupColumnId,
+  onAddColumn,
   onAddRow,
   onOpenRow,
   onMoveCell,
@@ -221,6 +223,8 @@ export function DatabaseBoard({
         icon={GripVertical}
         title="No select column"
         description="Add a select or multi-select column to use board view"
+        actionLabel="Add select property"
+        onAction={onAddColumn}
       />
     );
   }

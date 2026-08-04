@@ -72,6 +72,8 @@ export function DatabaseWorkspace({
   } | null>(null);
 
   const [showAddColumn, setShowAddColumn] = useState(false);
+  const [addColumnType, setAddColumnType] =
+    useState<DatabaseColumn["column_type"]>("text");
   const [deletingColumn, setDeletingColumn] = useState<DatabaseColumn | null>(
     null,
   );
@@ -349,6 +351,11 @@ export function DatabaseWorkspace({
 
   // ── Column mutations ──────────────────────────────────────────────────
 
+  function openAddColumn(type: DatabaseColumn["column_type"]) {
+    setAddColumnType(type);
+    setShowAddColumn(true);
+  }
+
   async function handleAddColumn(name: string, columnType: string) {
     await repo.createColumn({
       database_id: databaseId,
@@ -548,7 +555,7 @@ export function DatabaseWorkspace({
             config={config}
             onConfigChange={handleUpdateViewConfig}
             onAddRow={handleAddRow}
-            onAddColumn={() => setShowAddColumn(true)}
+            onAddColumn={() => openAddColumn("text")}
             onClearFilters={async () => {
               await handleUpdateViewConfig({ ...config, filters: [] });
             }}
@@ -635,6 +642,7 @@ export function DatabaseWorkspace({
               cellsMap,
               onRefresh: () => void loadData({ silent: true }),
               groupColumnId: config.groupByColumnId,
+              onAddColumn: () => openAddColumn("select"),
               onAddRow: handleBoardAddRow,
               onOpenRow: handleOpenRow,
               onMoveCell: handleUpdateCell,
@@ -670,6 +678,7 @@ export function DatabaseWorkspace({
 
       {showAddColumn && (
         <AddColumnForm
+          initialType={addColumnType}
           onSubmit={handleAddColumn}
           onCancel={() => setShowAddColumn(false)}
         />
@@ -764,14 +773,16 @@ export function DatabaseWorkspace({
 }
 
 function AddColumnForm({
+  initialType,
   onSubmit,
   onCancel,
 }: {
+  initialType: DatabaseColumn["column_type"];
   onSubmit: (name: string, type: string) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState("");
-  const [type, setType] = useState("text");
+  const [type, setType] = useState(initialType);
 
   function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -804,7 +815,7 @@ function AddColumnForm({
           <SelectInput
             id="col-type"
             value={type}
-            onChange={(e) => setType(e.target.value)}
+            onChange={(e) => setType(e.target.value as DatabaseColumn["column_type"])}
           >
             <option value="text">Text</option>
             <option value="number">Number</option>
