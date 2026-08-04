@@ -173,8 +173,15 @@ export function DatabasesView({
       const target = e.target as HTMLElement;
       if (!target.closest("[data-menu]")) setMenuOpenId(null);
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpenId(null);
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [menuOpenId]);
 
   if (selectedDatabaseId !== null) {
@@ -314,13 +321,15 @@ export function DatabasesView({
                     }
                     size="sm"
                     variant="ghost"
+                    aria-expanded={menuOpenId === db.id}
+                    aria-haspopup="menu"
                     onClick={(e) => {
                       e.stopPropagation();
                       setMenuOpenId(menuOpenId === db.id ? null : db.id);
                     }}
                   />
                   {menuOpenId === db.id && (
-                    <div data-menu className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+                    <div role="menu" data-menu className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
                       <button
                         type="button"
                         className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"

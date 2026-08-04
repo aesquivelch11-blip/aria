@@ -121,4 +121,20 @@ describe("DatabasesView", () => {
     ).toHaveClass("w-full");
     expect(screen.getAllByRole("button", { name: "New database" })).toHaveLength(1);
   });
+
+  it("reports and closes the database action menu", async () => {
+    const user = userEvent.setup();
+    render(<DatabasesView />);
+    const trigger = await screen.findByRole("button", {
+      name: "Actions for Books",
+    });
+
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menu")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });

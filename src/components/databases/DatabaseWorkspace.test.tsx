@@ -126,4 +126,20 @@ describe("DatabaseWorkspace", () => {
       screen.queryByText("No records match this view"),
     ).not.toBeInTheDocument();
   });
+
+  it("reports and closes the workspace database action menu", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    const trigger = await screen.findByRole("button", {
+      name: "Database actions",
+    });
+
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menu")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });

@@ -157,8 +157,15 @@ export function DatabaseWorkspace({
       const target = e.target as HTMLElement;
       if (!target.closest("[data-db-menu]")) setDbMenuOpen(false);
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setDbMenuOpen(false);
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [dbMenuOpen]);
 
   // ── View mutations ────────────────────────────────────────────────────
@@ -490,10 +497,12 @@ export function DatabaseWorkspace({
             }
             size="sm"
             variant="ghost"
+            aria-expanded={dbMenuOpen}
+            aria-haspopup="menu"
             onClick={() => setDbMenuOpen(!dbMenuOpen)}
           />
           {dbMenuOpen && (
-            <div className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+            <div role="menu" className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
               <button
                 type="button"
                 className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
