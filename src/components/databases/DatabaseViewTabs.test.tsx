@@ -52,4 +52,30 @@ describe("DatabaseViewTabs", () => {
     expect(screen.getByLabelText("Layout")).toBeVisible();
     expect(screen.getByRole("button", { name: "Create view" })).toBeDisabled();
   });
+
+  it("keeps New view outside the tablist", () => {
+    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    const tablist = screen.getByRole("tablist");
+    expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(1);
+    expect(tablist.querySelector('[aria-label="New view"]')).toBeNull();
+  });
+
+  it("selects the next view with ArrowRight", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={onSelect} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    const tab = screen.getByRole("tab", { name: "All items" });
+    tab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(onSelect).toHaveBeenCalledWith(2);
+  });
+
+  it("reports whether a view menu is expanded", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    const menu = screen.getByRole("button", { name: "View menu: All items" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    await user.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+  });
 });

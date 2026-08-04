@@ -231,6 +231,8 @@ function FragmentRow({
             }
             size="sm"
             variant="ghost"
+            aria-expanded={rowMenuId === row.id}
+            aria-haspopup="menu"
             onClick={() =>
               setRowMenuId(rowMenuId === row.id ? null : row.id)
             }
@@ -238,6 +240,7 @@ function FragmentRow({
           {rowMenuId === row.id && (
             <div
               data-row-menu
+              role="menu"
               className="absolute right-0 top-full z-20 mt-1 min-w-[120px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift"
             >
               <button

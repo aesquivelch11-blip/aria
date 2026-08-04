@@ -153,13 +153,18 @@ export function ColumnHeader({
           type="button"
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label={`Column menu: ${column.name}`}
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-button text-text-tertiary opacity-0 transition-opacity hover:bg-surface hover:text-text group-hover:opacity-100"
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-button text-text-tertiary opacity-0 transition-opacity hover:bg-surface hover:text-text group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
         </button>
 
         {menuOpen && (
-          <div className="absolute top-full left-0 z-30 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+          <div
+            role="menu"
+            className="absolute top-full left-0 z-30 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift"
+          >
             <button
               type="button"
               className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
