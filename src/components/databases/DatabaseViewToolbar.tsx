@@ -152,10 +152,6 @@ export function DatabaseViewToolbar({
             Group
           </Button>
         )}
-        <Button variant="ghost" onClick={onAddColumn}>
-          <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-          Property
-        </Button>
         {config.filters.length > 0 && (
           <Button
             variant="ghost"
@@ -171,6 +167,14 @@ export function DatabaseViewToolbar({
           New row
         </Button>
       </div>
+
+      {(config.filters.length > 0 || config.sort.length > 0) && (
+        <p className="text-xs text-text-tertiary">
+          {config.filters.length > 0 && "Filters active"}
+          {config.filters.length > 0 && config.sort.length > 0 && " · "}
+          {config.sort.length > 0 && "Sort active"}
+        </p>
+      )}
 
       {openPanel !== null && (
         <div className="absolute left-0 top-full z-30 mt-1 w-80 max-w-full rounded-card border border-border bg-surface-elevated p-3 shadow-lift">
@@ -340,6 +344,10 @@ export function DatabaseViewToolbar({
                   </div>
                 );
               })}
+              <Button variant="secondary" className="mt-2 w-full" onClick={onAddColumn}>
+                <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+                Add property
+              </Button>
             </div>
           )}
 

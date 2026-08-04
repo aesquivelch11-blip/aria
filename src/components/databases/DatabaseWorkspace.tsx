@@ -626,13 +626,6 @@ export function DatabaseWorkspace({
               cellsMap,
               onRefresh: () => void loadData({ silent: true }),
               groupColumnId: config.groupByColumnId,
-              onGroupColumnChange: async (columnId) => {
-                try {
-                  await handleUpdateViewConfig({ ...config, groupByColumnId: columnId });
-                } catch {
-                  // toolbar surfaces errors; board keeps previous grouping
-                }
-              },
               onAddRow: handleBoardAddRow,
               onOpenRow: handleOpenRow,
               onMoveCell: handleUpdateCell,

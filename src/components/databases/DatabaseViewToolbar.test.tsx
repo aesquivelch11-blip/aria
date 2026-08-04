@@ -58,4 +58,27 @@ describe("DatabaseViewToolbar", () => {
       sort: [{ columnId: 1, dir: "ASC" }],
     });
   });
+
+  it("puts Add property inside the Properties panel", async () => {
+    const user = userEvent.setup();
+    const onAddColumn = vi.fn();
+    render(
+      <DatabaseViewToolbar
+        query=""
+        onQueryChange={vi.fn()}
+        viewType="table"
+        columns={columns}
+        config={baseConfig}
+        onConfigChange={vi.fn()}
+        onAddRow={vi.fn()}
+        onAddColumn={onAddColumn}
+        onClearFilters={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Property" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Add property" }));
+    expect(onAddColumn).toHaveBeenCalledTimes(1);
+  });
 });

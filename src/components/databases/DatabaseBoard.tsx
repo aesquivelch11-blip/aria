@@ -34,7 +34,6 @@ export interface DatabaseBoardProps {
   cellsMap: Map<number, DatabaseCell[]>;
   onRefresh: () => void;
   groupColumnId: number | null;
-  onGroupColumnChange: (columnId: number | null) => Promise<void>;
   onAddRow: (groupId: string) => Promise<number>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onMoveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
@@ -91,7 +90,7 @@ function BoardCard({
       style={{ transform: CSS.Transform.toString(transform) }}
       data-dragging={isDragging || undefined}
       className={cn(
-        "motion-sortable-item flex items-start gap-1 rounded-button border border-border bg-surface-elevated p-3 hover:border-accent",
+        "motion-sortable-item flex items-start gap-1 rounded-button bg-surface-elevated p-3 ring-1 ring-border/70 transition-[background-color,box-shadow] hover:bg-surface",
         isDragging && "relative z-10 opacity-80 shadow-lift",
       )}
     >
@@ -164,7 +163,7 @@ function BoardColumn({
             aria-hidden="true"
           />
         )}
-        <h4 className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
+        <h4 className="text-xs font-medium text-text-tertiary">
           {label}{" "}
           <span className="text-text-disabled">({count})</span>
         </h4>
@@ -194,7 +193,6 @@ export function DatabaseBoard({
   cellsMap,
   onRefresh,
   groupColumnId,
-  onGroupColumnChange,
   onAddRow,
   onOpenRow,
   onMoveCell,
@@ -252,9 +250,7 @@ export function DatabaseBoard({
   }
 
   function getRowTitle(row: DatabaseRow): string {
-    const firstTextCol = columns.find((c) => c.column_type === "text");
-    if (!firstTextCol) return `Row ${row.id}`;
-    return getCellVal(cellsMap, row.id, firstTextCol.id) ?? `Row ${row.id}`;
+    return row.title || `Row ${row.id}`;
   }
 
   function getRowMetadata(row: DatabaseRow) {
@@ -293,28 +289,6 @@ export function DatabaseBoard({
   return (
     <div className="flex h-full">
       <div className="flex-1 overflow-x-auto pb-2">
-        {selectColumns.length > 1 && (
-          <div className="mb-3 flex items-center gap-2">
-            <span className="text-xs text-text-tertiary">Group by:</span>
-            <select
-              value={groupColumnId ?? ""}
-              onChange={(e) =>
-                void onGroupColumnChange(
-                  e.target.value === "" ? null : Number(e.target.value),
-                )
-              }
-              className="rounded-sm border border-border bg-surface-elevated px-2 py-1 text-xs text-text"
-            >
-              <option value="">No grouping</option>
-              {selectColumns.map((col) => (
-                <option key={col.id} value={col.id}>
-                  {col.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
