@@ -461,6 +461,10 @@ export function DatabaseWorkspace({
     return <LoadErrorNotice message={error} onRetry={() => void loadData()} />;
   }
 
+  const hasActiveFilters = config.filters.length > 0;
+  const hasSearch = query.trim().length > 0;
+  const hasNoVisibleRows = rows.length > 0 && visibleRows.length === 0;
+
   const Icon = database ? getIconComponent(database.icon) : null;
 
   return (
@@ -552,6 +556,39 @@ export function DatabaseWorkspace({
             actionLabel="Add row"
             onAction={() => void handleAddRow()}
           />
+        ) : activeView && hasNoVisibleRows ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <Table2
+              size={22}
+              strokeWidth={1.5}
+              className="mb-4 text-accent"
+              aria-hidden="true"
+            />
+            <h3 className="text-base font-semibold text-text">
+              No records match this view
+            </h3>
+            <p className="mt-1 max-w-xs text-sm text-text-tertiary">
+              Adjust the active filters or search to see records again.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {hasActiveFilters && (
+                <Button
+                  variant="secondary"
+                  aria-label="Clear filters from no-results state"
+                  onClick={() =>
+                    void handleUpdateViewConfig({ ...config, filters: [] })
+                  }
+                >
+                  Clear filters
+                </Button>
+              )}
+              {hasSearch && (
+                <Button variant="secondary" onClick={() => setQuery("")}>
+                  Clear search
+                </Button>
+              )}
+            </div>
+          </div>
         ) : activeView ? (
           <DatabaseCanvas
             viewType={activeView.view_type}

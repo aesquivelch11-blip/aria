@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { DatabaseViewConfig } from "../../db/types";
 import { DatabaseWorkspace } from "./DatabaseWorkspace";
 
 vi.mock("../../db/repositories/databases", () => ({
@@ -48,6 +49,7 @@ beforeEach(() => {
   getViews.mockResolvedValue(views);
   getRows.mockResolvedValue(rows);
   getCellsForRows.mockResolvedValue(cellsMap);
+  updateView.mockResolvedValue(undefined);
 });
 
 describe("DatabaseWorkspace", () => {
@@ -81,5 +83,47 @@ describe("DatabaseWorkspace", () => {
     const sortSelect = screen.getByLabelText("Sort property");
     await user.selectOptions(sortSelect, "1");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("write failed"));
+  });
+
+  it("shows a no-results state and clears saved filters", async () => {
+    const filteredView = {
+      ...views[0],
+      config: JSON.stringify({
+        visibleColumnIds: [1],
+        sort: [],
+        filters: [{ columnId: "title", operator: "is", value: "Beta" }],
+        groupByColumnId: null,
+      } satisfies DatabaseViewConfig),
+    };
+    getViews.mockResolvedValue([filteredView]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    expect(await screen.findByText("No records match this view")).toBeVisible();
+    await userEvent.setup().click(
+      screen.getByRole("button", { name: "Clear filters" }),
+    );
+    expect(updateView).toHaveBeenCalledWith(1, {
+      config: JSON.stringify({
+        visibleColumnIds: [1],
+        sort: [],
+        filters: [],
+        groupByColumnId: null,
+      }),
+    });
+  });
+
+  it("clears a temporary search that has no matches", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.type(
+      await screen.findByLabelText("Search this database"),
+      "Beta",
+    );
+
+    expect(screen.getByText("No records match this view")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      screen.queryByText("No records match this view"),
+    ).not.toBeInTheDocument();
   });
 });
