@@ -6,6 +6,7 @@ import {
   closestCenter,
   useSensor,
   useSensors,
+  useDroppable,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -56,6 +57,20 @@ function getCellVal(
   return cellsMap.get(rowId)?.find((c) => c.column_id === columnId)?.value ?? null;
 }
 
+export function resolveBoardDropGroup(
+  groups: Map<string, { id: number }[]>,
+  overId: string | number,
+): string | null {
+  const directGroup = String(overId);
+  if (groups.has(directGroup)) return directGroup;
+
+  const rowId = Number(overId);
+  for (const [groupId, groupRows] of groups) {
+    if (groupRows.some((row) => row.id === rowId)) return groupId;
+  }
+  return null;
+}
+
 function BoardCard({
   row,
   title,
@@ -84,7 +99,7 @@ function BoardCard({
         type="button"
         {...attributes}
         {...listeners}
-        aria-label={`Reorder: ${title}`}
+        aria-label={`Move: ${title}`}
         className="-m-1 flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary hover:bg-surface hover:text-text active:cursor-grabbing"
       >
         <GripVertical aria-hidden="true" size={14} strokeWidth={1.5} />
@@ -115,6 +130,7 @@ function BoardCard({
 }
 
 function BoardColumn({
+  groupId,
   label,
   color,
   count,
@@ -122,6 +138,7 @@ function BoardColumn({
   onAddRow,
   children,
 }: {
+  groupId: string;
   label: string;
   color?: string;
   count: number;
@@ -129,8 +146,16 @@ function BoardColumn({
   onAddRow: (trigger: HTMLElement) => void;
   children: React.ReactNode;
 }) {
+  const { isOver, setNodeRef } = useDroppable({ id: groupId });
+
   return (
-    <div className="flex h-fit min-h-[200px] min-w-[280px] flex-col rounded-card border border-border bg-surface p-3">
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "flex h-fit min-h-[200px] min-w-[280px] flex-col rounded-card border border-border bg-surface p-3 transition-colors duration-[var(--motion-duration-base)]",
+        isOver && "border-accent-border-hover bg-accent-surface-subtle",
+      )}
+    >
       <div className="mb-3 flex items-center gap-2">
         {color && (
           <span
@@ -248,18 +273,14 @@ export function DatabaseBoard({
     if (!over) return;
 
     const draggedRowId = Number(active.id);
-    const targetGroupId = String(over.id);
-
-    if (
-      targetGroupId === "__uncategorized__" ||
-      options.some((o) => o.id === targetGroupId)
-    ) {
+    const targetGroupId = resolveBoardDropGroup(groups, over.id);
+    if (targetGroupId !== null) {
       const newValue = targetGroupId === "__uncategorized__" ? null : targetGroupId;
       try {
         await onMoveCell(draggedRowId, activeGroupCol.id, newValue);
         onRefresh();
       } catch {
-        // ponytail: drag error silently recovered by stale UI; user retries with next drag
+        // ponytail: retain current UI; next refresh restores persisted state
       }
     }
   }
@@ -308,6 +329,7 @@ export function DatabaseBoard({
               return (
                 <BoardColumn
                   key={groupId}
+                  groupId={groupId}
                   label={label}
                   color={color}
                   count={groupRows.length}
