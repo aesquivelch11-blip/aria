@@ -10,6 +10,7 @@ import {
   type AutosaveController,
 } from "../../lib/noteAutosave";
 import { Button } from "../ui/Button";
+import { DialogBackdrop } from "../ui/DialogSurface";
 import { CellEditor } from "./CellEditor";
 import { CellRenderer } from "./CellRenderer";
 import { NoteEditor } from "../notes/NoteEditor";
@@ -40,6 +41,14 @@ type SaveStatus = "idle" | "saving" | "saved" | "error";
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+function formatRecordDate(value: string): string {
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export function DatabaseRecordPanel({
   row,
   columns,
@@ -57,6 +66,7 @@ export function DatabaseRecordPanel({
   const [editingColumnId, setEditingColumnId] = useState<number | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const savedTimerRef = useRef<number | null>(null);
 
   const onUpdateRowRef = useRef(onUpdateRow);
   onUpdateRowRef.current = onUpdateRow;
@@ -72,6 +82,13 @@ export function DatabaseRecordPanel({
             body: snapshot.body,
           });
           setSaveStatus("saved");
+          if (savedTimerRef.current !== null) {
+            window.clearTimeout(savedTimerRef.current);
+          }
+          savedTimerRef.current = window.setTimeout(() => {
+            setSaveStatus("idle");
+            savedTimerRef.current = null;
+          }, 2000);
         } catch (error) {
           setSaveStatus("error");
           throw error;
@@ -99,6 +116,9 @@ export function DatabaseRecordPanel({
   useEffect(() => {
     const controller = controllerRef.current;
     return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
       // ponytail: best-effort flush of pending edits on unmount
       void controller?.dispose().catch(() => undefined);
     };
@@ -146,15 +166,17 @@ export function DatabaseRecordPanel({
   }
 
   return (
-    <aside
-      ref={panelRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-record-panel
-      onKeyDown={handleKeyDown}
-      className="fixed inset-y-0 right-0 z-40 flex w-[min(26rem,100%)] flex-col border-l border-border bg-surface shadow-lift max-md:inset-x-0 max-md:w-full"
-    >
+    <div className="fixed inset-0 z-40">
+      <DialogBackdrop onMouseDown={() => void handleEscape()} />
+      <aside
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-record-panel
+        onKeyDown={handleKeyDown}
+        className="absolute inset-y-0 right-0 flex w-[min(26rem,100%)] flex-col border-l border-border bg-surface shadow-lift max-md:inset-x-0 max-md:w-full"
+      >
       <header className="flex items-start gap-2 border-b border-border p-4">
         <div className="min-w-0 flex-1">
           <input
@@ -187,6 +209,9 @@ export function DatabaseRecordPanel({
               </span>
             )}
           </div>
+          <p className="text-xs text-text-tertiary">
+            Created {formatRecordDate(row.created_at)} · Updated {formatRecordDate(row.updated_at)}
+          </p>
         </div>
         <Button
           variant="ghost"
@@ -283,6 +308,7 @@ export function DatabaseRecordPanel({
           Delete row
         </Button>
       </footer>
-    </aside>
+      </aside>
+    </div>
   );
 }

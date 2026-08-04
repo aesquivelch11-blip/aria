@@ -25,8 +25,8 @@ const row = {
   title: "Alpha",
   body: "Context",
   sort_order: 0,
-  created_at: "",
-  updated_at: "",
+  created_at: "2026-07-30T10:00:00Z",
+  updated_at: "2026-08-01T12:00:00Z",
 };
 const columns = [
   {
@@ -135,5 +135,25 @@ describe("DatabaseRecordPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close record" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     trigger.remove();
+  });
+
+  it("renders metadata with a backdrop", () => {
+    const { container } = render(
+      <DatabaseRecordPanel row={row} columns={columns} cells={cells} onUpdateRow={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByText(/Created Jul 30, 2026/)).toBeVisible();
+    expect(screen.getByText(/Updated Aug 1, 2026/)).toBeVisible();
+    expect(container.querySelector('[aria-hidden="true"].bg-scrim')).not.toBeNull();
+  });
+
+  it("clears Saved after two seconds", async () => {
+    vi.useFakeTimers();
+    const onUpdateRow = vi.fn().mockResolvedValue(undefined);
+    render(<DatabaseRecordPanel row={row} columns={columns} cells={cells} onUpdateRow={onUpdateRow} onDuplicate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue("Alpha"), { target: { value: "Updated" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+    expect(screen.getByText("Saved")).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
   });
 });

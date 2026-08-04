@@ -169,6 +169,9 @@ function FragmentRow({
   onDuplicateRow: (rowId: number) => Promise<void>;
   onRequestDeleteRow?: (row: DatabaseRow) => void;
 }) {
+  // ponytail: row-local so a failed save keeps the owning CellEditor open
+  const [cellSaveError, setCellSaveError] = useState<string | null>(null);
+
   return (
     <tr className="group border-b border-border transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated">
       <td className="sticky left-0 z-10 bg-surface-elevated px-3 py-2">
@@ -193,7 +196,14 @@ function FragmentRow({
                 columnType={col.column_type}
                 config={col.config}
                 value={value}
-                onSubmit={(v) => void onSaveCell(row.id, col.id, v)}
+                onSubmit={async (v) => {
+                  setCellSaveError(null);
+                  try {
+                    await onSaveCell(row.id, col.id, v);
+                  } catch {
+                    setCellSaveError("Could not save this value. Try again.");
+                  }
+                }}
                 onCancel={onCancelCellEdit}
               />
             ) : (
@@ -214,6 +224,11 @@ function FragmentRow({
                   value={value}
                 />
               </button>
+            )}
+            {isEditingThis && cellSaveError && (
+              <p role="alert" className="mt-1 text-xs text-danger">
+                {cellSaveError}
+              </p>
             )}
           </td>
         );

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DatabaseTableCanvas } from "./DatabaseTableCanvas";
+import {
+  DatabaseTableCanvas,
+  type DatabaseTableCanvasProps,
+} from "./DatabaseTableCanvas";
 
 const columns = [
   {
@@ -47,6 +51,23 @@ const props = {
   onDeleteColumn: vi.fn(),
 };
 
+// ponytail: the canvas does not own editing state; the workspace does. This
+// harness mirrors that ownership so cell-editing flows can be tested.
+function StatefulCanvas(canvasProps: DatabaseTableCanvasProps) {
+  const [editingCell, setEditingCell] = useState<{
+    rowId: number;
+    columnId: number;
+  } | null>(null);
+  return (
+    <DatabaseTableCanvas
+      {...canvasProps}
+      editingCell={editingCell}
+      onEditCell={(rowId, columnId) => setEditingCell({ rowId, columnId })}
+      onCancelCellEdit={() => setEditingCell(null)}
+    />
+  );
+}
+
 describe("DatabaseTableCanvas", () => {
   it("renders the title column before visible custom properties", () => {
     render(<DatabaseTableCanvas {...props} />);
@@ -61,5 +82,28 @@ describe("DatabaseTableCanvas", () => {
     const titleButton = screen.getByRole("button", { name: "Open Alpha" });
     await user.click(titleButton);
     expect(props.onOpenRow).toHaveBeenCalledWith(1, titleButton);
+  });
+
+  it("keeps a text cell editor open and reports a save failure", async () => {
+    const user = userEvent.setup();
+    const textColumn = { ...columns[0], column_type: "text" as const, config: "{}" };
+    const onSaveCell = vi.fn().mockRejectedValue(new Error("offline"));
+    render(
+      <StatefulCanvas
+        {...props}
+        columns={[textColumn]}
+        visibleColumns={[textColumn]}
+        onSaveCell={onSaveCell}
+      />,
+    );
+
+    await user.click(screen.getByText("—"));
+    await user.type(screen.getByRole("textbox"), "Done");
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save this value. Try again.",
+    );
+    expect(screen.getByRole("textbox")).toBeVisible();
   });
 });
