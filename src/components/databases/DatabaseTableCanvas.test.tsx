@@ -6,6 +6,51 @@ import {
   DatabaseTableCanvas,
   type DatabaseTableCanvasProps,
 } from "./DatabaseTableCanvas";
+import type { Active, DragEndEvent, Over } from "@dnd-kit/core";
+import type { ReactNode } from "react";
+
+let capturedOnDragEnd: ((event: DragEndEvent) => void) | null = null;
+
+function activeStub(id: number): Active {
+  return { id } as Active;
+}
+function overStub(id: number): Over {
+  return { id } as Over;
+}
+
+vi.mock("@dnd-kit/core", () => ({
+  closestCenter: vi.fn(),
+  useSensor: vi.fn((sensor: unknown, options: unknown) => ({ sensor, options })),
+  useSensors: vi.fn((...sensors: unknown[]) => sensors),
+  PointerSensor: vi.fn(),
+  KeyboardSensor: vi.fn(),
+  DndContext: (props: { children: ReactNode; onDragEnd?: (e: DragEndEvent) => void }) => {
+    capturedOnDragEnd = props.onDragEnd ?? null;
+    return <>{props.children}</>;
+  },
+}));
+vi.mock("@dnd-kit/sortable", () => ({
+  SortableContext: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useSortable: vi.fn(() => ({
+    attributes: {},
+    listeners: {},
+    setNodeRef: vi.fn(),
+    transform: null,
+    transition: null,
+    isDragging: false,
+  })),
+  horizontalListSortingStrategy: vi.fn(),
+  sortableKeyboardCoordinates: vi.fn(),
+  arrayMove: (arr: number[], from: number, to: number) => {
+    const copy = [...arr];
+    const [moved] = copy.splice(from, 1);
+    copy.splice(to, 0, moved);
+    return copy;
+  },
+}));
+vi.mock("@dnd-kit/utilities", () => ({
+  CSS: { Transform: { toString: vi.fn(() => "") } },
+}));
 
 const columns = [
   {
@@ -38,6 +83,7 @@ const props = {
   cellsMap: new Map(),
   sort: [],
   editingCell: null,
+  columnWidths: {},
   onSortChange: vi.fn(),
   onOpenRow: vi.fn(),
   onEditCell: vi.fn(),
@@ -49,6 +95,8 @@ const props = {
   onChangeType: vi.fn(),
   onMoveColumn: vi.fn(),
   onDeleteColumn: vi.fn(),
+  onResizeColumn: vi.fn(),
+  onReorderColumns: vi.fn(),
 };
 
 // ponytail: the canvas does not own editing state; the workspace does. This
@@ -107,9 +155,300 @@ describe("DatabaseTableCanvas", () => {
     expect(screen.getByRole("textbox")).toBeVisible();
   });
 
-  it("renders a continuation cue and does not show dashes for empty table cells", () => {
+  // ponytail: jsdom cannot lay out, so scrollWidth === clientWidth and the
+  // overflow cue never renders here; the true-positive case (wide tables)
+  // is covered by code review of the scrollWidth/clientWidth measurement.
+  it("omits the overflow cue without layout and does not show dashes for empty table cells", () => {
     const { container } = render(<DatabaseTableCanvas {...props} />);
-    expect(container.querySelector("[data-table-overflow-cue]")).not.toBeNull();
+    expect(container.querySelector("[data-table-overflow-cue]")).toBeNull();
     expect(screen.queryByText("—")).not.toBeInTheDocument();
+  });
+
+  it("labels the editor-launch button with the column and row names", () => {
+    const textColumn = {
+      ...columns[0],
+      name: "Text",
+      column_type: "text" as const,
+      config: "{}",
+    };
+    const bookRows = [{ ...rows[0], title: "Book A" }];
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={[textColumn]}
+        visibleColumns={[textColumn]}
+        rows={bookRows}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Edit Text for Book A" }),
+    ).toBeVisible();
+  });
+
+  it("renders checkbox cells as checkboxes reflecting their value", () => {
+    const checkColumn = {
+      ...columns[0],
+      column_type: "checkbox" as const,
+      config: "{}",
+    };
+    const cellsMap = new Map([[1, [{ id: 1, row_id: 1, column_id: 1, value: "1" }]]]);
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={[checkColumn]}
+        visibleColumns={[checkColumn]}
+        cellsMap={cellsMap}
+      />,
+    );
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Toggle Status for Alpha",
+    });
+    expect(checkbox).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("gives the table an accessible name from tableLabel", () => {
+    render(<DatabaseTableCanvas {...props} tableLabel="Books — All items" />);
+    expect(
+      screen.getByRole("table", { name: "Books — All items" }),
+    ).toBeInTheDocument();
+  });
+
+  it("reports a failed checkbox toggle without changing the checked state", async () => {
+    const user = userEvent.setup();
+    const checkColumn = {
+      ...columns[0],
+      column_type: "checkbox" as const,
+      config: "{}",
+    };
+    const cellsMap = new Map([
+      [1, [{ id: 1, row_id: 1, column_id: 1, value: "1" }]],
+    ]);
+    const onSaveCell = vi.fn().mockRejectedValue(new Error("offline"));
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={[checkColumn]}
+        visibleColumns={[checkColumn]}
+        cellsMap={cellsMap}
+        onSaveCell={onSaveCell}
+      />,
+    );
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Toggle Status for Alpha",
+    });
+    await user.click(checkbox);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save this value. Try again.",
+    );
+    expect(checkbox).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("moves the editor down on Enter after a successful save", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const textCols = [
+      { ...columns[0], id: 1, name: "Text", column_type: "text" as const, config: "{}" },
+      { ...columns[0], id: 2, name: "Other", column_type: "text" as const, config: "{}" },
+    ];
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    render(
+      <StatefulCanvas
+        {...props}
+        rows={twoRows}
+        columns={textCols}
+        visibleColumns={textCols}
+        cellsMap={new Map([[2, [{ id: 2, row_id: 2, column_id: 1, value: "Beta val" }]]])}
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Text for Alpha" }));
+    await user.type(screen.getByRole("textbox"), "New value");
+    await user.keyboard("{Enter}");
+    expect(onSaveCell).toHaveBeenCalledWith(1, 1, "New value");
+    expect(await screen.findByDisplayValue("Beta val")).toBeVisible();
+  });
+
+  it("moves the editor right on Tab and wraps to the next row", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const textCols = [
+      { ...columns[0], id: 1, name: "Text", column_type: "text" as const, config: "{}" },
+      { ...columns[0], id: 2, name: "Other", column_type: "text" as const, config: "{}" },
+    ];
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    render(
+      <StatefulCanvas
+        {...props}
+        rows={twoRows}
+        columns={textCols}
+        visibleColumns={textCols}
+        cellsMap={
+          new Map([
+            [1, [{ id: 1, row_id: 1, column_id: 2, value: "Row1 C2" }]],
+            [2, [{ id: 2, row_id: 2, column_id: 1, value: "Row2 C1" }]],
+          ])
+        }
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Text for Alpha" }));
+    await user.type(screen.getByRole("textbox"), "A");
+    await user.keyboard("{Tab}");
+    expect(await screen.findByDisplayValue("Row1 C2")).toBeVisible();
+    await user.keyboard("{Tab}");
+    expect(await screen.findByDisplayValue("Row2 C1")).toBeVisible();
+  });
+
+  it("keeps the editor open and does not move when the save fails", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockRejectedValue(new Error("offline"));
+    const textCols = [
+      { ...columns[0], id: 1, name: "Text", column_type: "text" as const, config: "{}" },
+      { ...columns[0], id: 2, name: "Other", column_type: "text" as const, config: "{}" },
+    ];
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    render(
+      <StatefulCanvas
+        {...props}
+        rows={twoRows}
+        columns={textCols}
+        visibleColumns={textCols}
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Text for Alpha" }));
+    await user.type(screen.getByRole("textbox"), "X");
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save this value. Try again.",
+    );
+    expect(screen.getByRole("textbox")).toHaveValue("X");
+  });
+
+  it("commits multi-select once via Apply after toggling pills", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const multiCol = {
+      ...columns[0],
+      name: "Tags",
+      column_type: "multi_select" as const,
+      config: JSON.stringify({
+        options: [
+          { id: "a", label: "A", color: "green" },
+          { id: "b", label: "B", color: "blue" },
+        ],
+      }),
+    };
+    render(
+      <StatefulCanvas
+        {...props}
+        columns={[multiCol]}
+        visibleColumns={[multiCol]}
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Tags for Alpha" }));
+    await user.click(screen.getByRole("button", { name: "A" }));
+    await user.click(screen.getByRole("button", { name: "B" }));
+    expect(onSaveCell).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onSaveCell).toHaveBeenCalledTimes(1);
+    expect(onSaveCell).toHaveBeenCalledWith(1, 1, JSON.stringify(["a", "b"]));
+  });
+
+  it("discards the multi-select draft on Escape without saving", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const multiCol = {
+      ...columns[0],
+      name: "Tags",
+      column_type: "multi_select" as const,
+      config: JSON.stringify({
+        options: [
+          { id: "a", label: "A", color: "green" },
+          { id: "b", label: "B", color: "blue" },
+        ],
+      }),
+    };
+    render(
+      <StatefulCanvas
+        {...props}
+        columns={[multiCol]}
+        visibleColumns={[multiCol]}
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Tags for Alpha" }));
+    await user.click(screen.getByRole("button", { name: "A" }));
+    await user.keyboard("{Escape}");
+    expect(onSaveCell).not.toHaveBeenCalled();
+  });
+
+  it("disables column move buttons at the edges", async () => {
+    const user = userEvent.setup();
+    const threeCols = [
+      { ...columns[0], id: 1, name: "First", column_type: "text" as const, config: "{}" },
+      { ...columns[0], id: 2, name: "Second", column_type: "number" as const, config: "{}" },
+      { ...columns[0], id: 3, name: "Third", column_type: "checkbox" as const, config: "{}" },
+    ];
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={threeCols}
+        visibleColumns={threeCols}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Column menu: First" }));
+    expect(screen.getByRole("button", { name: "Move left" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move right" })).toBeEnabled();
+
+    await user.click(
+      screen.getByRole("button", { name: "Column menu: Second" }),
+    );
+    expect(screen.getByRole("button", { name: "Move left" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Move right" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Column menu: Third" }));
+    expect(screen.getByRole("button", { name: "Move left" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Move right" })).toBeDisabled();
+  });
+
+  it("persists the full column order when a visible column is dragged", () => {
+    const textCol = (id: number) => ({
+      id,
+      database_id: 1,
+      name: `Col ${id}`,
+      column_type: "text" as const,
+      config: "{}",
+      sort_order: id,
+      created_at: "2026-07-30T00:00:00Z",
+    });
+    const allCols = [textCol(1), textCol(2), textCol(3)];
+    const onReorderColumns = vi.fn();
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={allCols}
+        // Column 2 is hidden, to prove hidden columns stay put.
+        visibleColumns={[allCols[0], allCols[2]]}
+        onReorderColumns={onReorderColumns}
+      />,
+    );
+    // Drag visible column 3 onto the slot of visible column 1.
+    capturedOnDragEnd?.({
+      active: activeStub(3),
+      over: overStub(1),
+    } as DragEndEvent);
+    expect(onReorderColumns).toHaveBeenCalledWith([3, 2, 1]);
   });
 });

@@ -1,24 +1,100 @@
 import { MoreHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable";
+import { useEffect, useRef, useState } from "react";
 import type {
+  ColumnType,
   DatabaseCell,
   DatabaseColumn,
   DatabaseRow,
   DatabaseSortRule,
 } from "../../db/types";
+import { defaultColumnWidth, DEFAULT_TITLE_WIDTH, TITLE_COLUMN_KEY, mergeReorderedColumnIds } from "../../lib/databaseViews";
+import { cn } from "../../lib/utils";
 import { IconButton } from "../ui/IconButton";
 import { CellEditor } from "./CellEditor";
 import { CellRenderer } from "./CellRenderer";
 import { ColumnHeader } from "./ColumnHeader";
+import { ColumnResizeHandle } from "./ColumnResizeHandle";
+
+// Free-form single-value cell types clip to one line instead of wrapping,
+// so narrowing a resized column reads like a spreadsheet, not reflowed text.
+const SINGLE_LINE_TYPES: Partial<Record<ColumnType, true>> = {
+  text: true,
+  number: true,
+  date: true,
+  currency: true,
+  url: true,
+};
+
+type MoveDir = "up" | "down" | "left" | "right";
+
+function nextCell(
+  dir: MoveDir,
+  row: DatabaseRow,
+  col: DatabaseColumn,
+  rows: DatabaseRow[],
+  visibleColumns: DatabaseColumn[],
+): { rowId: number; columnId: number } | null {
+  const rowIdx = rows.findIndex((r) => r.id === row.id);
+  const colIdx = visibleColumns.findIndex((c) => c.id === col.id);
+  if (rowIdx < 0 || colIdx < 0) return null;
+
+  switch (dir) {
+    case "down": {
+      const nextRow = rows[rowIdx + 1];
+      return nextRow ? { rowId: nextRow.id, columnId: col.id } : null;
+    }
+    case "up": {
+      const prevRow = rows[rowIdx - 1];
+      return prevRow ? { rowId: prevRow.id, columnId: col.id } : null;
+    }
+    case "right": {
+      const nextCol = visibleColumns[colIdx + 1];
+      if (nextCol) return { rowId: row.id, columnId: nextCol.id };
+      const nextRow = rows[rowIdx + 1];
+      return nextRow
+        ? { rowId: nextRow.id, columnId: visibleColumns[0].id }
+        : null;
+    }
+    case "left": {
+      const prevCol = visibleColumns[colIdx - 1];
+      if (prevCol) return { rowId: row.id, columnId: prevCol.id };
+      const prevRow = rows[rowIdx - 1];
+      return prevRow
+        ? {
+            rowId: prevRow.id,
+            columnId: visibleColumns[visibleColumns.length - 1].id,
+          }
+        : null;
+    }
+  }
+}
 
 export interface DatabaseTableCanvasProps {
   databaseId: number;
+  tableLabel?: string;
+  relationTitles?: Map<string, string>;
   columns: DatabaseColumn[];
   visibleColumns: DatabaseColumn[];
   rows: DatabaseRow[];
   cellsMap: Map<number, DatabaseCell[]>;
   sort: DatabaseSortRule[];
   editingCell: { rowId: number; columnId: number } | null;
+  columnWidths: Record<string, number>;
   onSortChange: (sort: DatabaseSortRule[]) => Promise<void>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onEditCell: (rowId: number, columnId: number) => void;
@@ -30,15 +106,21 @@ export interface DatabaseTableCanvasProps {
   onChangeType: (column: DatabaseColumn) => void;
   onMoveColumn: (columnId: number, direction: -1 | 1) => Promise<void>;
   onDeleteColumn: (column: DatabaseColumn) => void;
+  onResizeColumn: (key: string, width: number) => Promise<void>;
+  onReorderColumns: (orderedColumnIds: number[]) => Promise<void>;
 }
 
 export function DatabaseTableCanvas({
+  databaseId,
+  tableLabel,
+  relationTitles,
   columns,
   visibleColumns,
   rows,
   cellsMap,
   sort,
   editingCell,
+  columnWidths,
   onSortChange,
   onOpenRow,
   onEditCell,
@@ -50,8 +132,27 @@ export function DatabaseTableCanvas({
   onChangeType,
   onMoveColumn,
   onDeleteColumn,
+  onResizeColumn,
+  onReorderColumns,
 }: DatabaseTableCanvasProps) {
   const [rowMenuId, setRowMenuId] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+
+  // Measure the table's horizontal overflow so the edge cue only renders
+  // when columns actually overflow. jsdom reports no layout (scrollWidth ===
+  // clientWidth), so the cue simply never renders in tests.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the visible column set or rows change, even though only the ref is read.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const check = () => {
+      setOverflowing(el.scrollWidth > el.clientWidth + 1);
+    };
+    check();
+    el.addEventListener("scroll", check);
+    return () => el.removeEventListener("scroll", check);
+  }, [visibleColumns, rows]);
 
   // Close row menu on outside click
   useEffect(() => {
@@ -64,6 +165,43 @@ export function DatabaseTableCanvas({
     return () => document.removeEventListener("mousedown", handleClick);
   }, [rowMenuId]);
 
+  // Column widths are applied optimistically: dragging updates local state
+  // immediately for smooth feedback, while the persisted value (saved to
+  // the view config on drag end) supplies the width on the next load.
+  const [liveWidths, setLiveWidths] = useState<Record<string, number>>({});
+
+  function widthFor(key: string, type: ColumnType | undefined): number {
+    const fallback = key === TITLE_COLUMN_KEY ? DEFAULT_TITLE_WIDTH : defaultColumnWidth(type);
+    return liveWidths[key] ?? columnWidths[key] ?? fallback;
+  }
+
+  function handleResize(key: string, width: number) {
+    setLiveWidths((prev) => ({ ...prev, [key]: width }));
+  }
+
+  function handleResizeEnd(key: string, width: number) {
+    setLiveWidths((prev) => ({ ...prev, [key]: width }));
+    void onResizeColumn(key, width);
+  }
+
+  const columnSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function handleColumnDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const visibleIds = visibleColumns.map((c) => c.id);
+    const oldIndex = visibleIds.indexOf(active.id as number);
+    const newIndex = visibleIds.indexOf(over.id as number);
+    if (oldIndex < 0 || newIndex < 0) return;
+    const reordered = arrayMove(visibleIds, oldIndex, newIndex);
+    void onReorderColumns(mergeReorderedColumnIds(columns, reordered));
+  }
+
+  const titleWidth = widthFor(TITLE_COLUMN_KEY, undefined);
+
   function getCellVal(rowId: number, columnId: number): string | null {
     return (
       cellsMap.get(rowId)?.find((c) => c.column_id === columnId)?.value ?? null
@@ -72,48 +210,74 @@ export function DatabaseTableCanvas({
 
   async function handleHeaderSort(columnId: number, dir: "ASC" | "DESC" | null) {
     const others = sort.filter((r) => r.columnId !== columnId);
+    // ponytail: onSortChange never rejects (handleUpdateViewConfig catches
+    // internally and surfaces the banner), so config stays unchanged on
+    // failure without needing a local catch.
     if (dir === null) {
-      try {
-        await onSortChange(others);
-      } catch {
-        // config stays unchanged on failure
-      }
+      await onSortChange(others);
     } else {
-      try {
-        await onSortChange([{ columnId, dir }, ...others]);
-      } catch {
-        // config stays unchanged on failure
-      }
+      await onSortChange([{ columnId, dir }, ...others]);
     }
   }
 
   return (
     <div className="relative">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+      <div ref={scrollRef} className="overflow-x-auto">
+        <table className="table-fixed border-collapse text-sm">
+          <caption className="sr-only">
+            {tableLabel ?? "Database rows"}
+          </caption>
+          <colgroup>
+            <col style={{ width: titleWidth }} />
+            {visibleColumns.map((col) => (
+              <col key={col.id} style={{ width: widthFor(String(col.id), col.column_type) }} />
+            ))}
+            <col style={{ width: 32 }} />
+          </colgroup>
         <thead>
           <tr>
             <th
               scope="col"
-              className="sticky left-0 z-10 border-b border-border bg-surface-elevated px-3 py-2 text-left text-xs font-medium text-text-tertiary"
+              className="sticky left-0 z-10 relative border-b border-border bg-surface-elevated px-3 py-2 text-left text-xs font-medium text-text-tertiary"
             >
               Title
-            </th>
-            {visibleColumns.map((col) => (
-              <ColumnHeader
-                key={col.id}
-                column={col}
-                sortDir={
-                  sort.find((r) => r.columnId === col.id)?.dir ?? null
-                }
-                onSort={(dir) => void handleHeaderSort(col.id, dir)}
-                onRename={(name) => void onRenameColumn(col.id, name)}
-                onChangeType={() => onChangeType(col)}
-                onMoveLeft={() => void onMoveColumn(col.id, -1)}
-                onMoveRight={() => void onMoveColumn(col.id, 1)}
-                onDelete={() => onDeleteColumn(col)}
+              <ColumnResizeHandle
+                width={titleWidth}
+                onResize={(w) => handleResize(TITLE_COLUMN_KEY, w)}
+                onResizeEnd={(w) => handleResizeEnd(TITLE_COLUMN_KEY, w)}
               />
-            ))}
+            </th>
+            <DndContext
+              sensors={columnSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleColumnDragEnd}
+            >
+              <SortableContext
+                items={visibleColumns.map((c) => c.id)}
+                strategy={horizontalListSortingStrategy}
+              >
+                {visibleColumns.map((col, index) => (
+                  <ColumnHeader
+                    key={col.id}
+                    column={col}
+                    sortDir={
+                      sort.find((r) => r.columnId === col.id)?.dir ?? null
+                    }
+                    onSort={(dir) => void handleHeaderSort(col.id, dir)}
+                    onRename={(name) => void onRenameColumn(col.id, name)}
+                    onChangeType={() => onChangeType(col)}
+                    canMoveLeft={index > 0}
+                    canMoveRight={index < visibleColumns.length - 1}
+                    onMoveLeft={() => void onMoveColumn(col.id, -1)}
+                    onMoveRight={() => void onMoveColumn(col.id, 1)}
+                    onDelete={() => onDeleteColumn(col)}
+                    width={widthFor(String(col.id), col.column_type)}
+                    onResize={(w) => handleResize(String(col.id), w)}
+                    onResizeEnd={(w) => handleResizeEnd(String(col.id), w)}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
             <th className="w-8 border-b border-border bg-surface-elevated" />
           </tr>
         </thead>
@@ -123,11 +287,13 @@ export function DatabaseTableCanvas({
               <FragmentRow
                 key={row.id}
                 row={row}
+                rows={rows}
                 visibleColumns={visibleColumns}
                 rowMenuId={rowMenuId}
                 setRowMenuId={setRowMenuId}
                 getCellVal={getCellVal}
                 editingCell={editingCell}
+                relationTitles={relationTitles}
                 onOpenRow={onOpenRow}
                 onEditCell={onEditCell}
                 onCancelCellEdit={onCancelCellEdit}
@@ -140,22 +306,26 @@ export function DatabaseTableCanvas({
         </tbody>
       </table>
       </div>
-      <div
-        aria-hidden="true"
-        data-table-overflow-cue
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-bg to-transparent"
-      />
+      {overflowing && (
+        <div
+          aria-hidden="true"
+          data-table-overflow-cue
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-bg to-transparent"
+        />
+      )}
     </div>
   );
 }
 
 function FragmentRow({
   row,
+  rows,
   visibleColumns,
   rowMenuId,
   setRowMenuId,
   getCellVal,
   editingCell,
+  relationTitles,
   onOpenRow,
   onEditCell,
   onCancelCellEdit,
@@ -164,11 +334,13 @@ function FragmentRow({
   onRequestDeleteRow,
 }: {
   row: DatabaseRow;
+  rows: DatabaseRow[];
   visibleColumns: DatabaseColumn[];
   rowMenuId: number | null;
   setRowMenuId: (id: number | null) => void;
   getCellVal: (rowId: number, columnId: number) => string | null;
   editingCell: { rowId: number; columnId: number } | null;
+  relationTitles?: Map<string, string>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onEditCell: (rowId: number, columnId: number) => void;
   onCancelCellEdit: () => void;
@@ -177,7 +349,20 @@ function FragmentRow({
   onRequestDeleteRow?: (row: DatabaseRow) => void;
 }) {
   // ponytail: row-local so a failed save keeps the owning CellEditor open
-  const [cellSaveError, setCellSaveError] = useState<string | null>(null);
+  const [cellSaveError, setCellSaveError] = useState<{
+    columnId: number;
+    message: string;
+  } | null>(null);
+
+  // Clear stale per-cell errors when the underlying value changes externally
+  // (e.g. an undo restores a cell) so an error never sits next to restored data.
+  const rowCellSignature = visibleColumns
+    .map((col) => `${col.id}:${getCellVal(row.id, col.id)}`)
+    .join("|");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the row's cell values change externally (e.g. undo), even though only the setter is read.
+  useEffect(() => {
+    setCellSaveError(null);
+  }, [rowCellSignature]);
 
   return (
     <tr className="group border-b border-border transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated">
@@ -186,7 +371,7 @@ function FragmentRow({
           type="button"
           aria-label={`Open ${row.title}`}
           onClick={(event) => onOpenRow(row.id, event.currentTarget)}
-          className="w-full text-left font-medium text-text hover:text-accent"
+          className="block w-full truncate text-left font-medium text-text hover:text-accent"
         >
           {row.title || "Untitled"}
         </button>
@@ -207,35 +392,94 @@ function FragmentRow({
                   setCellSaveError(null);
                   try {
                     await onSaveCell(row.id, col.id, v);
-                  } catch {
-                    setCellSaveError("Could not save this value. Try again.");
+                  } catch (err) {
+                    setCellSaveError({
+                      columnId: col.id,
+                      message: "Could not save this value. Try again.",
+                    });
+                    // ponytail: rethrow so the editor's awaited commit
+                    // knows the save failed and does not move.
+                    throw err;
                   }
                 }}
                 onCancel={onCancelCellEdit}
+                onMove={(dir) => {
+                  const next = nextCell(dir, row, col, rows, visibleColumns);
+                  if (next) onEditCell(next.rowId, next.columnId);
+                }}
               />
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (col.column_type === "checkbox") {
-                    void onSaveCell(row.id, col.id, value === "1" ? "0" : "1");
-                  } else {
+            ) : col.column_type === "url" ? (
+              // biome-ignore lint/a11y/useSemanticElements: a native <button> cannot legally nest the <a> CellRenderer renders for URL values; the anchor already stops click propagation so following the link and opening the editor stay independent.
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label={`Edit ${col.name} for ${row.title || "Untitled row"}`}
+                onClick={() => onEditCell(row.id, col.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
                     onEditCell(row.id, col.id);
                   }
                 }}
-                className="w-full text-left"
+                className="block w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <CellRenderer
                   columnType={col.column_type}
                   config={col.config}
                   value={value}
                   showEmpty={false}
+                  relationTitles={relationTitles}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                role={
+                  col.column_type === "checkbox" ? "checkbox" : undefined
+                }
+                aria-checked={
+                  col.column_type === "checkbox" ? value === "1" : undefined
+                }
+                aria-label={
+                  col.column_type === "checkbox"
+                    ? `Toggle ${col.name} for ${row.title || "Untitled row"}`
+                    : `Edit ${col.name} for ${row.title || "Untitled row"}`
+                }
+                onClick={() => {
+                  if (col.column_type === "checkbox") {
+                    void (async () => {
+                      setCellSaveError(null);
+                      try {
+                        await onSaveCell(
+                          row.id,
+                          col.id,
+                          value === "1" ? "0" : "1",
+                        );
+                      } catch {
+                        setCellSaveError({
+                          columnId: col.id,
+                          message: "Could not save this value. Try again.",
+                        });
+                      }
+                    })();
+                  } else {
+                    onEditCell(row.id, col.id);
+                  }
+                }}
+                className={cn("w-full text-left", SINGLE_LINE_TYPES[col.column_type] && "block truncate")}
+              >
+                <CellRenderer
+                  columnType={col.column_type}
+                  config={col.config}
+                  value={value}
+                  showEmpty={false}
+                  relationTitles={relationTitles}
                 />
               </button>
             )}
-            {isEditingThis && cellSaveError && (
+            {cellSaveError?.columnId === col.id && (
               <p role="alert" className="mt-1 text-xs text-danger">
-                {cellSaveError}
+                {cellSaveError.message}
               </p>
             )}
           </td>
