@@ -27,6 +27,8 @@ export interface HomeViewProps {
   onOpenTask: (taskId: number) => void;
   onOpenTasks: () => void;
   onOpenGoal: (goalId: number) => void;
+  onOpenGoals: () => void;
+  onOpenNotes: () => void;
 }
 
 export function HomeView({
@@ -34,6 +36,8 @@ export function HomeView({
   onOpenTask,
   onOpenTasks,
   onOpenGoal,
+  onOpenGoals,
+  onOpenNotes,
 }: HomeViewProps) {
   const [todaysTasks, setTodaysTasks] = useState<Task[]>([]);
   const [overdueTasks, setOverdueTasks] = useState<Task[]>([]);
@@ -44,9 +48,6 @@ export function HomeView({
   const [taskActionError, setTaskActionError] = useState<string | null>(null);
   const updateFade = useUpdateFade();
   const [now, setNow] = useState(() => new Date());
-  const [goalPulseEmpty, setGoalPulseEmpty] = useState(false);
-  const [recentNotesEmpty, setRecentNotesEmpty] = useState(false);
-  const hasSecondaryContent = !(goalPulseEmpty && recentNotesEmpty);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(new Date()), 30_000);
@@ -173,7 +174,7 @@ export function HomeView({
 
       <div
         data-testid="home-grid"
-        className={`grid grid-cols-1 gap-8 ${hasSecondaryContent ? "desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]" : ""}`}
+        className="grid grid-cols-1 gap-8 desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]"
       >
         <div data-testid="home-primary" className="min-w-0 space-y-8">
           <IntentionLine />
@@ -381,22 +382,14 @@ export function HomeView({
           <ReminderIndicator onOpenTask={onOpenTask} />
         </div>
 
-        {hasSecondaryContent && (
-          <aside
-            data-testid="home-secondary"
-            className="min-w-0 space-y-8"
-            aria-label="Home supporting information"
-          >
-            <GoalPulse
-              onOpenGoal={onOpenGoal}
-              onEmpty={() => setGoalPulseEmpty(true)}
-            />
-            <RecentNotesCard
-              onOpenNote={onOpenNote}
-              onEmpty={() => setRecentNotesEmpty(true)}
-            />
-          </aside>
-        )}
+        <aside
+          data-testid="home-secondary"
+          className="min-w-0 space-y-8"
+          aria-label="Home supporting information"
+        >
+          <GoalPulse onOpenGoal={onOpenGoal} onOpenGoals={onOpenGoals} />
+          <RecentNotesCard onOpenNote={onOpenNote} onOpenNotes={onOpenNotes} />
+        </aside>
       </div>
     </PageContainer>
   );

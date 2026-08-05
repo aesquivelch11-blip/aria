@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { AppShell } from "./components/layout/AppShell";
 import { RouteSkeleton } from "./components/layout/RouteSkeleton";
 import { Sidebar, type ViewId } from "./components/layout/Sidebar";
@@ -9,6 +9,10 @@ import * as tasksRepo from "./db/repositories/tasks";
 import { applySavedHotkey } from "./lib/hotkey";
 import { requestNotificationPermission } from "./lib/notifications";
 import { startReminderScheduler } from "./lib/reminderScheduler";
+import {
+  type NavigationIntent,
+  viewForNavigationIntent,
+} from "./lib/navigation";
 import { AmbienceProvider } from "./stores/ambience";
 import { ThemeProvider } from "./stores/theme";
 import type { GoalSearchTarget } from "./views/GoalsView";
@@ -41,15 +45,8 @@ export default function App() {
     () => localStorage.getItem("aria-onboarded") === "true",
   );
   const [searchOpen, setSearchOpen] = useState(false);
-  const [pendingNoteId, setPendingNoteId] = useState<number | null>(null);
-  const [pendingTaskId, setPendingTaskId] = useState<number | null>(null);
-  const [pendingProjectId, setPendingProjectId] = useState<number | null>(null);
-  const [pendingGoalTarget, setPendingGoalTarget] =
-    useState<GoalSearchTarget | null>(null);
-  const [pendingDatabaseId, setPendingDatabaseId] = useState<number | null>(null);
-  const [pendingDatabaseRowId, setPendingDatabaseRowId] =
-    useState<number | null>(null);
-  const pendingHabitIdRef = useRef<number | null>(null);
+  const [navigationIntent, setNavigationIntent] =
+    useState<NavigationIntent | null>(null);
 
   useEffect(() => {
     if (!onboarded) return;
@@ -78,39 +75,43 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const onOpenNote = useCallback((noteId: number) => {
-    setPendingNoteId(noteId);
-    setActiveView("notes");
+  const navigateTo = useCallback((intent: NavigationIntent) => {
+    setNavigationIntent(intent);
+    setActiveView(viewForNavigationIntent(intent));
   }, []);
 
-  const onOpenTask = useCallback((taskId: number) => {
-    setPendingTaskId(taskId);
-    setActiveView("tasks");
+  const consumeNavigationIntent = useCallback(() => {
+    setNavigationIntent(null);
   }, []);
 
-  const onOpenGoal = useCallback((goalId: number) => {
-    setPendingGoalTarget({ type: "goal", id: goalId });
-    setActiveView("goals");
-  }, []);
-
-  const onOpenDatabase = useCallback((databaseId: number) => {
-    setPendingDatabaseId(databaseId);
-    setActiveView("databases");
-  }, []);
-
-  const onInitialNoteHandled = useCallback(() => {
-    setPendingNoteId(null);
-  }, []);
-
-  const onInitialTaskHandled = useCallback(() => setPendingTaskId(null), []);
-  const onInitialProjectHandled = useCallback(
-    () => setPendingProjectId(null),
-    [],
+  const onOpenNote = useCallback(
+    (noteId: number) => navigateTo({ type: "note", id: noteId }),
+    [navigateTo],
   );
-  const onInitialGoalTargetHandled = useCallback(
-    () => setPendingGoalTarget(null),
-    [],
+  const onOpenTask = useCallback(
+    (taskId: number) => navigateTo({ type: "task", id: taskId }),
+    [navigateTo],
   );
+  const onOpenGoal = useCallback(
+    (goalId: number) => navigateTo({ type: "goal", id: goalId }),
+    [navigateTo],
+  );
+
+  const pendingNoteId = navigationIntent?.type === "note" ? navigationIntent.id : null;
+  const pendingTaskId = navigationIntent?.type === "task" ? navigationIntent.id : null;
+  const pendingProjectId = navigationIntent?.type === "project" ? navigationIntent.id : null;
+  const pendingGoalTarget: GoalSearchTarget | null =
+    navigationIntent &&
+    (navigationIntent.type === "goal" ||
+      navigationIntent.type === "checkpoint" ||
+      navigationIntent.type === "mission")
+      ? { type: navigationIntent.type, id: navigationIntent.id }
+      : null;
+  const pendingDatabaseId =
+    navigationIntent?.type === "database" ? navigationIntent.id : null;
+  const pendingDatabaseRowId =
+    navigationIntent?.type === "database_row" ? navigationIntent.id : null;
+  const pendingHabitId = navigationIntent?.type === "habit" ? navigationIntent.id : null;
 
   if (!onboarded) {
     return (
@@ -132,34 +133,36 @@ export default function App() {
         onOpenTask={onOpenTask}
         onOpenTasks={() => setActiveView("tasks")}
         onOpenGoal={onOpenGoal}
+        onOpenGoals={() => setActiveView("goals")}
+        onOpenNotes={() => setActiveView("notes")}
       />
     ),
     goals: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
         <GoalsView
           initialTarget={pendingGoalTarget}
-          onInitialTargetHandled={onInitialGoalTargetHandled}
+          onInitialTargetHandled={consumeNavigationIntent}
         />
       </Suspense>
     ),
     projects: (
       <ProjectsView
         initialProjectId={pendingProjectId}
-        onInitialProjectHandled={onInitialProjectHandled}
+        onInitialProjectHandled={consumeNavigationIntent}
         onOpenNote={onOpenNote}
       />
     ),
     tasks: (
       <TasksView
         initialTaskId={pendingTaskId}
-        onInitialTaskHandled={onInitialTaskHandled}
+        onInitialTaskHandled={consumeNavigationIntent}
       />
     ),
     notes: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
         <NotesView
           initialNoteId={pendingNoteId}
-          onInitialNoteHandled={onInitialNoteHandled}
+          onInitialNoteHandled={consumeNavigationIntent}
         />
       </Suspense>
     ),
@@ -170,16 +173,19 @@ export default function App() {
     ),
     habits: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
-        <HabitsView pendingHabitIdRef={pendingHabitIdRef} />
+        <HabitsView
+          pendingHabitId={pendingHabitId}
+          onPendingHabitHandled={consumeNavigationIntent}
+        />
       </Suspense>
     ),
     databases: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
         <DatabasesView
           initialDatabaseId={pendingDatabaseId}
-          onInitialDatabaseHandled={() => setPendingDatabaseId(null)}
+          onInitialDatabaseHandled={consumeNavigationIntent}
           initialRowId={pendingDatabaseRowId}
-          onInitialRowHandled={() => setPendingDatabaseRowId(null)}
+          onInitialRowHandled={consumeNavigationIntent}
         />
       </Suspense>
     ),
@@ -207,31 +213,17 @@ export default function App() {
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
           onNavigate={(result: SearchResult) => {
-            if (result.entity_type === "task") {
-              setPendingTaskId(result.entity_id);
-              setActiveView("tasks");
-            } else if (result.entity_type === "note") {
-              setPendingNoteId(result.entity_id);
-              setActiveView("notes");
-            } else if (result.entity_type === "project") {
-              setPendingProjectId(result.entity_id);
-              setActiveView("projects");
-            } else if (result.entity_type === "database_row") {
-              setPendingDatabaseRowId(result.entity_id);
-              setActiveView("databases");
-            } else if (result.entity_type === "habit") {
-              pendingHabitIdRef.current = result.entity_id;
-              setActiveView("habits");
-            } else if (
+            if (
+              result.entity_type === "task" ||
+              result.entity_type === "note" ||
+              result.entity_type === "project" ||
+              result.entity_type === "database_row" ||
+              result.entity_type === "habit" ||
               result.entity_type === "goal" ||
               result.entity_type === "checkpoint" ||
               result.entity_type === "mission"
             ) {
-              setPendingGoalTarget({
-                type: result.entity_type as GoalSearchTarget["type"],
-                id: result.entity_id,
-              });
-              setActiveView("goals");
+              navigateTo({ type: result.entity_type, id: result.entity_id });
             }
           }}
         />

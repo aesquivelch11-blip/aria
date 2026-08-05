@@ -29,17 +29,39 @@ vi.mock("../components/home/IntentionLine", () => ({
   IntentionLine: () => <div>Focus field</div>,
 }));
 vi.mock("../components/home/GoalPulse", () => ({
-  GoalPulse: ({ onOpenGoal }: { onOpenGoal?: (id: number) => void }) => (
-    <button type="button" onClick={() => onOpenGoal?.(4)}>
-      Open mocked goal
-    </button>
+  GoalPulse: ({
+    onOpenGoal,
+    onOpenGoals,
+  }: {
+    onOpenGoal?: (id: number) => void;
+    onOpenGoals: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onOpenGoal?.(4)}>
+        Open mocked goal
+      </button>
+      <button type="button" onClick={onOpenGoals}>
+        Open Goals
+      </button>
+    </>
   ),
 }));
 vi.mock("../components/home/RecentNotesCard", () => ({
-  RecentNotesCard: ({ onOpenNote }: { onOpenNote: (id: number) => void }) => (
-    <button type="button" onClick={() => onOpenNote(9)}>
-      Open mocked note
-    </button>
+  RecentNotesCard: ({
+    onOpenNote,
+    onOpenNotes,
+  }: {
+    onOpenNote: (id: number) => void;
+    onOpenNotes: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onOpenNote(9)}>
+        Open mocked note
+      </button>
+      <button type="button" onClick={onOpenNotes}>
+        Open Notes
+      </button>
+    </>
   ),
 }));
 vi.mock("../components/goals/DailyCheckInCard", () => ({
@@ -141,6 +163,8 @@ function renderHome(
     onOpenTask: (id: number) => void;
     onOpenTasks: () => void;
     onOpenGoal: (id: number) => void;
+    onOpenGoals: () => void;
+    onOpenNotes: () => void;
   }> = {},
 ) {
   return render(
@@ -149,6 +173,8 @@ function renderHome(
       onOpenTask={overrides.onOpenTask ?? vi.fn()}
       onOpenTasks={overrides.onOpenTasks ?? vi.fn()}
       onOpenGoal={overrides.onOpenGoal ?? vi.fn()}
+      onOpenGoals={overrides.onOpenGoals ?? vi.fn()}
+      onOpenNotes={overrides.onOpenNotes ?? vi.fn()}
     />,
   );
 }
@@ -328,6 +354,19 @@ describe("HomeView", () => {
     expect(onOpenNote).toHaveBeenCalledWith(9);
   });
 
+  it("opens support workspaces from Home", async () => {
+    const onOpenGoals = vi.fn();
+    const onOpenNotes = vi.fn();
+    renderHome({ onOpenGoals, onOpenNotes });
+
+    await screen.findByRole("button", { name: "Open Goals" });
+    fireEvent.click(screen.getByRole("button", { name: "Open Goals" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Notes" }));
+
+    expect(onOpenGoals).toHaveBeenCalledOnce();
+    expect(onOpenNotes).toHaveBeenCalledOnce();
+  });
+
   it("uses the shared wide container and stable responsive composition", async () => {
     renderHome();
     const grid = await screen.findByTestId("home-grid");
@@ -340,7 +379,7 @@ describe("HomeView", () => {
       "Daily check-inCalendar Schedule plainOpen mocked reminder",
     );
     expect(screen.getByTestId("home-secondary")).toHaveTextContent(
-      "Open mocked goalOpen mocked note",
+      "Open mocked goalOpen GoalsOpen mocked noteOpen Notes",
     );
     expect(grid.closest(".max-w-7xl")).not.toBeNull();
     expect(grid.className).not.toMatch(/motion-.*-enter|motion-fade-in/);
@@ -401,6 +440,8 @@ describe("HomeView", () => {
         onOpenTask={vi.fn()}
         onOpenTasks={vi.fn()}
         onOpenGoal={vi.fn()}
+        onOpenGoals={vi.fn()}
+        onOpenNotes={vi.fn()}
       />,
     );
 
@@ -462,6 +503,8 @@ describe("HomeView with TodayHabits", () => {
         onOpenTask={vi.fn()}
         onOpenTasks={vi.fn()}
         onOpenGoal={vi.fn()}
+        onOpenGoals={vi.fn()}
+        onOpenNotes={vi.fn()}
       />,
     );
     await waitFor(() => {

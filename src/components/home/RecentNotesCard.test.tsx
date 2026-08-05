@@ -26,7 +26,7 @@ describe("RecentNotesCard", () => {
 
   it("reserves a status region while notes load", () => {
     vi.mocked(metaRepo.getMeta).mockReturnValue(new Promise(() => {}));
-    render(<RecentNotesCard onOpenNote={vi.fn()} />);
+    render(<RecentNotesCard onOpenNote={vi.fn()} onOpenNotes={vi.fn()} />);
     expect(screen.getByRole("status")).toHaveAccessibleName(
       "Loading recent notes",
     );
@@ -34,14 +34,18 @@ describe("RecentNotesCard", () => {
 
   it("honors the hidden preference without loading notes", async () => {
     vi.mocked(metaRepo.getMeta).mockResolvedValue("false");
-    const { container } = render(<RecentNotesCard onOpenNote={vi.fn()} />);
+    const { container } = render(
+      <RecentNotesCard onOpenNote={vi.fn()} onOpenNotes={vi.fn()} />,
+    );
     await waitFor(() => expect(container).toBeEmptyDOMElement());
     expect(notesRepo.getRecentNotes).not.toHaveBeenCalled();
   });
 
   it("opens the exact note and shows updated-date context", async () => {
     const onOpenNote = vi.fn();
-    render(<RecentNotesCard onOpenNote={onOpenNote} />);
+    render(
+      <RecentNotesCard onOpenNote={onOpenNote} onOpenNotes={vi.fn()} />,
+    );
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Open note Project ideas" }),
@@ -55,7 +59,7 @@ describe("RecentNotesCard", () => {
       .mockRejectedValueOnce(new Error("read failed"))
       .mockResolvedValueOnce([note]);
 
-    render(<RecentNotesCard onOpenNote={vi.fn()} />);
+    render(<RecentNotesCard onOpenNote={vi.fn()} onOpenNotes={vi.fn()} />);
     await screen.findByRole("button", { name: "Retry notes" });
     expect(screen.getByRole("status")).toHaveTextContent(
       "Couldn't load recent notes.",
@@ -65,5 +69,16 @@ describe("RecentNotesCard", () => {
     );
     expect(await screen.findByText("Project ideas")).toBeInTheDocument();
     expect(notesRepo.getRecentNotes).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers the Notes workspace when the visible list is empty", async () => {
+    const onOpenNotes = vi.fn();
+    vi.mocked(metaRepo.getMeta).mockResolvedValue("true");
+    vi.mocked(notesRepo.getRecentNotes).mockResolvedValue([]);
+
+    render(<RecentNotesCard onOpenNote={vi.fn()} onOpenNotes={onOpenNotes} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open Notes" }));
+    expect(onOpenNotes).toHaveBeenCalledOnce();
   });
 });

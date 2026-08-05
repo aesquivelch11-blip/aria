@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import * as metaRepo from "../../db/repositories/meta";
 import * as notesRepo from "../../db/repositories/notes";
 import type { Note } from "../../db/types";
+import { Button } from "../ui/Button";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Skeleton } from "../ui/Skeleton";
 
 interface RecentNotesCardProps {
   onOpenNote: (noteId: number) => void;
-  onEmpty?: () => void;
+  onOpenNotes: () => void;
 }
 
 function preview(markdown: string): string {
@@ -26,7 +27,7 @@ function updatedLabel(value: string): string {
   })}`;
 }
 
-export function RecentNotesCard({ onOpenNote, onEmpty }: RecentNotesCardProps) {
+export function RecentNotesCard({ onOpenNote, onOpenNotes }: RecentNotesCardProps) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [visible, setVisible] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -50,15 +51,6 @@ export function RecentNotesCard({ onOpenNote, onEmpty }: RecentNotesCardProps) {
   useEffect(() => {
     void load();
   }, [load]);
-
-  // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
-  // a setState no-op, and React strict-mode would fire twice anyway.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: onEmpty intentionally unlisted, see comment above.
-  useEffect(() => {
-    if (!loading && (!visible || notes.length === 0)) {
-      onEmpty?.();
-    }
-  }, [loading, visible, notes.length]);
 
   if (loading) {
     return (
@@ -91,7 +83,19 @@ export function RecentNotesCard({ onOpenNote, onEmpty }: RecentNotesCardProps) {
     );
   }
 
-  if (notes.length === 0) return null;
+  if (notes.length === 0) {
+    return (
+      <Card variant="plain">
+        <CardTitle>Recent Notes</CardTitle>
+        <p className="mb-2 text-sm text-text-secondary">
+          Keep a thought, decision, or reference close at hand.
+        </p>
+        <Button type="button" variant="ghost" onClick={onOpenNotes}>
+          Open Notes
+        </Button>
+      </Card>
+    );
+  }
 
   return (
     <Card variant="plain">

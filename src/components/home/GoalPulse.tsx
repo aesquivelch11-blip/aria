@@ -4,6 +4,7 @@ import * as bigGoalsRepo from "../../db/repositories/big_goals";
 import * as checkpointsRepo from "../../db/repositories/checkpoint_goals";
 import type { BigGoal, CheckpointGoal } from "../../db/types";
 import { useUpdateFade } from "../../lib/motion";
+import { Button } from "../ui/Button";
 import { Card, CardTitle } from "../ui/Card";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Skeleton } from "../ui/Skeleton";
@@ -14,10 +15,10 @@ interface GoalWithNext extends BigGoal {
 
 interface GoalPulseProps {
   onOpenGoal?: (goalId: number) => void;
-  onEmpty?: () => void;
+  onOpenGoals: () => void;
 }
 
-export function GoalPulse({ onOpenGoal, onEmpty }: GoalPulseProps) {
+export function GoalPulse({ onOpenGoal, onOpenGoals }: GoalPulseProps) {
   const [goals, setGoals] = useState<GoalWithNext[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,15 +48,6 @@ export function GoalPulse({ onOpenGoal, onEmpty }: GoalPulseProps) {
   useEffect(() => {
     void load();
   }, [load]);
-
-  // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
-  // a setState no-op, and React strict-mode would fire twice anyway.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: onEmpty intentionally unlisted, see comment above.
-  useEffect(() => {
-    if (!loading && !error && goals.length === 0) {
-      onEmpty?.();
-    }
-  }, [loading, error, goals.length]);
 
   if (loading) {
     return (
@@ -88,7 +80,19 @@ export function GoalPulse({ onOpenGoal, onEmpty }: GoalPulseProps) {
     );
   }
 
-  if (goals.length === 0) return null;
+  if (goals.length === 0) {
+    return (
+      <Card variant="plain">
+        <CardTitle>Goals</CardTitle>
+        <p className="mb-2 text-sm text-text-secondary">
+          Set a direction for the work that matters beyond today.
+        </p>
+        <Button type="button" variant="ghost" onClick={onOpenGoals}>
+          Open Goals
+        </Button>
+      </Card>
+    );
+  }
 
   return (
     <div className={updateFade} key="data">

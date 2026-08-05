@@ -38,13 +38,13 @@ describe("GoalPulse", () => {
     vi.mocked(bigGoalsRepo.getAllBigGoals).mockReturnValue(
       new Promise(() => {}),
     );
-    render(<GoalPulse />);
+    render(<GoalPulse onOpenGoals={vi.fn()} />);
     expect(screen.getByRole("status")).toHaveAccessibleName("Loading goals");
   });
 
   it("opens the exact goal and uses clear copy", async () => {
     const onOpenGoal = vi.fn();
-    render(<GoalPulse onOpenGoal={onOpenGoal} />);
+    render(<GoalPulse onOpenGoal={onOpenGoal} onOpenGoals={vi.fn()} />);
 
     fireEvent.click(
       await screen.findByRole("button", {
@@ -60,7 +60,7 @@ describe("GoalPulse", () => {
     vi.mocked(bigGoalsRepo.getAllBigGoals)
       .mockRejectedValueOnce(new Error("read failed"))
       .mockResolvedValueOnce([goal]);
-    render(<GoalPulse />);
+    render(<GoalPulse onOpenGoals={vi.fn()} />);
 
     await screen.findByRole("button", { name: "Retry goals" });
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -70,5 +70,15 @@ describe("GoalPulse", () => {
     expect(
       await screen.findByText("Build durable strength"),
     ).toBeInTheDocument();
+  });
+
+  it("offers the Goals workspace when no goals exist", async () => {
+    const onOpenGoals = vi.fn();
+    vi.mocked(bigGoalsRepo.getAllBigGoals).mockResolvedValue([]);
+
+    render(<GoalPulse onOpenGoals={onOpenGoals} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open Goals" }));
+    expect(onOpenGoals).toHaveBeenCalledOnce();
   });
 });
