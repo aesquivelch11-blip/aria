@@ -1,3 +1,5 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   type ReactNode,
   createContext,
@@ -24,6 +26,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("aria-theme", theme);
+    if (isTauri()) {
+      void getCurrentWindow().setTheme(theme).catch((error: unknown) => {
+        console.error("Failed to synchronize native window theme", error);
+      });
+    }
   }, [theme]);
 
   const toggleTheme = () =>
