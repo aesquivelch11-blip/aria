@@ -80,10 +80,10 @@ export function Sidebar({
           expanded ? "justify-start px-2" : "justify-center",
         )}
       >
-        <h1 className="font-serif text-2xl text-text">
+        <div className="font-serif text-2xl text-text" aria-label="Aria">
           {expanded ? <span>Aria</span> : <span aria-hidden="true">A</span>}
           {!expanded && <span className="sr-only">Aria</span>}
-        </h1>
+        </div>
       </div>
 
       <button

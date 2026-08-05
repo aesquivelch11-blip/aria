@@ -4,7 +4,7 @@ import { AmbienceProvider } from "../../stores/ambience";
 import { Sidebar } from "./Sidebar";
 
 vi.mock("../ui/ThemeToggle", () => ({
-  ThemeToggle: () => <button aria-label="Toggle theme">Theme</button>,
+  ThemeToggle: () => <button type="button" aria-label="Toggle theme">Theme</button>,
 }));
 
 describe("Sidebar", () => {
@@ -35,6 +35,16 @@ describe("Sidebar", () => {
     for (const name of buttons) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+  });
+
+  it("exposes the Aria brand without owning the page heading", () => {
+    render(
+      <AmbienceProvider>
+        <Sidebar activeView="home" onNavigate={vi.fn()} />
+      </AmbienceProvider>,
+    );
+    expect(screen.queryByRole("heading", { level: 1, name: "Aria" })).not.toBeInTheDocument();
+    expect(screen.getByText("Aria")).toBeInTheDocument();
   });
 
   it("shows toggle button with aria-expanded=false; clicking it toggles labels and persists expanded=true", () => {
@@ -102,9 +112,9 @@ describe("Sidebar", () => {
     const labels = nav.querySelectorAll(".motion-sidebar-label");
 
     // All labels must be visually hidden when collapsed
-    labels.forEach((label) => {
+    for (const label of labels) {
       expect((label as HTMLElement).style.display).toBe("none");
-    });
+    }
   });
 
   it("toggles rain ambience", () => {

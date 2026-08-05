@@ -99,9 +99,12 @@ vi.mock("../components/home/QuickTaskInput", () => ({
   QuickTaskInput: ({
     onCreated,
   }: { onCreated: () => void | Promise<void> }) => (
-    <button type="button" onClick={() => void onCreated()}>
-      Simulate quick task
-    </button>
+    <div>
+      Quick task input
+      <button type="button" onClick={() => void onCreated()}>
+        Simulate quick task
+      </button>
+    </div>
   ),
 }));
 
@@ -183,14 +186,32 @@ describe("HomeView", () => {
       .mockResolvedValueOnce([todayTask]);
     renderHome();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    await screen.findByRole("button", { name: "Retry tasks" });
+    expect(screen.getByRole("status")).toHaveTextContent(
       "Couldn't load today's tasks.",
     );
     expect(screen.getByText("Daily check-in")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry tasks" }));
     expect(
       await screen.findByText("Write implementation plan"),
     ).toBeInTheDocument();
+  });
+
+  it("keeps task capture and timeline controls available after an initial task read failure", async () => {
+    vi.mocked(tasksRepo.getTodaysTasks).mockRejectedValue(new Error("read failed"));
+    vi.mocked(tasksRepo.getOverdueTasks).mockRejectedValue(new Error("read failed"));
+    vi.mocked(tasksRepo.getTomorrowsTasks).mockRejectedValue(new Error("read failed"));
+
+    renderHome();
+
+    await screen.findByRole("button", { name: "Retry tasks" });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Couldn't load today's tasks.",
+    );
+    expect(screen.getByRole("tab", { name: "Today" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tomorrow" })).toBeInTheDocument();
+    expect(screen.getByText("Quick task input")).toBeInTheDocument();
+    expect(screen.queryByText("A clear day")).not.toBeInTheDocument();
   });
 
   it("makes overdue work the lead action and keeps its due context", async () => {
@@ -200,9 +221,15 @@ describe("HomeView", () => {
     const lead = await screen.findByTestId("home-task-lead");
     expect(lead).toHaveTextContent("Pay electricity bill");
     expect(lead).toHaveTextContent("due-visible");
-    expect(screen.getByText("Overdue — start here")).toHaveClass(
+    expect(screen.getByText("Overdue. Start here.")).toHaveClass(
       "text-warning",
     );
+  });
+
+  it("uses plain overdue copy without an em dash", async () => {
+    vi.mocked(tasksRepo.getOverdueTasks).mockResolvedValue([overdueTask]);
+    renderHome();
+    expect(await screen.findByText("Overdue. Start here.")).toBeInTheDocument();
   });
 
   it("completes locally without replacing the dashboard with skeletons", async () => {
@@ -350,6 +377,13 @@ describe("HomeView", () => {
     expect(screen.getByText("Saturday, July 18")).toBeInTheDocument();
   });
 
+  it("uses the greeting as Home's page heading", async () => {
+    renderHome();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      /Good (morning|afternoon|evening|night)/,
+    );
+  });
+
   it("renders Today/Tomorrow segmented toggle and switches view when clicked", async () => {
     const mockToday = [
       { id: 1, title: "Today task", completed: 0 },
@@ -387,6 +421,29 @@ describe("HomeView", () => {
       expect(screen.getByText("Tomorrow task")).toBeInTheDocument();
       expect(tomorrowTab).toHaveAttribute("aria-selected", "true");
     });
+  });
+
+  it("connects Today and Tomorrow tabs to a labelled task panel and supports arrow keys", async () => {
+    renderHome();
+    const today = await screen.findByRole("tab", { name: "Today" });
+    const tomorrow = screen.getByRole("tab", { name: "Tomorrow" });
+    const panel = screen.getByRole("tabpanel");
+
+    expect(today).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", today.id);
+    expect(today).toHaveAttribute("tabindex", "0");
+    expect(tomorrow).toHaveAttribute("tabindex", "-1");
+
+    fireEvent.keyDown(today, { key: "ArrowRight" });
+    await waitFor(() => expect(tomorrow).toHaveAttribute("aria-selected", "true"));
+    expect(tomorrow).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      tomorrow.id,
+    );
+
+    fireEvent.keyDown(tomorrow, { key: "ArrowLeft" });
+    await waitFor(() => expect(today).toHaveAttribute("aria-selected", "true"));
   });
 });
 

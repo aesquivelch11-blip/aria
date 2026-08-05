@@ -1,5 +1,5 @@
 import { CheckSquare } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useState } from "react";
 import { CalendarEventList } from "../components/calendar/CalendarEventList";
 import { DailyCheckInCard } from "../components/goals/DailyCheckInCard";
 import { GoalPulse } from "../components/home/GoalPulse";
@@ -19,6 +19,7 @@ import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
 import { addLocalDays, formatLocalDateKey } from "../lib/dateTime";
 import { useUpdateFade } from "../lib/motion";
+import { useTaskCompletion } from "../lib/useTaskCompletion";
 import { formatDate, getGreeting } from "../lib/utils";
 
 export interface HomeViewProps {
@@ -41,10 +42,6 @@ export function HomeView({
   const [tasksLoading, setTasksLoading] = useState(true);
   const [tasksError, setTasksError] = useState<string | null>(null);
   const [taskActionError, setTaskActionError] = useState<string | null>(null);
-  const [pendingTaskIds, setPendingTaskIds] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const completionTimersRef = useRef<Map<number, number>>(new Map());
   const updateFade = useUpdateFade();
   const [now, setNow] = useState(() => new Date());
   const [goalPulseEmpty, setGoalPulseEmpty] = useState(false);
@@ -79,66 +76,32 @@ export function HomeView({
     void loadTasks(true);
   }, [loadTasks]);
 
-  useEffect(() => {
-    const timers = completionTimersRef.current;
-    return () => {
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
-  const markTaskCompleted = (id: number, completed: 0 | 1) => {
-    const completedAt = completed === 1 ? new Date().toISOString() : null;
-    for (const setTasks of [
-      setTodaysTasks,
-      setOverdueTasks,
-      setTomorrowsTasks,
-    ]) {
-      setTasks((current) =>
-        current.map((task) =>
-          task.id === id
-            ? { ...task, completed, completed_at: completedAt }
-            : task,
-        ),
+  const { pendingTaskIds, toggleTask } = useTaskCompletion({
+    allowUncomplete: false,
+    updateTasks: (update) => {
+      setTodaysTasks(update);
+      setOverdueTasks(update);
+      setTomorrowsTasks(update);
+    },
+    onSettled: (id) => {
+      setTodaysTasks((current) => current.filter((item) => item.id !== id));
+      setOverdueTasks((current) => current.filter((item) => item.id !== id));
+      setTomorrowsTasks((current) =>
+        current.filter((item) => item.id !== id),
       );
-    }
-  };
+    },
+    onError: (task) => {
+      setTaskActionError(`Couldn't update ${task.title}. Try again.`);
+    },
+  });
 
-  const handleToggleComplete = async (id: number) => {
+  const handleToggleComplete = (id: number) => {
     const task = [...overdueTasks, ...todaysTasks, ...tomorrowsTasks].find(
       (candidate) => candidate.id === id,
     );
-    if (!task || task.completed === 1 || pendingTaskIds.has(id)) return;
-
+    if (!task) return;
     setTaskActionError(null);
-    setPendingTaskIds((current) => new Set(current).add(id));
-    markTaskCompleted(id, 1);
-
-    try {
-      await tasksRepo.completeTask(id);
-      const timer = window.setTimeout(() => {
-        setTodaysTasks((current) => current.filter((item) => item.id !== id));
-        setOverdueTasks((current) => current.filter((item) => item.id !== id));
-        setTomorrowsTasks((current) =>
-          current.filter((item) => item.id !== id),
-        );
-        setPendingTaskIds((current) => {
-          const next = new Set(current);
-          next.delete(id);
-          return next;
-        });
-        completionTimersRef.current.delete(id);
-      }, 220);
-      completionTimersRef.current.set(id, timer);
-    } catch {
-      markTaskCompleted(id, 0);
-      setPendingTaskIds((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
-      setTaskActionError(`Couldn't update ${task.title}. Try again.`);
-    }
+    void toggleTask(task);
   };
 
   const isTodayTab = activeTab === "today";
@@ -181,15 +144,31 @@ export function HomeView({
     />
   );
 
+  const taskPanelId = "home-task-panel";
+  const taskTabId = (tab: "today" | "tomorrow") => `home-task-tab-${tab}`;
+
+  const selectTaskTab = (tab: "today" | "tomorrow") => {
+    setActiveTab(tab);
+    window.requestAnimationFrame(() => {
+      document.getElementById(taskTabId(tab))?.focus();
+    });
+  };
+
+  const handleTaskTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    selectTaskTab(activeTab === "today" ? "tomorrow" : "today");
+  };
+
   return (
     <PageContainer width="wide">
       <header className="pt-2">
         <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
           {formatDate(now)}
         </p>
-        <h2 className="mt-1 font-serif text-4xl text-text">
+        <h1 className="mt-1 font-serif text-4xl text-text">
           {getGreeting(now)}
-        </h2>
+        </h1>
       </header>
 
       <div
@@ -202,13 +181,6 @@ export function HomeView({
             <output className="block" aria-label="Loading Home tasks">
               <SkeletonCard />
             </output>
-          ) : tasksError && totalTaskCount === 0 ? (
-            <Card variant="elevated">
-              <LoadErrorNotice
-                message={tasksError}
-                onRetry={() => void loadTasks(true)}
-              />
-            </Card>
           ) : (
             <Card variant="elevated" data-testid="home-task-surface">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -221,10 +193,14 @@ export function HomeView({
                       className="inline-flex items-center rounded-full bg-surface-elevated border border-border p-0.5"
                     >
                       <button
+                        id={taskTabId("today")}
                         type="button"
                         role="tab"
                         aria-selected={activeTab === "today"}
-                        onClick={() => setActiveTab("today")}
+                        aria-controls={taskPanelId}
+                        tabIndex={activeTab === "today" ? 0 : -1}
+                        onClick={() => selectTaskTab("today")}
+                        onKeyDown={handleTaskTabKeyDown}
                         className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-[var(--motion-duration-base)] ${
                           activeTab === "today"
                             ? "bg-surface text-text shadow-lift"
@@ -234,10 +210,14 @@ export function HomeView({
                         Today
                       </button>
                       <button
+                        id={taskTabId("tomorrow")}
                         type="button"
                         role="tab"
                         aria-selected={activeTab === "tomorrow"}
-                        onClick={() => setActiveTab("tomorrow")}
+                        aria-controls={taskPanelId}
+                        tabIndex={activeTab === "tomorrow" ? 0 : -1}
+                        onClick={() => selectTaskTab("tomorrow")}
+                        onKeyDown={handleTaskTabKeyDown}
                         className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-[var(--motion-duration-base)] ${
                           activeTab === "tomorrow"
                             ? "bg-surface text-text shadow-lift"
@@ -266,19 +246,12 @@ export function HomeView({
               </div>
 
               {tasksError && (
-                <div
-                  className="motion-fade-in mb-3 flex flex-wrap items-center justify-between gap-2"
-                  role="alert"
-                >
-                  <p className="text-sm text-danger">{tasksError}</p>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void loadTasks()}
-                  >
-                    Retry
-                  </Button>
-                </div>
+                <LoadErrorNotice
+                  message={tasksError}
+                  onRetry={() => void loadTasks(true)}
+                  retryLabel="Retry tasks"
+                  announce="polite"
+                />
               )}
               {taskActionError && (
                 <p role="alert" className="motion-fade-in mb-3 text-sm text-danger">
@@ -287,6 +260,9 @@ export function HomeView({
               )}
 
               <div
+                id={taskPanelId}
+                role="tabpanel"
+                aria-labelledby={taskTabId(activeTab)}
                 key={activeTab}
                 className={updateFade}
               >
@@ -308,7 +284,7 @@ export function HomeView({
                         {isTodayTab &&
                         leadTask.due_date &&
                         leadTask.due_date < formatLocalDateKey(now)
-                          ? "Overdue — start here"
+                          ? "Overdue. Start here."
                           : "Start here"}
                       </p>
                       {renderTask(leadTask, isTodayTab)}
@@ -360,7 +336,7 @@ export function HomeView({
                       </Button>
                     )}
                   </div>
-                ) : (
+                ) : tasksError ? null : (
                   <EmptyState
                     icon={CheckSquare}
                     title={
