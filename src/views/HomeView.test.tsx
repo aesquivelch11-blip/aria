@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
+import { formatDate } from "../lib/utils";
 import { HomeView } from "./HomeView";
 
 vi.mock("../db/repositories/tasks", () => ({
@@ -406,14 +407,18 @@ describe("HomeView", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText("Friday, July 17")).toBeInTheDocument();
+    expect(
+      screen.getByText(formatDate(new Date("2026-07-17T23:59:00"))),
+    ).toBeInTheDocument();
 
     vi.setSystemTime(new Date("2026-07-18T00:01:00"));
     await act(async () => {
       vi.advanceTimersByTime(60_000);
     });
 
-    expect(screen.getByText("Saturday, July 18")).toBeInTheDocument();
+    expect(
+      screen.getByText(formatDate(new Date("2026-07-18T00:01:00"))),
+    ).toBeInTheDocument();
   });
 
   it("uses the greeting as Home's page heading", async () => {

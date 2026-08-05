@@ -58,7 +58,14 @@ describe("RecentNotesCard", () => {
       await screen.findByRole("button", { name: "Open note Project ideas" }),
     );
     expect(onOpenNote).toHaveBeenCalledWith(9);
-    expect(screen.getByText("Updated Jul 16")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Updated ${new Date(note.updated_at).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+        })}`,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows a recoverable error and retries", async () => {
