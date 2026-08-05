@@ -1,8 +1,14 @@
 import { MoreHorizontal, Plus, Table2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyDatabaseView, parseDatabaseViewConfig } from "../../lib/databaseViews";
+import {
+  applyDatabaseView,
+  decodeRelationRefs,
+  parseDatabaseViewConfig,
+} from "../../lib/databaseViews";
 import * as repo from "../../db/repositories/databases";
+import { getSearchResultsForRefs } from "../../db/repositories/search";
 import type {
+  ColumnType,
   Database,
   DatabaseCell,
   DatabaseColumn,
@@ -11,6 +17,8 @@ import type {
   DatabaseView,
   DatabaseViewConfig,
   DatabaseViewType,
+  RelationRef,
+  SelectOption,
 } from "../../db/types";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
@@ -18,8 +26,9 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { IconButton } from "../ui/IconButton";
 import { InlineForm } from "../ui/InlineForm";
-import { InputField, SelectInput, TextInput } from "../ui/InputField";
+import { InputField, SelectInput, TextArea, TextInput } from "../ui/InputField";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
+import { Notice } from "../ui/Notice";
 import { getIconComponent } from "./IconPicker";
 import { DatabaseCanvas } from "./DatabaseCanvas";
 import { DatabaseRecordPanel } from "./DatabaseRecordPanel";
@@ -40,6 +49,39 @@ const EMPTY_CONFIG: DatabaseViewConfig = {
   groupByColumnId: null,
 };
 
+// ponytail: nested catch so a failed title lookup falls back to the
+// "task #4" format instead of failing the whole database load.
+async function resolveRelationTitles(
+  columns: DatabaseColumn[],
+  cells: Map<number, DatabaseCell[]>,
+): Promise<Map<string, string>> {
+  const relationColumnIds = new Set(
+    columns.filter((c) => c.column_type === "relation").map((c) => c.id),
+  );
+  if (relationColumnIds.size === 0) return new Map();
+  const refs: RelationRef[] = [];
+  for (const rowCells of cells.values()) {
+    for (const cell of rowCells) {
+      if (!relationColumnIds.has(cell.column_id)) continue;
+      refs.push(...decodeRelationRefs(cell.value));
+    }
+  }
+  const unique = Array.from(
+    new Map(
+      refs.map((r) => [`${r.entity_type}:${r.entity_id}`, r]),
+    ).values(),
+  );
+  if (unique.length === 0) return new Map();
+  try {
+    const resolved = await getSearchResultsForRefs(unique);
+    return new Map(
+      resolved.map((r) => [`${r.entity_type}:${r.entity_id}`, r.title]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 export function DatabaseWorkspace({
   databaseId,
   onBack,
@@ -55,6 +97,15 @@ export function DatabaseWorkspace({
   const [views, setViews] = useState<DatabaseView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [relationTitles, setRelationTitles] = useState<Map<string, string>>(
+    new Map(),
+  );
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [lastCellEdit, setLastCellEdit] = useState<{
+    rowId: number;
+    columnId: number;
+    previousValue: string | null;
+  } | null>(null);
 
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
   const [config, setConfig] = useState<DatabaseViewConfig>(EMPTY_CONFIG);
@@ -110,8 +161,8 @@ export function DatabaseWorkspace({
         setColumns(cols);
         setRows(loadedRows);
         setCellsMap(cells);
+        setRelationTitles(await resolveRelationTitles(cols, cells));
         setViews(viewList);
-        setQuery("");
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Failed to load database",
@@ -172,71 +223,107 @@ export function DatabaseWorkspace({
 
   // ── View mutations ────────────────────────────────────────────────────
 
+  // ponytail: `rethrow` is only for handlers whose callers already surface
+  // the rejection inline (per-cell error, record-panel autosave); everyone
+  // else swallows so fire-and-forget onClick callers never see a rejection.
+  async function wrapMutation<T>(
+    fn: () => Promise<T>,
+    rethrow = false,
+  ): Promise<T> {
+    setMutationError(null);
+    try {
+      return await fn();
+    } catch (err) {
+      setMutationError(
+        err instanceof Error ? err.message : "Something went wrong",
+      );
+      if (rethrow) throw err;
+      // ponytail: all non-rethrow callers return void; handleBoardAddRow
+      // stays verbatim for its sentinel return.
+      return undefined as T;
+    }
+  }
+
   async function handleUpdateViewConfig(next: DatabaseViewConfig) {
     if (!activeView) return;
-    await repo.updateView(activeView.id, { config: JSON.stringify(next) });
-    setConfig(next);
-    setViews(await repo.getViews(databaseId));
+    await wrapMutation(async () => {
+      await repo.updateView(activeView.id, { config: JSON.stringify(next) });
+      setConfig(next);
+      setViews(await repo.getViews(databaseId));
+    });
   }
 
   async function handleCreateView(name: string, type: DatabaseViewType) {
-    const next: DatabaseViewConfig = {
-      visibleColumnIds: columns.map((c) => c.id),
-      sort: [],
-      filters: [],
-      groupByColumnId:
-        type === "board"
-          ? (columns.find(
-              (c) =>
-                c.column_type === "select" || c.column_type === "multi_select",
-            )?.id ?? null)
-          : null,
-    };
-    const id = await repo.createView({
-      database_id: databaseId,
-      name,
-      view_type: type,
-      config: JSON.stringify(next),
+    await wrapMutation(async () => {
+      const next: DatabaseViewConfig = {
+        visibleColumnIds: columns.map((c) => c.id),
+        sort: [],
+        filters: [],
+        groupByColumnId:
+          type === "board"
+            ? (columns.find(
+                (c) =>
+                  c.column_type === "select" ||
+                  c.column_type === "multi_select",
+              )?.id ?? null)
+            : null,
+      };
+      const id = await repo.createView({
+        database_id: databaseId,
+        name,
+        view_type: type,
+        config: JSON.stringify(next),
+      });
+      const fresh = await repo.getViews(databaseId);
+      setViews(fresh);
+      setActiveViewId(id);
     });
-    const fresh = await repo.getViews(databaseId);
-    setViews(fresh);
-    setActiveViewId(id);
   }
 
   async function handleDuplicateView(viewId: number) {
-    const newId = await repo.duplicateView(viewId);
-    const fresh = await repo.getViews(databaseId);
-    setViews(fresh);
-    setActiveViewId(newId);
+    await wrapMutation(async () => {
+      const newId = await repo.duplicateView(viewId);
+      const fresh = await repo.getViews(databaseId);
+      setViews(fresh);
+      setActiveViewId(newId);
+    });
   }
 
   async function handleDeleteView(view: DatabaseView) {
     if (view.is_system === 1) return;
-    await repo.deleteView(view.id);
-    const fresh = await repo.getViews(databaseId);
-    setViews(fresh);
-    setActiveViewId(null);
+    await wrapMutation(async () => {
+      await repo.deleteView(view.id);
+      const fresh = await repo.getViews(databaseId);
+      setViews(fresh);
+      setActiveViewId(null);
+    });
   }
 
   async function handleSetDefaultView(viewId: number) {
-    await repo.setDefaultView(databaseId, viewId);
-    setViews(await repo.getViews(databaseId));
+    await wrapMutation(async () => {
+      await repo.setDefaultView(databaseId, viewId);
+      setViews(await repo.getViews(databaseId));
+    });
   }
 
   async function handleRenameViewCommit(name: string) {
     if (!renamingView) return;
-    await repo.updateView(renamingView.id, { name });
-    setRenamingView(null);
-    setViews(await repo.getViews(databaseId));
+    await wrapMutation(async () => {
+      await repo.updateView(renamingView.id, { name });
+      setRenamingView(null);
+      setViews(await repo.getViews(databaseId));
+    });
   }
 
   // ── Row + cell mutations ──────────────────────────────────────────────
 
   async function handleAddRow() {
-    const id = await repo.createRow(databaseId);
-    await loadData({ silent: true });
-    setRecordTrigger(null);
-    setActiveRowId(id);
+    await wrapMutation(async () => {
+      const id = await repo.createRow(databaseId);
+      await loadData({ silent: true });
+      setRecordTrigger(null);
+      setActiveRowId(id);
+    });
   }
 
   function handleOpenRow(rowId: number, trigger: HTMLElement) {
@@ -245,11 +332,13 @@ export function DatabaseWorkspace({
   }
 
   async function handleUpdateRow(rowId: number, patch: DatabaseRowPatch) {
-    await repo.updateRow(rowId, patch);
-    // Update local rows so table reflects changes without full reload
-    setRows((prev) =>
-      prev.map((r) => (r.id === rowId ? { ...r, ...patch } : r)),
-    );
+    await wrapMutation(async () => {
+      await repo.updateRow(rowId, patch);
+      // Update local rows so table reflects changes without full reload
+      setRows((prev) =>
+        prev.map((r) => (r.id === rowId ? { ...r, ...patch } : r)),
+      );
+    }, true);
   }
 
   async function handleUpdateCell(
@@ -257,19 +346,23 @@ export function DatabaseWorkspace({
     columnId: number,
     value: string | null,
   ) {
-    await repo.upsertCell(rowId, columnId, value);
-    const freshCells = await repo.getCells(rowId);
-    setCellsMap((prev) => {
-      const next = new Map(prev);
-      next.set(rowId, freshCells);
-      return next;
+    await wrapMutation(async () => {
+      await repo.upsertCell(rowId, columnId, value);
+      const freshCells = await repo.getCells(rowId);
+      setCellsMap((prev) => {
+        const next = new Map(prev);
+        next.set(rowId, freshCells);
+        return next;
+      });
     });
   }
 
   async function handleDuplicateActiveRow(rowId: number) {
-    const newId = await repo.duplicateRow(rowId);
-    await loadData({ silent: true });
-    setActiveRowId(newId);
+    await wrapMutation(async () => {
+      const newId = await repo.duplicateRow(rowId);
+      await loadData({ silent: true });
+      setActiveRowId(newId);
+    });
   }
 
   function handleRequestDeleteRow(row: DatabaseRow) {
@@ -278,24 +371,30 @@ export function DatabaseWorkspace({
 
   async function handleConfirmDeleteRow() {
     if (!rowDeleteTarget) return;
-    await repo.deleteRow(rowDeleteTarget.id);
-    setRowDeleteTarget(null);
-    setActiveRowId(null);
-    await loadData({ silent: true });
+    await wrapMutation(async () => {
+      await repo.deleteRow(rowDeleteTarget.id);
+      setRowDeleteTarget(null);
+      setActiveRowId(null);
+      await loadData({ silent: true });
+    });
   }
 
-  async function handleBoardAddRow(groupId: string) {
-    const rowId = await repo.createRow(databaseId);
-    if (groupId !== "__uncategorized__" && config.groupByColumnId != null) {
-      await repo.upsertCell(rowId, config.groupByColumnId, groupId);
-    }
-    await loadData({ silent: true });
-    return rowId;
+  async function handleBoardAddRow(groupId: string): Promise<number | undefined> {
+    return wrapMutation(async () => {
+      const rowId = await repo.createRow(databaseId);
+      if (groupId !== "__uncategorized__" && config.groupByColumnId != null) {
+        await repo.upsertCell(rowId, config.groupByColumnId, groupId);
+      }
+      await loadData({ silent: true });
+      return rowId;
+    });
   }
 
   async function handleDuplicateRow(rowId: number) {
-    await repo.duplicateRow(rowId);
-    await loadData({ silent: true });
+    await wrapMutation(async () => {
+      await repo.duplicateRow(rowId);
+      await loadData({ silent: true });
+    });
   }
 
   async function handleCellSave(
@@ -303,19 +402,40 @@ export function DatabaseWorkspace({
     columnId: number,
     value: string | null,
   ) {
-    await repo.upsertCell(rowId, columnId, value);
-    setEditingCell(null);
-    await loadData({ silent: true });
+    const previousValue =
+      cellsMap
+        .get(rowId)
+        ?.find((c) => c.column_id === columnId)?.value ?? null;
+    await wrapMutation(async () => {
+      await repo.upsertCell(rowId, columnId, value);
+      setEditingCell(null);
+      await loadData({ silent: true });
+      setLastCellEdit({ rowId, columnId, previousValue });
+    }, true);
+  }
+
+  async function handleUndoCellEdit() {
+    if (!lastCellEdit) return;
+    const { rowId, columnId, previousValue } = lastCellEdit;
+    await wrapMutation(async () => {
+      await repo.upsertCell(rowId, columnId, previousValue);
+      setLastCellEdit(null);
+      await loadData({ silent: true });
+    });
   }
 
   // Open a deep-linked row after the first page load
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const onInitialRowHandledRef = useRef(onInitialRowHandled);
+  onInitialRowHandledRef.current = onInitialRowHandled;
   useEffect(() => {
     if (initialRowId == null || initialRowHandledRef.current) return;
     if (loading) return;
     initialRowHandledRef.current = true;
     let cancelled = false;
     void (async () => {
-      let row = rows.find((r) => r.id === initialRowId) ?? null;
+      let row = rowsRef.current.find((r) => r.id === initialRowId) ?? null;
       if (!row) {
         const fetched = await repo.getRow(initialRowId);
         if (fetched && !cancelled) {
@@ -340,13 +460,14 @@ export function DatabaseWorkspace({
       } else {
         setInitialRowError(true);
       }
-      onInitialRowHandled?.();
+      onInitialRowHandledRef.current?.();
     })();
     return () => {
       cancelled = true;
     };
-    // ponytail: runs once per initialRowId via ref guard
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // ponytail: runs once per initialRowId via ref guard; rows and
+    // onInitialRowHandled are read through latest-refs so dep changes never
+    // cancel an in-flight deep-link fetch.
   }, [loading, initialRowId]);
 
   // ── Column mutations ──────────────────────────────────────────────────
@@ -356,39 +477,49 @@ export function DatabaseWorkspace({
     setShowAddColumn(true);
   }
 
-  async function handleAddColumn(name: string, columnType: string) {
-    await repo.createColumn({
-      database_id: databaseId,
-      name,
-      column_type: columnType as DatabaseColumn["column_type"],
-      config:
-        columnType === "relation"
-          ? JSON.stringify({
-              targets: [
-                "note",
-                "task",
-                "project",
-                "goal",
-                "checkpoint",
-                "mission",
-              ],
-            })
-          : "{}",
+  async function handleAddColumn(
+    name: string,
+    columnType: string,
+    config: string,
+  ) {
+    await wrapMutation(async () => {
+      await repo.createColumn({
+        database_id: databaseId,
+        name,
+        column_type: columnType as DatabaseColumn["column_type"],
+        config:
+          columnType === "relation"
+            ? JSON.stringify({
+                targets: [
+                  "note",
+                  "task",
+                  "project",
+                  "goal",
+                  "checkpoint",
+                  "mission",
+                ],
+              })
+            : config,
+      });
+      setShowAddColumn(false);
+      await loadData({ silent: true });
     });
-    setShowAddColumn(false);
-    await loadData({ silent: true });
   }
 
   async function handleRenameColumn(columnId: number, name: string) {
-    await repo.updateColumn(columnId, { name });
-    await loadData({ silent: true });
+    await wrapMutation(async () => {
+      await repo.updateColumn(columnId, { name });
+      await loadData({ silent: true });
+    });
   }
 
   async function handleDeleteColumn(column: DatabaseColumn) {
-    await repo.deleteCellsForColumn(column.id);
-    await repo.deleteColumn(column.id);
-    setDeletingColumn(null);
-    await loadData({ silent: true });
+    await wrapMutation(async () => {
+      await repo.deleteCellsForColumn(column.id);
+      await repo.deleteColumn(column.id);
+      setDeletingColumn(null);
+      await loadData({ silent: true });
+    });
   }
 
   async function handleMoveColumn(columnId: number, direction: -1 | 1) {
@@ -398,11 +529,20 @@ export function DatabaseWorkspace({
     if (targetIdx < 0 || targetIdx >= columns.length) return;
     const newOrder = [...columns];
     [newOrder[idx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[idx]];
-    await repo.reorderColumns(
-      databaseId,
-      newOrder.map((c) => c.id),
-    );
-    await loadData({ silent: true });
+    await wrapMutation(async () => {
+      await repo.reorderColumns(
+        databaseId,
+        newOrder.map((c) => c.id),
+      );
+      await loadData({ silent: true });
+    });
+  }
+
+  async function handleReorderColumns(orderedColumnIds: number[]) {
+    await wrapMutation(async () => {
+      await repo.reorderColumns(databaseId, orderedColumnIds);
+      await loadData({ silent: true });
+    });
   }
 
   async function handleTypeChange(columnId: number, newType: string) {
@@ -426,30 +566,38 @@ export function DatabaseWorkspace({
         column_type: newType as DatabaseColumn["column_type"],
       });
     } else {
-      await repo.updateColumn(columnId, {
-        column_type: newType as DatabaseColumn["column_type"],
+      await wrapMutation(async () => {
+        await repo.updateColumn(columnId, {
+          column_type: newType as DatabaseColumn["column_type"],
+        });
+        await loadData({ silent: true });
       });
-      await loadData({ silent: true });
     }
   }
 
   async function confirmTypeChange() {
     if (!changingTypeCol) return;
-    await repo.updateColumn(changingTypeCol.id, {
-      column_type: changingTypeCol.column_type,
+    await wrapMutation(async () => {
+      await repo.updateColumn(changingTypeCol.id, {
+        column_type: changingTypeCol.column_type,
+      });
+      setChangingTypeCol(null);
+      await loadData({ silent: true });
     });
-    setChangingTypeCol(null);
-    await loadData({ silent: true });
   }
 
   async function handleDuplicateDatabase() {
-    await repo.duplicateDatabase(databaseId);
-    onBack();
+    await wrapMutation(async () => {
+      await repo.duplicateDatabase(databaseId);
+      onBack();
+    });
   }
 
   async function handleDeleteDatabase() {
-    await repo.deleteDatabase(databaseId);
-    onBack();
+    await wrapMutation(async () => {
+      await repo.deleteDatabase(databaseId);
+      onBack();
+    });
   }
 
   // ── Render ────────────────────────────────────────────────────────────
@@ -559,8 +707,16 @@ export function DatabaseWorkspace({
             onClearFilters={async () => {
               await handleUpdateViewConfig({ ...config, filters: [] });
             }}
+            canUndoCellEdit={lastCellEdit !== null}
+            onUndoCellEdit={() => void handleUndoCellEdit()}
           />
         </>
+      )}
+
+      {mutationError && (
+        <div role="alert">
+          <Notice tone="danger">{mutationError}</Notice>
+        </div>
       )}
 
       <div className="min-h-0">
@@ -610,18 +766,20 @@ export function DatabaseWorkspace({
             viewType={activeView.view_type}
             tableProps={{
               databaseId,
+              tableLabel: activeView?.name ?? database?.name ?? "Database rows",
+              relationTitles,
               columns,
               visibleColumns,
               rows: visibleRows,
               cellsMap,
               sort: config.sort,
               editingCell,
+              columnWidths: config.columnWidths ?? {},
               onSortChange: async (sort) => {
-                try {
-                  await handleUpdateViewConfig({ ...config, sort });
-                } catch {
-                  // toolbar surfaces errors; header sort keeps previous config
-                }
+                // ponytail: handleUpdateViewConfig catches internally and
+                // surfaces mutationError; header sort keeps the previous
+                // config because setConfig only runs on success.
+                await handleUpdateViewConfig({ ...config, sort });
               },
               onOpenRow: handleOpenRow,
               onEditCell: (rowId, columnId) =>
@@ -633,7 +791,14 @@ export function DatabaseWorkspace({
               onRenameColumn: handleRenameColumn,
               onChangeType: setChangingTypeCol,
               onMoveColumn: handleMoveColumn,
+              onReorderColumns: handleReorderColumns,
               onDeleteColumn: setDeletingColumn,
+              onResizeColumn: async (key, width) => {
+                await handleUpdateViewConfig({
+                  ...config,
+                  columnWidths: { ...(config.columnWidths ?? {}), [key]: width },
+                });
+              },
             }}
             boardProps={{
               databaseId,
@@ -772,22 +937,75 @@ export function DatabaseWorkspace({
   );
 }
 
+const COLUMN_TYPE_HELP: Partial<Record<ColumnType, string>> = {
+  text: "Free-form text or a URL.",
+  number: "A numeric value.",
+  currency: "A monetary amount.",
+  date: "A calendar date.",
+  select: "One choice from a list you define.",
+  multi_select: "Any number of choices from a list you define.",
+  checkbox: "A yes/no toggle.",
+  rating: "A star rating.",
+  relation: "A link to a row in another database.",
+};
+
+function slugify(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function parseOptions(text: string): SelectOption[] {
+  const seenIds = new Map<string, number>();
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((label) => {
+      const baseId = slugify(label);
+      const count = seenIds.get(baseId) ?? 0;
+      seenIds.set(baseId, count + 1);
+      const id = count === 0 ? baseId : `${baseId}-${count + 1}`;
+      return { id, label, color: "" };
+    });
+}
+
 function AddColumnForm({
   initialType,
   onSubmit,
   onCancel,
 }: {
   initialType: DatabaseColumn["column_type"];
-  onSubmit: (name: string, type: string) => void;
+  onSubmit: (name: string, type: string, config: string) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState(initialType);
+  const [optionsText, setOptionsText] = useState("");
+  const [max, setMax] = useState("5");
+  const [symbol, setSymbol] = useState("$");
+  const [decimals, setDecimals] = useState("2");
+
+  function buildConfig(): string {
+    if (type === "select" || type === "multi_select") {
+      return JSON.stringify({ options: parseOptions(optionsText) });
+    }
+    if (type === "rating") {
+      const clamped = Math.min(10, Math.max(1, Number(max) || 5));
+      return JSON.stringify({ max: clamped });
+    }
+    if (type === "currency") {
+      const clampedDecimals = Math.min(2, Math.max(0, Number(decimals) || 0));
+      return JSON.stringify({ symbol, decimals: clampedDecimals });
+    }
+    return "{}";
+  }
 
   function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    onSubmit(name.trim(), type);
+    onSubmit(name.trim(), type, buildConfig());
   }
 
   return (
@@ -815,7 +1033,9 @@ function AddColumnForm({
           <SelectInput
             id="col-type"
             value={type}
-            onChange={(e) => setType(e.target.value as DatabaseColumn["column_type"])}
+            onChange={(e) =>
+              setType(e.target.value as DatabaseColumn["column_type"])
+            }
           >
             <option value="text">Text</option>
             <option value="number">Number</option>
@@ -829,6 +1049,55 @@ function AddColumnForm({
             <option value="relation">Relation</option>
           </SelectInput>
         </InputField>
+        {COLUMN_TYPE_HELP[type] && (
+          <p className="text-xs text-text-tertiary">
+            {COLUMN_TYPE_HELP[type]}
+          </p>
+        )}
+        {(type === "select" || type === "multi_select") && (
+          <InputField id="col-options" label="Options (one per line)">
+            <TextArea
+              id="col-options"
+              value={optionsText}
+              onChange={(e) => setOptionsText(e.target.value)}
+              rows={3}
+              placeholder={"Reading\nIn Progress"}
+            />
+          </InputField>
+        )}
+        {type === "rating" && (
+          <InputField id="col-max" label="Maximum">
+            <TextInput
+              id="col-max"
+              type="number"
+              min={1}
+              max={10}
+              value={max}
+              onChange={(e) => setMax(e.target.value)}
+            />
+          </InputField>
+        )}
+        {type === "currency" && (
+          <div className="flex gap-3">
+            <InputField id="col-symbol" label="Symbol" className="flex-1">
+              <TextInput
+                id="col-symbol"
+                value={symbol}
+                onChange={(e) => setSymbol(e.target.value)}
+              />
+            </InputField>
+            <InputField id="col-decimals" label="Decimals" className="flex-1">
+              <TextInput
+                id="col-decimals"
+                type="number"
+                min={0}
+                max={2}
+                value={decimals}
+                onChange={(e) => setDecimals(e.target.value)}
+              />
+            </InputField>
+          </div>
+        )}
       </form>
     </InlineForm>
   );
@@ -845,18 +1114,11 @@ function RenameViewForm({
 }) {
   const [name, setName] = useState(view.name);
   const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   async function handleSave() {
     if (!name.trim() || busy) return;
     setBusy(true);
-    setSaveError(null);
-    try {
-      await onSave(name.trim());
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to rename view");
-      setBusy(false);
-    }
+    await onSave(name.trim());
   }
 
   return (
@@ -885,11 +1147,6 @@ function RenameViewForm({
             autoFocus
           />
         </InputField>
-        {saveError && (
-          <p role="alert" className="text-sm text-danger">
-            {saveError}
-          </p>
-        )}
       </form>
     </InlineForm>
   );
