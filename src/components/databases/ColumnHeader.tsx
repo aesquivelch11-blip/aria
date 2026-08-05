@@ -14,8 +14,11 @@ import {
   Check,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { ColumnType, DatabaseColumn } from "../../db/types";
 import { cn } from "../../lib/utils";
+import { ColumnResizeHandle } from "./ColumnResizeHandle";
 
 const TYPE_ICONS: Record<ColumnType, typeof Type> = {
   text: Type,
@@ -38,9 +41,14 @@ interface ColumnHeaderProps {
   onSort: (dir: SortDir) => void;
   onRename: (name: string) => void;
   onChangeType: () => void;
+  canMoveLeft: boolean;
+  canMoveRight: boolean;
   onMoveLeft: () => void;
   onMoveRight: () => void;
   onDelete: () => void;
+  width: number;
+  onResize: (width: number) => void;
+  onResizeEnd: (width: number) => void;
 }
 
 export function ColumnHeader({
@@ -49,9 +57,14 @@ export function ColumnHeader({
   onSort,
   onRename,
   onChangeType,
+  canMoveLeft,
+  canMoveRight,
   onMoveLeft,
   onMoveRight,
   onDelete,
+  width,
+  onResize,
+  onResizeEnd,
 }: ColumnHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -59,6 +72,15 @@ export function ColumnHeader({
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const Icon = TYPE_ICONS[column.column_type] ?? Type;
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: column.id });
 
   useEffect(() => {
     if (editing) {
@@ -96,16 +118,24 @@ export function ColumnHeader({
 
   return (
     <th
+      ref={setNodeRef}
       scope="col"
-      className="group relative border-b border-border bg-surface-elevated px-3 py-2 text-left"
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "group relative border-b border-border bg-surface-elevated px-3 py-2 text-left",
+        isDragging && "z-20 opacity-80",
+      )}
     >
       <div className="flex items-center gap-1.5" ref={menuRef}>
-        <Icon
-          size={12}
-          strokeWidth={1.5}
-          className="shrink-0 text-text-tertiary"
-          aria-hidden="true"
-        />
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder column: ${column.name}`}
+          className="flex shrink-0 cursor-grab items-center text-text-tertiary hover:text-text active:cursor-grabbing"
+        >
+          <Icon size={12} strokeWidth={1.5} aria-hidden="true" />
+        </button>
 
         {editing ? (
           <input
@@ -187,7 +217,8 @@ export function ColumnHeader({
             </button>
             <button
               type="button"
-              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              disabled={!canMoveLeft}
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface disabled:opacity-40"
               onClick={() => {
                 setMenuOpen(false);
                 onMoveLeft();
@@ -197,7 +228,8 @@ export function ColumnHeader({
             </button>
             <button
               type="button"
-              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              disabled={!canMoveRight}
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface disabled:opacity-40"
               onClick={() => {
                 setMenuOpen(false);
                 onMoveRight();
@@ -219,6 +251,7 @@ export function ColumnHeader({
           </div>
         )}
       </div>
+      <ColumnResizeHandle width={width} onResize={onResize} onResizeEnd={onResizeEnd} />
     </th>
   );
 }
