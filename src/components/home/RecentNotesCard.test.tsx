@@ -4,6 +4,13 @@ import * as metaRepo from "../../db/repositories/meta";
 import * as notesRepo from "../../db/repositories/notes";
 import type { Note } from "../../db/types";
 import { RecentNotesCard } from "./RecentNotesCard";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const recentNotesSource = readFileSync(
+  resolve(process.cwd(), "src/components/home/RecentNotesCard.tsx"),
+  "utf8",
+);
 
 vi.mock("../../db/repositories/meta", () => ({ getMeta: vi.fn() }));
 vi.mock("../../db/repositories/notes", () => ({ getRecentNotes: vi.fn() }));
@@ -80,5 +87,10 @@ describe("RecentNotesCard", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Open Notes" }));
     expect(onOpenNotes).toHaveBeenCalledOnce();
+  });
+
+  it("formats note update dates with the runtime locale", () => {
+    expect(recentNotesSource).not.toContain('toLocaleDateString("en-US"');
+    expect(recentNotesSource).toContain("toLocaleDateString(undefined");
   });
 });

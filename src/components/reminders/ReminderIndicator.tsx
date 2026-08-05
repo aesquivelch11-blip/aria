@@ -20,12 +20,12 @@ interface ReminderIndicatorProps {
 function formatTime(iso: string): string {
   const date = new Date(iso);
   if (formatLocalDateKey(date) === formatLocalDateKey()) {
-    return `Today ${date.toLocaleTimeString("en-US", {
+    return `Today ${date.toLocaleTimeString(undefined, {
       hour: "numeric",
       minute: "2-digit",
     })}`;
   }
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     hour: "numeric",

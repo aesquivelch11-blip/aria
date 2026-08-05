@@ -21,7 +21,7 @@ function preview(markdown: string): string {
 }
 
 function updatedLabel(value: string): string {
-  return `Updated ${new Date(value).toLocaleDateString("en-US", {
+  return `Updated ${new Date(value).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
   })}`;

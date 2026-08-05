@@ -3,7 +3,7 @@ export function cn(...classes: (string | undefined | false | null)[]): string {
 }
 
 export function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric",

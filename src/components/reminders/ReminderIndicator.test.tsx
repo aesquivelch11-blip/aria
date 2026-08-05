@@ -4,6 +4,13 @@ import * as metaRepo from "../../db/repositories/meta";
 import * as tasksRepo from "../../db/repositories/tasks";
 import type { Task } from "../../db/types";
 import { ReminderIndicator } from "./ReminderIndicator";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const reminderIndicatorSource = readFileSync(
+  resolve(process.cwd(), "src/components/reminders/ReminderIndicator.tsx"),
+  "utf8",
+);
 
 vi.mock("../../db/repositories/meta", () => ({ getMeta: vi.fn() }));
 vi.mock("../../db/repositories/tasks", () => ({
@@ -112,5 +119,11 @@ describe("ReminderIndicator", () => {
 
     expect(tasksRepo.getDueReminderPreview).toHaveBeenCalledWith(5);
     vi.useRealTimers();
+  });
+
+  it("formats reminder times and dates with the runtime locale", () => {
+    expect(reminderIndicatorSource).toContain("toLocaleTimeString(undefined");
+    expect(reminderIndicatorSource).toContain("toLocaleDateString(undefined");
+    expect(reminderIndicatorSource).not.toContain('"en-US"');
   });
 });
