@@ -216,6 +216,12 @@ textarea:focus-visible,
   border: 1px solid var(--glass-border);
 }
 
+.home-ambient-quiet {
+  border: 1px solid color-mix(in srgb, var(--border) 52%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
 /* Form field tokens — structural only. Density/surface/background
    are set by the InputField recipe layer. */
 @utility field-input {

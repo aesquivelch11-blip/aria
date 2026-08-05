@@ -486,6 +486,17 @@ describe("HomeView", () => {
     fireEvent.keyDown(tomorrow, { key: "ArrowLeft" });
     await waitFor(() => expect(today).toHaveAttribute("aria-selected", "true"));
   });
+
+  it("uses quiet zones for ambient Home text without changing the task anchor", async () => {
+    renderHome();
+
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading.closest("header")).toHaveClass("home-ambient-quiet");
+    expect(screen.getByLabelText("Home supporting information")).toHaveClass(
+      "home-ambient-quiet",
+    );
+    expect(screen.getByTestId("home-task-surface")).toHaveClass("shadow-lift");
+  });
 });
 
 describe("HomeView with TodayHabits", () => {
