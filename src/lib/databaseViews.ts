@@ -1,8 +1,64 @@
-import type { DatabaseCell, DatabaseColumn, DatabaseFilterOperator, DatabaseFilterRule, DatabaseRow, DatabaseViewConfig, RelationRef, RelationTargetType } from "../db/types";
+import type { ColumnType, DatabaseCell, DatabaseColumn, DatabaseFilterOperator, DatabaseFilterRule, DatabaseRow, DatabaseViewConfig, RelationRef, RelationTargetType } from "../db/types";
 
 const ALLOWED_ENTITY_TYPES: RelationTargetType[] = ["note", "task", "project", "goal", "checkpoint", "mission"];
 
 const FILTER_OPERATORS: DatabaseFilterOperator[] = ["is", "is_not", "contains", "is_empty", "is_not_empty", "before", "after"];
+
+export const MIN_COLUMN_WIDTH = 80;
+export const MAX_COLUMN_WIDTH = 640;
+export const TITLE_COLUMN_KEY = "title";
+export const DEFAULT_TITLE_WIDTH = 240;
+
+// Sensible per-type defaults so an unresized table still reads well (short
+// fields like checkboxes don't need as much room as free text).
+export function defaultColumnWidth(type: ColumnType | undefined): number {
+  switch (type) {
+    case "checkbox":
+    case "rating":
+      return 96;
+    case "number":
+    case "currency":
+    case "date":
+      return 140;
+    case "select":
+      return 160;
+    case "multi_select":
+    case "relation":
+      return 200;
+    default:
+      return 220;
+  }
+}
+
+// Merge a reordered *visible* column id list back into the full column order.
+// Hidden columns keep their absolute slots; visible slots receive the
+// reordered visible ids in sequence. Mirrors mergeReorderedTaskGroup in
+// src/components/tasks/taskOrdering.ts.
+export function mergeReorderedColumnIds(
+  allColumns: DatabaseColumn[],
+  reorderedVisibleIds: number[],
+): number[] {
+  const visibleSet = new Set(reorderedVisibleIds);
+  let i = 0;
+  return allColumns.map((c) =>
+    visibleSet.has(c.id) ? reorderedVisibleIds[i++] : c.id,
+  );
+}
+
+export function clampColumnWidth(width: number): number {
+  return Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width));
+}
+
+function filterValidColumnWidths(raw: unknown, columns: DatabaseColumn[]): Record<string, number> {
+  if (typeof raw !== "object" || raw === null) return {};
+  const validKeys = new Set([TITLE_COLUMN_KEY, ...columns.map(c => String(c.id))]);
+  const result: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!validKeys.has(key) || typeof value !== "number" || !Number.isFinite(value)) continue;
+    result[key] = clampColumnWidth(value);
+  }
+  return result;
+}
 
 export function parseDatabaseViewConfig(raw: string, columns: DatabaseColumn[]): DatabaseViewConfig {
   try {
@@ -12,9 +68,10 @@ export function parseDatabaseViewConfig(raw: string, columns: DatabaseColumn[]):
     const filters = filterValidFilterRules(parsed.filters ?? [], columns);
     const groupByColumnId = parsed.groupByColumnId != null && columns.some(c => c.id === parsed.groupByColumnId)
       ? parsed.groupByColumnId : null;
-    return { visibleColumnIds, sort, filters, groupByColumnId };
+    const columnWidths = filterValidColumnWidths(parsed.columnWidths, columns);
+    return { visibleColumnIds, sort, filters, groupByColumnId, columnWidths };
   } catch {
-    return { visibleColumnIds: columns.map(c => c.id), sort: [], filters: [], groupByColumnId: null };
+    return { visibleColumnIds: columns.map(c => c.id), sort: [], filters: [], groupByColumnId: null, columnWidths: {} };
   }
 }
 

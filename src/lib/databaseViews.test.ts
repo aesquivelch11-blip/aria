@@ -3,6 +3,7 @@ import {
   applyDatabaseView,
   decodeRelationRefs,
   encodeRelationRefs,
+  mergeReorderedColumnIds,
   parseDatabaseViewConfig,
 } from "./databaseViews";
 import type { DatabaseCell, DatabaseColumn, DatabaseRow } from "../db/types";
@@ -29,6 +30,7 @@ describe("database view helpers", () => {
       sort: [],
       filters: [],
       groupByColumnId: null,
+      columnWidths: {},
     });
   });
 
@@ -57,5 +59,28 @@ describe("database view helpers", () => {
     const refs = [{ entity_type: "note" as const, entity_id: 12 }];
     expect(decodeRelationRefs(encodeRelationRefs(refs))).toEqual(refs);
     expect(decodeRelationRefs("bad json")).toEqual([]);
+  });
+});
+
+describe("mergeReorderedColumnIds", () => {
+  const col = (id: number): DatabaseColumn => ({
+    id,
+    database_id: 1,
+    name: `col${id}`,
+    column_type: "text",
+    config: "{}",
+    sort_order: id,
+    created_at: "2026-07-30T00:00:00Z",
+  });
+
+  it("slots the reordered visible ids back while keeping hidden columns fixed", () => {
+    const all = [col(1), col(2), col(3), col(4)];
+    // Column 2 is hidden. Visible order was [1, 3, 4]; user dragged it to [3, 1, 4].
+    expect(mergeReorderedColumnIds(all, [3, 1, 4])).toEqual([3, 2, 1, 4]);
+  });
+
+  it("returns the same order when nothing moved", () => {
+    const all = [col(1), col(2), col(3)];
+    expect(mergeReorderedColumnIds(all, [1, 2, 3])).toEqual([1, 2, 3]);
   });
 });
