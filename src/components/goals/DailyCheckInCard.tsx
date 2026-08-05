@@ -98,7 +98,12 @@ export function DailyCheckInCard({ className }: { className?: string }) {
     return (
       <div className="motion-fade-in">
         <Card>
-          <LoadErrorNotice message={loadError} onRetry={() => void load()} />
+          <LoadErrorNotice
+            message={loadError}
+            onRetry={() => void load()}
+            retryLabel="Retry daily check-in"
+            announce="polite"
+          />
         </Card>
       </div>
     );

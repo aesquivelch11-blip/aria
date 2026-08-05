@@ -62,10 +62,11 @@ describe("GoalPulse", () => {
       .mockResolvedValueOnce([goal]);
     render(<GoalPulse />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    await screen.findByRole("button", { name: "Retry goals" });
+    expect(screen.getByRole("status")).toHaveTextContent(
       "Couldn't load goals.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry goals" }));
     expect(
       await screen.findByText("Build durable strength"),
     ).toBeInTheDocument();

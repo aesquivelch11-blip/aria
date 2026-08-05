@@ -78,10 +78,11 @@ describe("ReminderIndicator", () => {
       .mockResolvedValueOnce([reminderPreview]);
     render(<ReminderIndicator />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    await screen.findByRole("button", { name: "Retry reminders" });
+    expect(screen.getByRole("status")).toHaveTextContent(
       "Couldn't load upcoming reminders.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry reminders" }));
     expect(
       await screen.findByText("Leave for appointment"),
     ).toBeInTheDocument();

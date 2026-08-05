@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as metaRepo from "../../db/repositories/meta";
 import { formatLocalDateKey } from "../../lib/dateTime";
 
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+type SaveStatus = "idle" | "saving" | "saved" | "load-error" | "save-error";
 
 export function IntentionLine() {
   const [intention, setIntention] = useState("");
@@ -26,7 +26,7 @@ export function IntentionLine() {
         setIntention(text);
         setLastSaved(text);
       } catch {
-        setStatus("error");
+        setStatus("load-error");
         setMessage("Couldn't load focus.");
       } finally {
         setLoaded(true);
@@ -51,7 +51,7 @@ export function IntentionLine() {
       setStatus("saved");
       setMessage("Saved");
     } catch {
-      setStatus("error");
+      setStatus("save-error");
       setMessage("Couldn't save focus.");
     }
   };
@@ -60,6 +60,7 @@ export function IntentionLine() {
     return (
       <div
         className="pb-2 text-sm text-text-tertiary"
+        // biome-ignore lint/a11y/useSemanticElements: this is a live-region loading announcement, not a form <output>.
         role="status"
         aria-live="polite"
       >
@@ -95,8 +96,8 @@ export function IntentionLine() {
         className="w-full bg-transparent font-serif text-xl text-text placeholder:text-text-tertiary focus:outline-none"
       />
       <p
-        aria-live="polite"
-        role={status === "error" ? "alert" : undefined}
+        aria-live={status === "save-error" ? "assertive" : "polite"}
+        role={status === "save-error" ? "alert" : "status"}
         className="mt-1 min-h-4 text-xs text-text-tertiary"
       >
         {message}

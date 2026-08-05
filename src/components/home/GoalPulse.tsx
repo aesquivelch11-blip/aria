@@ -48,18 +48,19 @@ export function GoalPulse({ onOpenGoal, onEmpty }: GoalPulseProps) {
     void load();
   }, [load]);
 
+  // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
+  // a setState no-op, and React strict-mode would fire twice anyway.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onEmpty intentionally unlisted, see comment above.
   useEffect(() => {
     if (!loading && !error && goals.length === 0) {
       onEmpty?.();
     }
-    // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
-    // a setState no-op, and React strict-mode would fire twice anyway.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, error, goals.length]);
 
   if (loading) {
     return (
       <section
+        // biome-ignore lint/a11y/useSemanticElements: this is a live-region loading announcement, not a form <output>.
         role="status"
         aria-label="Loading goals"
         className="space-y-3 py-2"
@@ -76,7 +77,12 @@ export function GoalPulse({ onOpenGoal, onEmpty }: GoalPulseProps) {
       <div className={updateFade}>
         <Card variant="plain">
           <CardTitle>Goals</CardTitle>
-          <LoadErrorNotice message={error} onRetry={() => void load()} />
+          <LoadErrorNotice
+            message={error}
+            onRetry={() => void load()}
+            retryLabel="Retry goals"
+            announce="polite"
+          />
         </Card>
       </div>
     );

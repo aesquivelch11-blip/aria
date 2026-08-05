@@ -10,7 +10,7 @@ import { Skeleton } from "../ui/Skeleton";
 interface ReminderPreview {
   id: number;
   title: string;
-  reminder_at: string | null;
+  reminder_at: string;
 }
 
 interface ReminderIndicatorProps {
@@ -54,7 +54,9 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
         return;
       }
       const preview = await tasksRepo.getDueReminderPreview(PREVIEW_LIMIT);
-      setReminders(preview);
+      // getDueReminderPreview's SQL guarantees reminder_at IS NOT NULL; Task's
+      // column type doesn't encode that, so narrow it here instead of at render.
+      setReminders(preview as ReminderPreview[]);
 
       const total = await tasksRepo.getDueReminderCount();
       setMoreCount(Math.max(0, total - preview.length));
@@ -74,6 +76,7 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
   if (loading) {
     return (
       <section
+        // biome-ignore lint/a11y/useSemanticElements: this is a live-region loading announcement, not a form <output>.
         role="status"
         aria-label="Loading reminders"
         className="space-y-3 py-2"
@@ -90,7 +93,12 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
     return (
       <Card variant="plain">
         <CardTitle>Upcoming reminders</CardTitle>
-        <LoadErrorNotice message={error} onRetry={() => void load(true)} />
+        <LoadErrorNotice
+          message={error}
+          onRetry={() => void load(true)}
+          retryLabel="Retry reminders"
+          announce="polite"
+        />
       </Card>
     );
   }
@@ -122,7 +130,7 @@ export function ReminderIndicator({ onOpenTask }: ReminderIndicatorProps) {
           >
             <span className="min-w-0 text-sm text-text">{task.title}</span>
             <span className="shrink-0 text-xs text-text-tertiary">
-              {formatTime(task.reminder_at!)}
+              {formatTime(task.reminder_at)}
             </span>
           </button>
         ))}

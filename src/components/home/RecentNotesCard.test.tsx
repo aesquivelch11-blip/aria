@@ -56,10 +56,13 @@ describe("RecentNotesCard", () => {
       .mockResolvedValueOnce([note]);
 
     render(<RecentNotesCard onOpenNote={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    await screen.findByRole("button", { name: "Retry notes" });
+    expect(screen.getByRole("status")).toHaveTextContent(
       "Couldn't load recent notes.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry notes" }),
+    );
     expect(await screen.findByText("Project ideas")).toBeInTheDocument();
     expect(notesRepo.getRecentNotes).toHaveBeenCalledTimes(2);
   });

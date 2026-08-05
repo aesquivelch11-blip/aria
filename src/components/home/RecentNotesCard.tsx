@@ -51,18 +51,19 @@ export function RecentNotesCard({ onOpenNote, onEmpty }: RecentNotesCardProps) {
     void load();
   }, [load]);
 
+  // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
+  // a setState no-op, and React strict-mode would fire twice anyway.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onEmpty intentionally unlisted, see comment above.
   useEffect(() => {
     if (!loading && (!visible || notes.length === 0)) {
       onEmpty?.();
     }
-    // ponytail: onEmpty intentionally unlisted — re-invocation on ref change is
-    // a setState no-op, and React strict-mode would fire twice anyway.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, visible, notes.length]);
 
   if (loading) {
     return (
       <section
+        // biome-ignore lint/a11y/useSemanticElements: this is a live-region loading announcement, not a form <output>.
         role="status"
         aria-label="Loading recent notes"
         className="space-y-3 py-2"
@@ -80,7 +81,12 @@ export function RecentNotesCard({ onOpenNote, onEmpty }: RecentNotesCardProps) {
     return (
       <Card variant="plain">
         <CardTitle>Recent Notes</CardTitle>
-        <LoadErrorNotice message={error} onRetry={() => void load()} />
+        <LoadErrorNotice
+          message={error}
+          onRetry={() => void load()}
+          retryLabel="Retry notes"
+          announce="polite"
+        />
       </Card>
     );
   }

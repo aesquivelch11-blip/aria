@@ -62,6 +62,8 @@ describe("IntentionLine", () => {
     render(<IntentionLine />);
 
     expect(await screen.findByLabelText("Today's focus")).toHaveValue("");
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load focus.");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Couldn't load focus.",
+    );
   });
 });

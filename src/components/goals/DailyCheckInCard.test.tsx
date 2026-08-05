@@ -90,10 +90,12 @@ describe("DailyCheckInCard", () => {
       .mockResolvedValueOnce([systemWithLevel]);
     render(<DailyCheckInCard />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("status")).toHaveTextContent(
       "Couldn't load daily check-in.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry daily check-in" }),
+    );
     await waitFor(() => {
       expect(
         screen.getByRole("heading", { name: "Daily check-in" }),

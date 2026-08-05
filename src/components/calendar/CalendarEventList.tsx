@@ -136,7 +136,14 @@ export function CalendarEventList({
         </div>
       )}
 
-      {error && <LoadErrorNotice message={error} onRetry={() => void load()} />}
+      {error && (
+        <LoadErrorNotice
+          message={error}
+          onRetry={() => void load()}
+          retryLabel="Retry schedule"
+          announce="polite"
+        />
+      )}
 
       {initialLoading ? (
         <p aria-live="polite" className="text-sm text-text-tertiary">

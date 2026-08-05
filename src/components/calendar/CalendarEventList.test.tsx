@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CalendarDayResult } from "../../lib/calendar/googleCalendar";
 import { CalendarEventList } from "./CalendarEventList";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ beforeEach(() => {
 
 describe("CalendarEventList", () => {
   it("discards stale refresh results when a newer date triggers a load before the first resolves", async () => {
-    let resolveFirst!: (v: any) => void;
+    let resolveFirst!: (v: CalendarDayResult) => void;
     const firstPromise = new Promise((resolve) => {
       resolveFirst = resolve;
     });
@@ -257,5 +258,37 @@ describe("CalendarEventList", () => {
       "border",
       "rounded-button",
     );
+  });
+
+  it("shows a recoverable error and retries the schedule load", async () => {
+    mocks.getEventsForDate
+      .mockRejectedValueOnce(new Error("read failed"))
+      .mockResolvedValueOnce({
+        events: [
+          {
+            id: "retried",
+            title: "Retried event",
+            startTime: "2026-07-16T09:00:00Z",
+            endTime: "2026-07-16T10:00:00Z",
+            allDay: false,
+          },
+        ],
+        source: "network",
+        syncedAt: null,
+        issue: null,
+      });
+
+    render(<CalendarEventList date="2026-07-16" />);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Couldn't load calendar events or cached data.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Retry schedule" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry schedule" }));
+
+    expect(await screen.findByText("Retried event")).toBeInTheDocument();
   });
 });
