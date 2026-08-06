@@ -545,4 +545,26 @@ describe("DatabaseViewToolbar", () => {
       }),
     );
   });
+
+  it("offers only single-select columns for board grouping", async () => {
+    const user = userEvent.setup();
+    const multiCol = {
+      id: 3,
+      database_id: 1,
+      name: "Tags",
+      column_type: "multi_select" as const,
+      config: "{}",
+      sort_order: 2,
+      created_at: "",
+    };
+    renderToolbar({ viewType: "board", columns: [multiCol] });
+    expect(
+      screen.queryByRole("button", { name: "Group" }),
+    ).not.toBeInTheDocument();
+
+    renderToolbar({ viewType: "board", columns: [...columns, multiCol] });
+    await user.click(screen.getByRole("button", { name: "Group" }));
+    expect(screen.getByRole("button", { name: "Status" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
+  });
 });

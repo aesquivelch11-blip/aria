@@ -108,9 +108,8 @@ export function DatabaseViewToolbar({
   const [openPanel, setOpenPanel] = useState<Panel>(null);
   const [savingError, setSavingError] = useState<string | null>(null);
 
-  const selectColumns = columns.filter(
-    (c) => c.column_type === "select" || c.column_type === "multi_select",
-  );
+  // ADR-0002: only single-select columns can group the board.
+  const selectColumns = columns.filter((c) => c.column_type === "select");
   const showGroup = viewType === "board" && selectColumns.length > 0;
 
   const rowCountLabel =

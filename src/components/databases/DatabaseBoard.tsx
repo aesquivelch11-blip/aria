@@ -35,7 +35,7 @@ export interface DatabaseBoardProps {
   onRefresh: () => void;
   groupColumnId: number | null;
   onAddColumn: () => void;
-  onAddRow: (groupId: string) => Promise<number>;
+  onAddRow: (groupId: string) => Promise<number | undefined>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onMoveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
 }
@@ -79,7 +79,12 @@ function BoardCard({
 }: {
   row: DatabaseRow;
   title: string;
-  metadata: { value: string | null; columnType: string; config: string }[];
+  metadata: {
+    columnId: number;
+    value: string | null;
+    columnType: string;
+    config: string;
+  }[];
   onOpen: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
@@ -113,8 +118,8 @@ function BoardCard({
         <p className="text-sm text-text truncate">{title || "Untitled"}</p>
         {metadata.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
-            {metadata.slice(0, 3).map((m, i) => (
-              <span key={i} className="text-xs text-text-tertiary">
+            {metadata.slice(0, 3).map((m) => (
+              <span key={m.columnId} className="text-xs text-text-tertiary">
                 <CellRenderer
                   columnType={m.columnType as DatabaseColumn["column_type"]}
                   config={m.config}
@@ -199,8 +204,9 @@ export function DatabaseBoard({
   onOpenRow,
   onMoveCell,
 }: DatabaseBoardProps) {
+  // ADR-0002: the board groups by exactly one single-select column.
   const selectColumns = useMemo(
-    () => columns.filter((c) => c.column_type === "select" || c.column_type === "multi_select"),
+    () => columns.filter((c) => c.column_type === "select"),
     [columns],
   );
 
@@ -222,7 +228,7 @@ export function DatabaseBoard({
       <EmptyState
         icon={GripVertical}
         title="No select column"
-        description="Add a select or multi-select column to use board view"
+        description="Add a select column to use board view"
         actionLabel="Add select property"
         onAction={onAddColumn}
       />
@@ -241,11 +247,13 @@ export function DatabaseBoard({
   for (const row of rows) {
     const val = getCellVal(cellsMap, row.id, activeGroupCol.id);
     if (val && groups.has(val)) {
-      groups.get(val)!.push(row);
+      // ponytail: guarded by groups.has above
+      groups.get(val)?.push(row);
     } else if (val) {
       groups.set(val, [row]);
     } else {
-      groups.get("__uncategorized__")!.push(row);
+      // ponytail: "__uncategorized__" is always seeded before this loop
+      groups.get("__uncategorized__")?.push(row);
     }
   }
 
@@ -262,6 +270,7 @@ export function DatabaseBoard({
       .filter((c) => c.id !== activeGroupCol?.id && c.column_type !== "text")
       .slice(0, 3)
       .map((c) => ({
+        columnId: c.id,
         value: getCellVal(cellsMap, row.id, c.id),
         columnType: c.column_type,
         config: c.config,
@@ -287,7 +296,7 @@ export function DatabaseBoard({
 
   async function handleAddRow(groupId: string, trigger: HTMLElement) {
     const rowId = await onAddRow(groupId);
-    onOpenRow(rowId, trigger);
+    if (rowId !== undefined) onOpenRow(rowId, trigger);
   }
 
   return (

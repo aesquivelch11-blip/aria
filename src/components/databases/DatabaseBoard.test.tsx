@@ -75,4 +75,32 @@ describe("DatabaseBoard", () => {
     await user.click(screen.getByRole("button", { name: "Add select property" }));
     expect(onAddColumn).toHaveBeenCalledTimes(1);
   });
+
+  it("shows the empty state when only multi_select columns exist", () => {
+    const multiCol = {
+      id: 3,
+      database_id: 1,
+      name: "Tags",
+      column_type: "multi_select",
+      config: JSON.stringify({ options: [] }),
+      sort_order: 0,
+      created_at: "",
+    };
+    render(
+      <DatabaseBoard
+        databaseId={1}
+        columns={[multiCol]}
+        rows={[]}
+        cellsMap={new Map()}
+        groupColumnId={3}
+        onRefresh={vi.fn()}
+        onAddColumn={vi.fn()}
+        onAddRow={vi.fn()}
+        onOpenRow={vi.fn()}
+        onMoveCell={vi.fn()}
+        onReorderRows={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Add a select column to use board view")).toBeVisible();
+  });
 });
