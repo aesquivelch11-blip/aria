@@ -114,12 +114,17 @@ export const BACKUP_TABLES = {
       "schedule_config",
       "created_at",
       "active",
+      "paused_until",
     ],
     required: ["id", "title", "schedule_type", "schedule_config"],
   },
   habit_logs: {
     allowed: ["id", "habit_id", "log_date", "done", "created_at"],
     required: ["id", "habit_id", "log_date"],
+  },
+  habit_skips: {
+    allowed: ["habit_id", "skip_date", "created_at"],
+    required: ["habit_id", "skip_date"],
   },
   calendar_entries: {
     allowed: [
@@ -428,6 +433,13 @@ export function validateBackup(value: unknown): ValidatedBackup {
             sqliteBoolean(rowObj.done, `${prefix}.done`);
           break;
         }
+        case "habit_skips": {
+          if (has(rowObj, "habit_id"))
+            id(rowObj.habit_id, `${prefix}.habit_id`);
+          if (has(rowObj, "skip_date"))
+            dateKey(rowObj.skip_date, `${prefix}.skip_date`);
+          break;
+        }
         case "check_ins": {
           if (
             has(rowObj, "type") &&
@@ -593,6 +605,14 @@ export function validateBackup(value: unknown): ValidatedBackup {
         "habits",
       );
   }
+  for (const [i, row] of (rawData.habit_skips ?? []).entries()) {
+    requiredFK(
+      row.habit_id as number,
+      habitIds,
+      `habit_skips[${i}].habit_id`,
+      "habits",
+    );
+  }
   for (const [i, row] of (rawData.anti_goals ?? []).entries()) {
     if (typeof row.id === "number")
       requiredFK(
@@ -653,6 +673,21 @@ export function validateBackup(value: unknown): ValidatedBackup {
           `habit_logs[${i}].(habit_id, log_date) is used more than once`,
         );
       seenHabitPairs.add(pair);
+    }
+  }
+
+  const seenSkipPairs = new Set<string>();
+  for (const [i, row] of (rawData.habit_skips ?? []).entries()) {
+    if (
+      typeof row.habit_id === "number" &&
+      typeof row.skip_date === "string"
+    ) {
+      const pair = `${row.habit_id}:${row.skip_date}`;
+      if (seenSkipPairs.has(pair))
+        fail(
+          `habit_skips[${i}].(habit_id, skip_date) is used more than once`,
+        );
+      seenSkipPairs.add(pair);
     }
   }
 

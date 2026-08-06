@@ -5,7 +5,7 @@ import { BACKUP_TABLES, validateBackup } from "./backupSchema";
 import { formatLocalDateKey } from "./dateTime";
 
 // ponytail: calendar_events_cache is excluded — it's a re-fetchable cache, not user data
-const TABLES = [
+export const TABLES = [
   "_meta",
   "tasks",
   "projects",
@@ -19,6 +19,7 @@ const TABLES = [
   "check_ins",
   "habits",
   "habit_logs",
+  "habit_skips",
   "calendar_entries",
   "databases",
   "database_views",
@@ -57,7 +58,7 @@ export async function exportAllData(): Promise<string | null> {
 
 // Parents before children so foreign keys resolve on insert; deletes run in reverse.
 // ponytail: note_tags is omitted — the table has no writers and never holds data.
-const INSERT_ORDER = [
+export const INSERT_ORDER = [
   "_meta",
   "missions",
   "big_goals",
@@ -70,6 +71,7 @@ const INSERT_ORDER = [
   "check_ins",
   "habits",
   "habit_logs",
+  "habit_skips",
   "calendar_entries",
   "databases",
   "database_views",

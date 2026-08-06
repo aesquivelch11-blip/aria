@@ -124,6 +124,92 @@ describe("validateBackup", () => {
     });
   });
 
+  it("accepts a habit row carrying paused_until", () => {
+    expect(() =>
+      validateBackup({
+        version: 2,
+        data: {
+          habits: [
+            {
+              id: 1,
+              title: "Read",
+              description: "",
+              schedule_type: "fixed",
+              schedule_config: '{"days":[1,2,3,4,5]}',
+              created_at: "2026-07-01T09:00:00.000Z",
+              active: 1,
+              paused_until: "2026-08-15",
+            },
+          ],
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  const habitFixture = {
+    id: 3,
+    title: "Read",
+    schedule_type: "fixed",
+    schedule_config: '{"days":[1]}',
+  };
+
+  it("accepts habit_skips rows that reference a habit in the backup", () => {
+    expect(() =>
+      validateBackup({
+        version: 2,
+        data: {
+          habits: [habitFixture],
+          habit_skips: [
+            {
+              habit_id: 3,
+              skip_date: "2026-07-04",
+              created_at: "2026-07-04T08:00:00.000Z",
+            },
+          ],
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects a habit_skip that references a missing habit", () => {
+    expect(() =>
+      validateBackup({
+        version: 2,
+        data: {
+          habits: [habitFixture],
+          habit_skips: [{ habit_id: 99, skip_date: "2026-07-04" }],
+        },
+      }),
+    ).toThrow(/habit_skips\[0\]\.habit_id references missing habits id 99/);
+  });
+
+  it("rejects a habit_skip with a malformed skip_date", () => {
+    expect(() =>
+      validateBackup({
+        version: 2,
+        data: {
+          habits: [habitFixture],
+          habit_skips: [{ habit_id: 3, skip_date: "04-07-2026" }],
+        },
+      }),
+    ).toThrow(/habit_skips\[0\]\.skip_date must be YYYY-MM-DD/);
+  });
+
+  it("rejects duplicate habit skip pairs", () => {
+    expect(() =>
+      validateBackup({
+        version: 2,
+        data: {
+          habits: [habitFixture],
+          habit_skips: [
+            { habit_id: 3, skip_date: "2026-07-04" },
+            { habit_id: 3, skip_date: "2026-07-04" },
+          ],
+        },
+      }),
+    ).toThrow(/habit_skips\[1\].*used more than once/);
+  });
+
   describe("semantic type validation", () => {
     it("rejects tasks with completed that is not 0 or 1", () => {
       expect(() =>
