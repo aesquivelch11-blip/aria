@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
@@ -10,5 +10,7 @@ export default defineConfig({
     env: {
       NODE_ENV: "test",
     },
+    // scripts/*.test.mjs use node:test (run via `node --test`), not Vitest.
+    exclude: [...configDefaults.exclude, "scripts/**"],
   },
 });
