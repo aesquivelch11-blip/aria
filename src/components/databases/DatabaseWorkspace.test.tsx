@@ -16,6 +16,7 @@ vi.mock("../../db/repositories/databases", () => ({
   duplicateView: vi.fn(),
   setDefaultView: vi.fn(),
   createRow: vi.fn(),
+  updateRow: vi.fn(),
   upsertCell: vi.fn(),
   deleteRow: vi.fn(),
   duplicateRow: vi.fn(),
@@ -141,5 +142,23 @@ describe("DatabaseWorkspace", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("renames a row from the table title cell", async () => {
+    const user = userEvent.setup();
+    const { updateRow } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateRow.mockResolvedValue(undefined);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Rename row: Alpha" }),
+    );
+    await user.clear(screen.getByLabelText("Title of Alpha"));
+    await user.type(screen.getByLabelText("Title of Alpha"), "Beta");
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(updateRow).toHaveBeenCalledWith(1, { title: "Beta" }),
+    );
   });
 });

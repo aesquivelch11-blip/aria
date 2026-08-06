@@ -789,6 +789,8 @@ export function DatabaseWorkspace({
               onCancelCellEdit: () => setEditingCell(null),
               onSaveCell: handleCellSave,
               onDuplicateRow: handleDuplicateRow,
+              onUpdateRowTitle: (rowId, title) =>
+                handleUpdateRow(rowId, { title }),
               onRequestDeleteRow: handleRequestDeleteRow,
               onRenameColumn: handleRenameColumn,
               onChangeType: setChangingTypeCol,
