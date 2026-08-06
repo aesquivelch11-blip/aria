@@ -1,5 +1,5 @@
 import { Keyboard } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import * as metaRepo from "../../../db/repositories/meta";
 import {
   getActiveCaptureHotkey,
@@ -14,29 +14,32 @@ interface HotkeyStepProps {
 export function HotkeyStep({ onComplete }: HotkeyStepProps) {
   const [hotkey, setHotkey] = useState("Ctrl+Shift+Space");
   const [testing, setTesting] = useState(false);
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (!testing) return;
-    e.preventDefault();
-    const parts: string[] = [];
-    if (e.ctrlKey) parts.push("Ctrl");
-    if (e.shiftKey) parts.push("Shift");
-    if (e.altKey) parts.push("Alt");
-    if (
-      e.key !== "Control" &&
-      e.key !== "Shift" &&
-      e.key !== "Alt" &&
-      e.key !== "Meta"
-    ) {
-      parts.push(e.key === " " ? "Space" : e.key.toUpperCase());
-      setHotkey(parts.join("+"));
-      setTesting(false);
-    }
-  };
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (!testing) return;
+      e.preventDefault();
+      const parts: string[] = [];
+      if (e.ctrlKey) parts.push("Ctrl");
+      if (e.shiftKey) parts.push("Shift");
+      if (e.altKey) parts.push("Alt");
+      if (
+        e.key !== "Control" &&
+        e.key !== "Shift" &&
+        e.key !== "Alt" &&
+        e.key !== "Meta"
+      ) {
+        parts.push(e.key === " " ? "Space" : e.key.toUpperCase());
+        setHotkey(parts.join("+"));
+        setTesting(false);
+      }
+    },
+    [testing],
+  );
 
   useEffect(() => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [testing]);
+  }, [handleKeyDown]);
 
   const saveHotkey = async () => {
     try {

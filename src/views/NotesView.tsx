@@ -3,6 +3,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -37,6 +38,7 @@ export function NotesView({
   initialNoteId?: number | null;
   onInitialNoteHandled?: () => void;
 }) {
+  const projectSelectId = useId();
   const [notes, setNotes] = useState<NoteListRow[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -188,9 +190,9 @@ export function NotesView({
     scheduleSave(title, value);
   };
 
-  const flushPendingSave = async () => {
+  const flushPendingSave = useCallback(async () => {
     await autosaveRef.current?.flush();
-  };
+  }, []);
 
   const retryFailedSave = async () => {
     try {
@@ -270,19 +272,22 @@ export function NotesView({
     void metaRepo.setMeta("note-font-size", value);
   };
 
-  const openNote = (note: Note) => {
+  const openNote = useCallback((note: Note) => {
     setActiveNote(note);
     setTitle(note.title);
     setContent(note.content_markdown);
     setSaveStatus("idle");
     setShowMobileEditor(true);
-  };
-
-  const handleSelectNote = useCallback(async (id: number) => {
-    await flushPendingSave();
-    const fullNote = await notesRepo.getNoteById(id);
-    if (fullNote) openNote(fullNote);
   }, []);
+
+  const handleSelectNote = useCallback(
+    async (id: number) => {
+      await flushPendingSave();
+      const fullNote = await notesRepo.getNoteById(id);
+      if (fullNote) openNote(fullNote);
+    },
+    [flushPendingSave, openNote],
+  );
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const visibleNotes = notes.filter((note) => {
@@ -480,10 +485,13 @@ export function NotesView({
                   />
                 </div>
                 <div className="mx-auto mt-3 flex max-w-[var(--editor-measure)] items-center gap-4">
-                  <label className="flex items-center gap-2 text-xs text-text-secondary">
+                  <label
+                    htmlFor={projectSelectId}
+                    className="flex items-center gap-2 text-xs text-text-secondary"
+                  >
                     <span>Project</span>
                     <SelectInput
-                      aria-label="Project"
+                      id={projectSelectId}
                       value={activeNote.project_id?.toString() ?? ""}
                       onChange={(event) =>
                         void handleProjectChange(event.target.value)
@@ -504,6 +512,7 @@ export function NotesView({
               <div className="mx-auto flex min-h-0 w-full flex-1 flex-col px-2 py-2 sm:px-4">
                 <Suspense
                   fallback={
+                    // biome-ignore lint/a11y/useSemanticElements: this is a live-region loading announcement, not a form <output>.
                     <div role="status" className="p-4 text-text-tertiary">
                       Loading editor…
                     </div>

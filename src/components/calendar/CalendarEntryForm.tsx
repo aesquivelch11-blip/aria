@@ -225,6 +225,7 @@ export function CalendarEntryForm({
       <DialogSurface
         ref={dialogRef}
         exiting={exiting}
+        // biome-ignore lint/a11y/useSemanticElements: native <dialog> changes the focus-trap behavior; the DialogSurface pattern is intentional.
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

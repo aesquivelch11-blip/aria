@@ -45,6 +45,7 @@ export function ConfirmDialog({
   const { visible, exiting, handleClose } = useDialogExit(open);
   const skipNextCloseRef = useRef(true);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rerun once the dialog DOM mounts (visible flips true a render after open), even though only dialogRef is read.
   useEffect(() => {
     if (!open) return;
 
@@ -93,7 +94,10 @@ export function ConfirmDialog({
         prev.focus();
       }
     };
-  }, [open]);
+    // visible flips true one render after open (via useDialogExit's own
+    // effect), so dialogRef.current is still null on the render where this
+    // effect first sees open=true; rerun once the dialog DOM actually mounts.
+  }, [open, visible]);
 
   useEffect(() => {
     if (skipNextCloseRef.current) {
@@ -116,6 +120,7 @@ export function ConfirmDialog({
       <DialogSurface
         ref={dialogRef}
         exiting={exiting}
+        // biome-ignore lint/a11y/useSemanticElements: native <dialog> changes the focus-trap behavior; the DialogSurface pattern is intentional.
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

@@ -49,6 +49,7 @@ export function TagInput({
 
   return (
     <div className="relative">
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: forwards clicks in the padding to the already-focusable input below; keyboard users tab directly to that input. */}
       <div
         className="flex flex-wrap items-center gap-2 rounded-input border border-border bg-surface px-3 py-2 transition-colors duration-[var(--motion-duration-base)] has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-[3px] has-[input:focus-visible]:outline-accent"
         onClick={() => inputRef.current?.focus()}

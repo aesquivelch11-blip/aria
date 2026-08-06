@@ -282,6 +282,7 @@ export function SettingsView() {
                     </Button>
                   </div>
                   {hotkeyStatus && (
+                    // biome-ignore lint/a11y/useSemanticElements: this is a live-region status announcement, not a form <output>.
                     <span role="status" className="text-xs text-text-tertiary motion-fade-in">
                       {hotkeyStatus}
                     </span>
@@ -419,6 +420,7 @@ export function SettingsView() {
                     (backup)
                   </Button>
                   {exportStatus && (
+                    // biome-ignore lint/a11y/useSemanticElements: this is a live-region status announcement, not a form <output>.
                     <span role="status" className="text-xs text-text-tertiary motion-fade-in">
                       {exportStatus}
                     </span>
@@ -427,6 +429,7 @@ export function SettingsView() {
                     <Upload size={14} strokeWidth={1.5} /> Import data (restore)
                   </Button>
                   {importStatus && (
+                    // biome-ignore lint/a11y/useSemanticElements: this is a live-region status announcement, not a form <output>.
                     <span role="status" className="text-xs text-text-tertiary motion-fade-in">
                       {importStatus}
                     </span>

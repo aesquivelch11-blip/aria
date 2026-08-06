@@ -42,6 +42,7 @@ export function ProjectCard({ project, goalTitle, onClick }: ProjectCardProps) {
       {total > 0 && (
         <div
           role="progressbar"
+          tabIndex={-1}
           aria-label={`${done} of ${total} tasks done`}
           aria-valuemin={0}
           aria-valuemax={total}

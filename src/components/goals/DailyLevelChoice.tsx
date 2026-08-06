@@ -19,6 +19,7 @@ export function DailyLevelChoice({
   return (
     <div
       className="flex gap-2"
+      // biome-ignore lint/a11y/useSemanticElements: this is a toggle-button group (aria-pressed), not a form fieldset.
       role="group"
       aria-label={`${system.title} level`}
     >

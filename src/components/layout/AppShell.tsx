@@ -15,8 +15,9 @@ export function AppShell({ sidebar, children, routeKey }: AppShellProps) {
   // scrollTop. A shorter incoming view makes the browser clamp that offset
   // on the first paint, which fights the route entrance animation and reads
   // as a jump. Reset before paint instead.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: routeKey isn't read in the body, but every route change should reset the scroll position (see comment above).
   useLayoutEffect(() => {
-    mainRef.current?.scrollTo(0, 0);
+    mainRef.current?.scrollTo?.(0, 0);
   }, [routeKey]);
 
   return (

@@ -185,9 +185,9 @@ export function KanbanBoard({
   };
 
   return (
-    <div
-      role="region"
+    <section
       aria-label="Kanban board"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region needs to stay keyboard-focusable so arrow/page keys can scroll it (WCAG SCR29).
       tabIndex={0}
       className="overflow-x-auto pb-2"
     >
@@ -212,6 +212,6 @@ export function KanbanBoard({
           })}
         </div>
       </DndContext>
-    </div>
+    </section>
   );
 }

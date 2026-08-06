@@ -44,6 +44,7 @@ export const NoteListItem = memo(function NoteListItem({
 
   return (
     <button
+      type="button"
       onClick={() => onSelect(id)}
       className={`w-full rounded-button px-3 py-3 text-left transition-[background-color,border-color] duration-[var(--motion-duration-base)] pressable ${
         isActive

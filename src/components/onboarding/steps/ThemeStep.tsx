@@ -23,6 +23,8 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
         aria-label="Theme"
       >
         <button
+          type="button"
+          // biome-ignore lint/a11y/useSemanticElements: rich visual preview card can't be a native <input type="radio">; button is already focusable/keyboard-operable.
           role="radio"
           aria-checked={theme === "dark"}
           onClick={() => setTheme("dark")}
@@ -43,6 +45,8 @@ export function ThemeStep({ onNext }: ThemeStepProps) {
           <span className="text-sm text-text">Dark</span>
         </button>
         <button
+          type="button"
+          // biome-ignore lint/a11y/useSemanticElements: rich visual preview card can't be a native <input type="radio">; button is already focusable/keyboard-operable.
           role="radio"
           aria-checked={theme === "light"}
           onClick={() => setTheme("light")}

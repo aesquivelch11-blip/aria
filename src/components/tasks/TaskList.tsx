@@ -20,7 +20,7 @@ import type { Task } from "../../db/types";
 import { cn } from "../../lib/utils";
 import { TaskItem } from "./TaskItem";
 
-interface TaskListProps {
+export interface TaskListProps {
   tasks: Task[];
   onToggleComplete: (id: number) => void;
   onClick: (task: Task) => void;

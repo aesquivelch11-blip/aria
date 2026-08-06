@@ -36,6 +36,7 @@ export function AmbienceLayer() {
   // effect from the one below: if it lived in the same effect, a change
   // straight from "fallback" back to "canvas" would read a stale (still
   // unmounted) canvasRef.current on the same pass.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mode/theme aren't read in the body, but every change should reset the fallback flag (see comment above).
   useEffect(() => {
     setFallback(false);
   }, [mode, theme]);
@@ -68,7 +69,6 @@ export function AmbienceLayer() {
   if (mode !== "rain") return null;
 
   return (
-    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative pane, not in the tab order; hidden from assistive tech by design
     <div
       aria-hidden="true"
       data-testid="ambience-rain"

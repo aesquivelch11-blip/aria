@@ -3,7 +3,7 @@ import { cn } from "../../lib/utils";
 
 export type FilterStatus = "all" | "active" | "completed";
 
-interface TaskFilterProps {
+export interface TaskFilterProps {
   status: FilterStatus;
   onStatusChange: (s: FilterStatus) => void;
   projectId: string;
@@ -30,6 +30,7 @@ export function TaskFilter({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div
+        // biome-ignore lint/a11y/useSemanticElements: this is a toggle-button group, not a form fieldset.
         role="group"
         aria-label="Task status"
         className="flex gap-1 rounded-button bg-surface p-1"

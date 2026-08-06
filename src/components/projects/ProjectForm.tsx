@@ -10,7 +10,7 @@ export interface ProjectFormData {
   goal_id: number | null;
 }
 
-interface ProjectFormProps {
+export interface ProjectFormProps {
   initial?: Project | null;
   goals: { id: number; title: string }[];
   onSave: (data: ProjectFormData) => void;

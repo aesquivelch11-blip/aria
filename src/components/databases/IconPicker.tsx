@@ -56,9 +56,9 @@ interface IconPickerProps {
 export function IconPicker({ value, onChange }: IconPickerProps) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-text-secondary">
+      <span className="mb-1.5 block text-xs font-medium text-text-secondary">
         Icon
-      </label>
+      </span>
       <div className="flex flex-wrap gap-1">
         {ICON_OPTIONS.map(({ name, icon: Icon }) => (
           <button

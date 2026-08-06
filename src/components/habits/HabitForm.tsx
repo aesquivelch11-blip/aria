@@ -183,6 +183,7 @@ export function HabitForm({ initial, onSave, onClose, exiting = false }: HabitFo
       <DialogSurface
         exiting={exiting}
         ref={dialogRef}
+        // biome-ignore lint/a11y/useSemanticElements: native <dialog> changes the focus-trap behavior; the DialogSurface pattern is intentional.
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

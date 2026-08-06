@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { IconButton } from "../../../components/ui/IconButton";
 import * as missionsRepo from "../../../db/repositories/missions";
 import { MISSION_CATEGORIES } from "../../../lib/goalGuidance";
@@ -10,10 +10,17 @@ interface MissionsStepProps {
   onNext: () => void;
 }
 
+interface MissionDraft {
+  id: number;
+  title: string;
+  category: string;
+}
+
 export function MissionsStep({ onNext }: MissionsStepProps) {
-  const [missions, setMissions] = useState<
-    { title: string; category: string }[]
-  >([{ title: "", category: "Health" }]);
+  const nextIdRef = useRef(1);
+  const [missions, setMissions] = useState<MissionDraft[]>([
+    { id: 0, title: "", category: "Health" },
+  ]);
 
   const handleSave = async () => {
     for (const m of missions) {
@@ -29,7 +36,10 @@ export function MissionsStep({ onNext }: MissionsStepProps) {
   };
 
   const addMission = () =>
-    setMissions([...missions, { title: "", category: "Personal" }]);
+    setMissions([
+      ...missions,
+      { id: nextIdRef.current++, title: "", category: "Personal" },
+    ]);
   const removeMission = (i: number) =>
     setMissions(missions.filter((_, idx) => idx !== i));
 
@@ -47,7 +57,7 @@ export function MissionsStep({ onNext }: MissionsStepProps) {
 
       <div className="space-y-3">
         {missions.map((m, i) => (
-          <div key={i} className="flex items-center gap-2">
+          <div key={m.id} className="flex items-center gap-2">
             <SelectInput
               value={m.category}
               onChange={(e) => {

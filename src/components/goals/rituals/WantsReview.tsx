@@ -1,5 +1,5 @@
 import { Check, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import * as checkInsRepo from "../../../db/repositories/check_ins";
 import { formatDateISO } from "../../../lib/rituals";
 import { useDiscardConfirmation } from "../../../lib/useDiscardConfirmation";
@@ -10,6 +10,7 @@ import { IconButton } from "../../ui/IconButton";
 import { SelectInput, TextArea, TextInput } from "../../ui/InputField";
 
 interface WantEntry {
+  id: number;
   text: string;
   category: "money" | "power" | "pleasure" | "honor" | "other";
   decision: "keep" | "release" | "reframe" | "";
@@ -23,13 +24,15 @@ interface WantsReviewProps {
 }
 
 export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
+  const reflectionId = useId();
+  const nextIdRef = useRef(1);
   const [wants, setWants] = useState<WantEntry[]>([
-    { text: "", category: "money", decision: "" },
+    { id: 0, text: "", category: "money", decision: "" },
   ]);
   const [reflection, setReflection] = useState("");
 
   const initialWants = [
-    { text: "", category: "money" as const, decision: "" as const },
+    { id: 0, text: "", category: "money" as const, decision: "" as const },
   ];
   const dirty =
     JSON.stringify(wants) !== JSON.stringify(initialWants) || reflection !== "";
@@ -57,7 +60,10 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
   };
 
   const addWant = () => {
-    setWants([...wants, { text: "", category: "other", decision: "" }]);
+    setWants([
+      ...wants,
+      { id: nextIdRef.current++, text: "", category: "other", decision: "" },
+    ]);
   };
 
   return (
@@ -85,7 +91,7 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
       <Card variant="elevated">
         <div className="space-y-3">
           {wants.map((want, i) => (
-            <div key={i} className="flex items-center gap-2">
+            <div key={want.id} className="flex items-center gap-2">
               <SelectInput
                 value={want.category}
                 onChange={(e) => {
@@ -124,11 +130,13 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
               />
               <div
                 className="flex gap-1"
+                // biome-ignore lint/a11y/useSemanticElements: this is a toggle-button group (aria-pressed), not a form fieldset.
                 role="group"
                 aria-label={`Decision for want ${i + 1}`}
               >
                 {(["keep", "release", "reframe"] as const).map((d) => (
                   <button
+                    type="button"
                     key={d}
                     aria-pressed={want.decision === d}
                     onClick={() => {
@@ -161,10 +169,14 @@ export function WantsReview({ onComplete, onCancel }: WantsReviewProps) {
         </div>
 
         <div className="mt-4">
-          <label className="mb-1 block text-xs font-medium text-text-secondary">
+          <label
+            htmlFor={reflectionId}
+            className="mb-1 block text-xs font-medium text-text-secondary"
+          >
             Reflection
           </label>
           <TextArea
+            id={reflectionId}
             value={reflection}
             onChange={(e) => setReflection(e.target.value)}
             placeholder="What did you notice? What will you release?"
