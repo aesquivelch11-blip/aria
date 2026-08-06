@@ -7,7 +7,7 @@ import {
   StickyNote,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import * as bigGoalsRepo from "../../db/repositories/big_goals";
 import * as notesRepo from "../../db/repositories/notes";
 import * as tasksRepo from "../../db/repositories/tasks";
@@ -22,6 +22,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Notice } from "../ui/Notice";
+import { useTaskCompletion } from "../../lib/useTaskCompletion";
 import { KanbanBoard } from "./KanbanBoard";
 
 interface ProjectDetailProps {
@@ -54,89 +55,40 @@ export function ProjectDetail({
   );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [pendingTaskIds, setPendingTaskIds] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const completionTimersRef = useRef<Map<number, number>>(new Map());
-
-  useEffect(() => {
-    const timers = completionTimersRef.current;
-    return () => {
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     try {
       setLoadError(null);
       setTasks(await tasksRepo.getTasksByProject(project.id));
     } catch {
       setLoadError("Couldn't load this project's tasks.");
     }
-  };
+  }, [project.id]);
 
-  const loadNotes = async () => {
+  const loadNotes = useCallback(async () => {
     try {
       setNotes(await notesRepo.getNotesByProject(project.id));
     } catch {
       /* notes are optional */
     }
-  };
+  }, [project.id]);
 
   useEffect(() => {
     loadTasks();
     loadNotes();
-  }, [project.id]);
+  }, [loadTasks, loadNotes]);
 
-  const handleToggleComplete = async (id: number) => {
-    const task = tasks.find((t) => t.id === id);
-    if (!task || pendingTaskIds.has(id)) return;
-    const completing = task.completed === 0;
+  const { pendingTaskIds, toggleTask } = useTaskCompletion({
+    updateTasks: setTasks,
+    onSettled: () => loadTasks(),
+    onError: (task) =>
+      setActionError(`Couldn't update "${task.title}". Try again.`),
+  });
 
+  const handleToggleComplete = (id: number) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
     setActionError(null);
-    setPendingTaskIds((current) => new Set(current).add(id));
-    setTasks((current) =>
-      current.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              completed: completing ? 1 : 0,
-              completed_at: completing ? new Date().toISOString() : null,
-            }
-          : t,
-      ),
-    );
-
-    try {
-      if (completing) await tasksRepo.completeTask(id);
-      else await tasksRepo.uncompleteTask(id);
-      const timer = window.setTimeout(() => {
-        setPendingTaskIds((current) => {
-          const next = new Set(current);
-          next.delete(id);
-          return next;
-        });
-        completionTimersRef.current.delete(id);
-        loadTasks();
-      }, 220);
-      completionTimersRef.current.set(id, timer);
-    } catch (error) {
-      setTasks((current) =>
-        current.map((t) =>
-          t.id === id
-            ? { ...t, completed: task.completed, completed_at: task.completed_at }
-            : t,
-        ),
-      );
-      setPendingTaskIds((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
-      setActionError(`Couldn't update "${task.title}". Try again.`);
-      console.error("Task toggle failed:", error);
-    }
+    void toggleTask(task);
   };
 
   const handleMoveTask = async (taskId: number, newStatus: string) => {
@@ -210,6 +162,7 @@ export function ProjectDetail({
   return (
     <PageContainer width="roomy">
       <button
+        type="button"
         onClick={onBack}
         className="flex items-center gap-2 text-sm text-text-secondary transition-colors duration-[var(--motion-duration-base)] hover:text-text"
       >

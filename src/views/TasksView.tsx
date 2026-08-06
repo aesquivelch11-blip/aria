@@ -18,6 +18,7 @@ import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
 import { formatLocalDateKey } from "../lib/dateTime";
 import { getNextOccurrence, parseRecurrenceRule } from "../lib/recurrence";
+import { useTaskCompletion } from "../lib/useTaskCompletion";
 
 interface TaskGroup {
   label: string;
@@ -46,19 +47,6 @@ export function TasksView({
   );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [pendingTaskIds, setPendingTaskIds] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const completionTimersRef = useRef<Map<number, number>>(new Map());
-
-  useEffect(() => {
-    const timers = completionTimersRef.current;
-    return () => {
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
   const loadData = useCallback(async () => {
     setLoading(true);
     let allTasks: Task[] = [];
@@ -128,54 +116,18 @@ export function TasksView({
     }
   };
 
-  const handleToggleComplete = async (id: number) => {
-    const task = tasks.find((t) => t.id === id);
-    if (!task || pendingTaskIds.has(id)) return;
-    const completing = task.completed === 0;
+  const { pendingTaskIds, toggleTask } = useTaskCompletion({
+    updateTasks: setTasks,
+    onSettled: () => loadData(),
+    onError: (task) =>
+      setActionError(`Couldn't update "${task.title}". Try again.`),
+  });
 
+  const handleToggleComplete = (id: number) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
     setActionError(null);
-    setPendingTaskIds((current) => new Set(current).add(id));
-    setTasks((current) =>
-      current.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              completed: completing ? 1 : 0,
-              completed_at: completing ? new Date().toISOString() : null,
-            }
-          : t,
-      ),
-    );
-
-    try {
-      if (completing) await tasksRepo.completeTask(id);
-      else await tasksRepo.uncompleteTask(id);
-      const timer = window.setTimeout(() => {
-        setPendingTaskIds((current) => {
-          const next = new Set(current);
-          next.delete(id);
-          return next;
-        });
-        completionTimersRef.current.delete(id);
-        loadData();
-      }, 220);
-      completionTimersRef.current.set(id, timer);
-    } catch (error) {
-      setTasks((current) =>
-        current.map((t) =>
-          t.id === id
-            ? { ...t, completed: task.completed, completed_at: task.completed_at }
-            : t,
-        ),
-      );
-      setPendingTaskIds((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
-      setActionError(`Couldn't update "${task.title}". Try again.`);
-      console.error("Task toggle failed:", error);
-    }
+    void toggleTask(task);
   };
 
   const handleSave = async (data: TaskFormData) => {
