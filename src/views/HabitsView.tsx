@@ -1,5 +1,5 @@
 import { Plus, Sparkles } from "lucide-react";
-import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HabitForm, type HabitDraft } from "../components/habits/HabitForm";
 import { HabitGrid } from "../components/habits/HabitGrid";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
@@ -25,7 +25,8 @@ import { useDialogExit } from "../lib/useDialogExit";
 import { useUpdateFade } from "../lib/motion";
 
 export interface HabitsViewProps {
-  pendingHabitIdRef?: MutableRefObject<number | null>;
+  pendingHabitId?: number | null;
+  onPendingHabitHandled?: () => void;
 }
 
 const EMPTY_DATES = new Set<string>();
@@ -77,7 +78,10 @@ function daysInMonthRange(year: number, month: number): string[] {
  * Aesthetic posture: Calm graphite-mist, sage-mist accent, anti-gamification.
  * Layout: bullet-journal-style grid — habits as rows, days-of-month as columns.
  */
-export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
+export function HabitsView({
+  pendingHabitId,
+  onPendingHabitHandled,
+}: HabitsViewProps = {}) {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -135,16 +139,15 @@ export function HabitsView({ pendingHabitIdRef }: HabitsViewProps = {}) {
   }, [loadData]);
 
   useEffect(() => {
-    const habitId = pendingHabitIdRef?.current;
-    if (habitId == null) return;
-    const target = habits.find((h) => h.id === habitId);
+    if (pendingHabitId == null || !loaded) return;
+    const target = habits.find((h) => h.id === pendingHabitId);
     if (target) {
       setEditing(target);
       setFormOpen(true);
     }
     // ponytail: always clear to prevent stale ref if habit was deleted
-    if (pendingHabitIdRef) pendingHabitIdRef.current = null;
-  }, [habits, pendingHabitIdRef]);
+    onPendingHabitHandled?.();
+  }, [habits, loaded, onPendingHabitHandled, pendingHabitId]);
 
   function shiftMonth(delta: number) {
     setMonthCursor((prev) => {
