@@ -38,7 +38,7 @@ import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Notice } from "../ui/Notice";
 import { getIconComponent } from "./IconPicker";
 import { DatabaseCanvas } from "./DatabaseCanvas";
-import { DatabaseRecordPanel } from "./DatabaseRecordPanel";
+import { DatabaseRowPanel } from "./DatabaseRowPanel";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewToolbar } from "./DatabaseViewToolbar";
 
@@ -118,7 +118,7 @@ export function DatabaseWorkspace({
   const [config, setConfig] = useState<DatabaseViewConfig>(EMPTY_CONFIG);
   const [query, setQuery] = useState("");
   const [activeRowId, setActiveRowId] = useState<number | null>(null);
-  const [recordTrigger, setRecordTrigger] = useState<HTMLElement | null>(null);
+  const [panelTrigger, setPanelTrigger] = useState<HTMLElement | null>(null);
   const [rowDeleteTarget, setRowDeleteTarget] = useState<DatabaseRow | null>(
     null,
   );
@@ -264,7 +264,7 @@ export function DatabaseWorkspace({
   // ── View mutations ────────────────────────────────────────────────────
 
   // ponytail: `rethrow` is only for handlers whose callers already surface
-  // the rejection inline (per-cell error, record-panel autosave); everyone
+  // the rejection inline (per-cell error, row-panel autosave); everyone
   // else swallows so fire-and-forget onClick callers never see a rejection.
   async function wrapMutation<T>(
     fn: () => Promise<T>,
@@ -390,14 +390,14 @@ export function DatabaseWorkspace({
     await wrapMutation(async () => {
       const id = await repo.createRow(databaseId);
       await loadData({ silent: true });
-      setRecordTrigger(null);
+      setPanelTrigger(null);
       setActiveRowId(id);
     });
   }
 
   function handleOpenRow(rowId: number, trigger: HTMLElement) {
     setActiveRowId(rowId);
-    setRecordTrigger(trigger);
+    setPanelTrigger(trigger);
   }
 
   async function handleUpdateRow(rowId: number, patch: DatabaseRowPatch) {
@@ -524,7 +524,7 @@ export function DatabaseWorkspace({
       }
       if (cancelled) return;
       if (row) {
-        setRecordTrigger(null);
+        setPanelTrigger(null);
         setActiveRowId(initialRowId);
       } else {
         setInitialRowError(true);
@@ -974,7 +974,7 @@ export function DatabaseWorkspace({
       )}
 
       {activeRow && (
-        <DatabaseRecordPanel
+        <DatabaseRowPanel
           row={activeRow}
           columns={columns}
           cells={cellsMap.get(activeRow.id) ?? []}
@@ -986,7 +986,7 @@ export function DatabaseWorkspace({
           onDuplicate={() => handleDuplicateActiveRow(activeRow.id)}
           onDelete={() => handleRequestDeleteRow(activeRow)}
           onClose={() => setActiveRowId(null)}
-          returnFocusTo={recordTrigger}
+          returnFocusTo={panelTrigger}
         />
       )}
 

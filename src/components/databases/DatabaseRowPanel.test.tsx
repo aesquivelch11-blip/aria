@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DatabaseRecordPanel } from "./DatabaseRecordPanel";
+import { DatabaseRowPanel } from "./DatabaseRowPanel";
 
 vi.mock("../notes/NoteEditor", () => ({
   NoteEditor: ({
@@ -12,7 +12,7 @@ vi.mock("../notes/NoteEditor", () => ({
     onChange: (value: string) => void;
   }) => (
     <textarea
-      aria-label="Record body"
+      aria-label="Row body"
       value={content}
       onChange={(event) => onChange(event.target.value)}
     />
@@ -41,12 +41,12 @@ const columns = [
 ];
 const cells = [{ id: 1, row_id: 1, column_id: 1, value: "Done" }];
 
-describe("DatabaseRecordPanel", () => {
+describe("DatabaseRowPanel", () => {
   afterEach(() => vi.useRealTimers());
 
   it("renders title, properties, body, and row actions", () => {
     render(
-      <DatabaseRecordPanel
+      <DatabaseRowPanel
         row={row}
         columns={columns}
         cells={cells}
@@ -58,7 +58,7 @@ describe("DatabaseRecordPanel", () => {
     );
     expect(screen.getByRole("dialog", { name: "Alpha" })).toBeVisible();
     expect(screen.getByDisplayValue("Alpha")).toBeVisible();
-    expect(screen.getByLabelText("Record body")).toHaveValue("Context");
+    expect(screen.getByLabelText("Row body")).toHaveValue("Context");
     expect(screen.getByText("Status")).toBeVisible();
     expect(screen.getByRole("button", { name: "Duplicate row" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Delete row" })).toBeVisible();
@@ -68,7 +68,7 @@ describe("DatabaseRecordPanel", () => {
     vi.useFakeTimers();
     const onUpdateRow = vi.fn().mockResolvedValue(undefined);
     render(
-      <DatabaseRecordPanel
+      <DatabaseRowPanel
         row={row}
         columns={columns}
         cells={cells}
@@ -97,7 +97,7 @@ describe("DatabaseRecordPanel", () => {
   it("keeps panel open and shows Retry when save fails", async () => {
     const onUpdateRow = vi.fn().mockRejectedValue(new Error("offline"));
     render(
-      <DatabaseRecordPanel
+      <DatabaseRowPanel
         row={row}
         columns={columns}
         cells={cells}
@@ -107,7 +107,7 @@ describe("DatabaseRecordPanel", () => {
         onClose={vi.fn()}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Record body"), {
+    fireEvent.change(screen.getByLabelText("Row body"), {
       target: { value: "New body" },
     });
     await waitFor(() => expect(screen.getByText("Could not save")).toBeVisible());
@@ -121,7 +121,7 @@ describe("DatabaseRecordPanel", () => {
     trigger.focus();
     const onClose = vi.fn();
     render(
-      <DatabaseRecordPanel
+      <DatabaseRowPanel
         row={row}
         columns={columns}
         cells={cells}
@@ -132,14 +132,14 @@ describe("DatabaseRecordPanel", () => {
         returnFocusTo={trigger}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close row panel" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     trigger.remove();
   });
 
   it("renders metadata with a backdrop", () => {
     const { container } = render(
-      <DatabaseRecordPanel row={row} columns={columns} cells={cells} onUpdateRow={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />,
+      <DatabaseRowPanel row={row} columns={columns} cells={cells} onUpdateRow={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />,
     );
     expect(screen.getByText(/Created Jul 30, 2026/)).toBeVisible();
     expect(screen.getByText(/Updated Aug 1, 2026/)).toBeVisible();
@@ -149,7 +149,7 @@ describe("DatabaseRecordPanel", () => {
   it("clears Saved after two seconds", async () => {
     vi.useFakeTimers();
     const onUpdateRow = vi.fn().mockResolvedValue(undefined);
-    render(<DatabaseRecordPanel row={row} columns={columns} cells={cells} onUpdateRow={onUpdateRow} onDuplicate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />);
+    render(<DatabaseRowPanel row={row} columns={columns} cells={cells} onUpdateRow={onUpdateRow} onDuplicate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />);
     fireEvent.change(screen.getByDisplayValue("Alpha"), { target: { value: "Updated" } });
     await act(async () => { await vi.advanceTimersByTimeAsync(700); });
     expect(screen.getByText("Saved")).toBeVisible();
@@ -176,7 +176,7 @@ describe("DatabaseRecordPanel", () => {
       },
     ];
     render(
-      <DatabaseRecordPanel
+      <DatabaseRowPanel
         row={row}
         columns={[columns[0], relationColumn]}
         cells={relationCells}

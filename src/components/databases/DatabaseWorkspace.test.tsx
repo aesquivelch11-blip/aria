@@ -305,7 +305,7 @@ describe("DatabaseWorkspace", () => {
       "aria-selected",
       "true",
     );
-    // The deep link overrides view memory: the row's record panel opens.
+    // The deep link overrides view memory: the row panel opens.
     expect(await screen.findByLabelText("Row title")).toHaveValue("Alpha");
   });
 

@@ -15,7 +15,7 @@ import { CellEditor } from "./CellEditor";
 import { CellRenderer } from "./CellRenderer";
 import { NoteEditor } from "../notes/NoteEditor";
 
-export interface DatabaseRecordPanelProps {
+export interface DatabaseRowPanelProps {
   row: DatabaseRow;
   columns: DatabaseColumn[];
   cells: DatabaseCell[];
@@ -42,7 +42,7 @@ type SaveStatus = "idle" | "saving" | "saved" | "error";
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-function formatRecordDate(value: string): string {
+function formatRowDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
@@ -50,7 +50,7 @@ function formatRecordDate(value: string): string {
   }).format(new Date(value));
 }
 
-export function DatabaseRecordPanel({
+export function DatabaseRowPanel({
   row,
   columns,
   cells,
@@ -61,7 +61,7 @@ export function DatabaseRecordPanel({
   onDelete,
   onClose,
   returnFocusTo,
-}: DatabaseRecordPanelProps) {
+}: DatabaseRowPanelProps) {
   const [title, setTitle] = useState(row.title);
   const [body, setBody] = useState(row.body);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
@@ -180,7 +180,7 @@ export function DatabaseRecordPanel({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        data-record-panel
+        data-row-panel
         onKeyDown={handleKeyDown}
         className="absolute inset-y-0 right-0 flex w-[min(26rem,100%)] flex-col border-l border-border bg-surface shadow-lift max-md:inset-x-0 max-md:w-full"
       >
@@ -217,12 +217,12 @@ export function DatabaseRecordPanel({
             )}
           </div>
           <p className="text-xs text-text-tertiary">
-            Created {formatRecordDate(row.created_at)} · Updated {formatRecordDate(row.updated_at)}
+            Created {formatRowDate(row.created_at)} · Updated {formatRowDate(row.updated_at)}
           </p>
         </div>
         <Button
           variant="ghost"
-          aria-label="Close record"
+          aria-label="Close row panel"
           onClick={() => void onClose()}
           className="px-2 py-1"
         >
