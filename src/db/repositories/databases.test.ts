@@ -199,6 +199,30 @@ describe("databases repository", () => {
     });
   });
 
+  describe("row loading", () => {
+    it("loads every row (no LIMIT) when no limit option is given", async () => {
+      mockSelect.mockResolvedValue([]);
+
+      await getRows(1);
+
+      expect(mockSelect).toHaveBeenCalledWith(
+        "SELECT * FROM database_rows WHERE database_id = $1 ORDER BY sort_order ASC",
+        [1],
+      );
+    });
+
+    it("applies LIMIT/OFFSET only when a limit option is given", async () => {
+      mockSelect.mockResolvedValue([]);
+
+      await getRows(1, { limit: 10, offset: 5 });
+
+      expect(mockSelect).toHaveBeenCalledWith(
+        "SELECT * FROM database_rows WHERE database_id = $1 ORDER BY sort_order ASC LIMIT $2 OFFSET $3",
+        [1, 10, 5],
+      );
+    });
+  });
+
   describe("row CRUD", () => {
     it("creates and retrieves rows", async () => {
       mockExecute.mockResolvedValue({ lastInsertId: 1 });

@@ -190,11 +190,14 @@ export async function getRows(
   const db = await getDb();
   const orderBy = options?.orderBy ?? "sort_order";
   const orderDir = options?.orderDir ?? "ASC";
-  const limit = options?.limit ?? 500;
-  const offset = options?.offset ?? 0;
+  const base = `SELECT * FROM database_rows WHERE database_id = $1 ORDER BY ${orderBy} ${orderDir}`;
+  if (options?.limit === undefined) {
+    return db.select<DatabaseRow[]>(base, [databaseId]);
+  }
+  const offset = options.offset ?? 0;
   return db.select<DatabaseRow[]>(
-    `SELECT * FROM database_rows WHERE database_id = $1 ORDER BY ${orderBy} ${orderDir} LIMIT $2 OFFSET $3`,
-    [databaseId, limit, offset],
+    `${base} LIMIT $2 OFFSET $3`,
+    [databaseId, options.limit, offset],
   );
 }
 
