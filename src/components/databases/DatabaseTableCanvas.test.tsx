@@ -471,4 +471,9 @@ describe("DatabaseTableCanvas", () => {
     await user.click(screen.getByRole("button", { name: "Title" }));
     expect(onSortChange).toHaveBeenCalledWith([{ columnId: "title", dir: "ASC" }]);
   });
+
+  it("shows an 'Empty' affordance hint in blank non-checkbox cells", () => {
+    render(<DatabaseTableCanvas {...props} />);
+    expect(screen.getByText("Empty")).toBeInTheDocument();
+  });
 });

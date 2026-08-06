@@ -407,6 +407,7 @@ function FragmentRow({
       </td>
       {visibleColumns.map((col) => {
         const value = getCellVal(row.id, col.id);
+        const isEmpty = value === null || value === "";
         const isEditingThis =
           editingCell?.rowId === row.id && editingCell?.columnId === col.id;
 
@@ -452,13 +453,19 @@ function FragmentRow({
                 }}
                 className="block w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <CellRenderer
-                  columnType={col.column_type}
-                  config={col.config}
-                  value={value}
-                  showEmpty={false}
-                  relationTitles={relationTitles}
-                />
+                {isEmpty ? (
+                  <span className="text-xs text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100">
+                    Empty
+                  </span>
+                ) : (
+                  <CellRenderer
+                    columnType={col.column_type}
+                    config={col.config}
+                    value={value}
+                    showEmpty={false}
+                    relationTitles={relationTitles}
+                  />
+                )}
               </div>
             ) : (
               <button
@@ -497,13 +504,19 @@ function FragmentRow({
                 }}
                 className={cn("w-full text-left", SINGLE_LINE_TYPES[col.column_type] && "block truncate")}
               >
-                <CellRenderer
-                  columnType={col.column_type}
-                  config={col.config}
-                  value={value}
-                  showEmpty={false}
-                  relationTitles={relationTitles}
-                />
+                {isEmpty && col.column_type !== "checkbox" ? (
+                  <span className="text-xs text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100">
+                    Empty
+                  </span>
+                ) : (
+                  <CellRenderer
+                    columnType={col.column_type}
+                    config={col.config}
+                    value={value}
+                    showEmpty={false}
+                    relationTitles={relationTitles}
+                  />
+                )}
               </button>
             )}
             {cellSaveError?.columnId === col.id && (
