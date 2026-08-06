@@ -10,6 +10,7 @@ import {
 } from "@dnd-kit/core";
 import {
   SortableContext,
+  arrayMove,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -38,6 +39,11 @@ export interface DatabaseBoardProps {
   onAddRow: (groupId: string) => Promise<number | undefined>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onMoveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
+  onReorderRows: (orderedIds: number[]) => Promise<void>;
+  // Per-view card fields (ADR-0002); undefined = first three non-empty.
+  cardPropertyIds?: number[];
+  // Falls back to `columns` for callers that don't pass visibility.
+  visibleColumns?: DatabaseColumn[];
 }
 
 function parseOptions(config: string): SelectOption[] {
@@ -118,7 +124,7 @@ function BoardCard({
         <p className="text-sm text-text truncate">{title || "Untitled"}</p>
         {metadata.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
-            {metadata.slice(0, 3).map((m) => (
+            {metadata.map((m) => (
               <span key={m.columnId} className="text-xs text-text-tertiary">
                 <CellRenderer
                   columnType={m.columnType as DatabaseColumn["column_type"]}
@@ -203,6 +209,9 @@ export function DatabaseBoard({
   onAddRow,
   onOpenRow,
   onMoveCell,
+  onReorderRows,
+  cardPropertyIds,
+  visibleColumns,
 }: DatabaseBoardProps) {
   // ADR-0002: the board groups by exactly one single-select column.
   const selectColumns = useMemo(
@@ -265,16 +274,39 @@ export function DatabaseBoard({
     return row.title || `Row ${row.id}`;
   }
 
+  // ADR-0002: cards show exactly the view's picked properties (skipping
+  // empty cells), or fall back to the first three non-empty properties.
   function getRowMetadata(row: DatabaseRow) {
-    return columns
-      .filter((c) => c.id !== activeGroupCol?.id && c.column_type !== "text")
-      .slice(0, 3)
-      .map((c) => ({
-        columnId: c.id,
-        value: getCellVal(cellsMap, row.id, c.id),
-        columnType: c.column_type,
-        config: c.config,
-      }));
+    const candidates =
+      cardPropertyIds !== undefined
+        ? cardPropertyIds
+            .map((id) => columns.find((c) => c.id === id))
+            .filter(
+              (c): c is DatabaseColumn =>
+                c !== undefined && c.id !== activeGroupCol?.id,
+            )
+        : (visibleColumns ?? columns).filter(
+            (c) => c.id !== activeGroupCol?.id,
+          );
+    const entries: {
+      columnId: number;
+      value: string | null;
+      columnType: string;
+      config: string;
+    }[] = [];
+    for (const col of candidates) {
+      const value = getCellVal(cellsMap, row.id, col.id);
+      if (value === null || value === "") continue;
+      entries.push({
+        columnId: col.id,
+        value,
+        columnType: col.column_type,
+        config: col.config,
+      });
+      // The fallback is capped at three; an explicit pick is not.
+      if (cardPropertyIds === undefined && entries.length === 3) break;
+    }
+    return entries;
   }
 
   async function handleDragEnd(event: DragEndEvent) {
@@ -283,14 +315,41 @@ export function DatabaseBoard({
 
     const draggedRowId = Number(active.id);
     const targetGroupId = resolveBoardDropGroup(groups, over.id);
-    if (targetGroupId !== null) {
-      const newValue = targetGroupId === "__uncategorized__" ? null : targetGroupId;
+    if (targetGroupId === null) return;
+
+    const currentValue = getCellVal(cellsMap, draggedRowId, activeGroupCol.id);
+    const currentGroup =
+      currentValue && groups.has(currentValue)
+        ? currentValue
+        : "__uncategorized__";
+
+    if (targetGroupId === currentGroup) {
+      // Same column: only a card-over-card drop reorders (ADR-0002: the
+      // board's order is always the manual sort_order).
+      if (typeof over.id !== "number") return;
+      const overRowId = Number(over.id);
+      const draggedIndex = rows.findIndex((r) => r.id === draggedRowId);
+      const overIndex = rows.findIndex((r) => r.id === overRowId);
+      if (draggedIndex < 0 || overIndex < 0) return;
       try {
-        await onMoveCell(draggedRowId, activeGroupCol.id, newValue);
+        await onReorderRows(
+          arrayMove(rows.map((r) => r.id), draggedIndex, overIndex),
+        );
         onRefresh();
       } catch {
         // ponytail: retain current UI; next refresh restores persisted state
       }
+      return;
+    }
+
+    // Between columns: write the group cell (the single-select value).
+    const newValue =
+      targetGroupId === "__uncategorized__" ? null : targetGroupId;
+    try {
+      await onMoveCell(draggedRowId, activeGroupCol.id, newValue);
+      onRefresh();
+    } catch {
+      // ponytail: retain current UI; next refresh restores persisted state
     }
   }
 

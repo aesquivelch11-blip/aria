@@ -461,6 +461,42 @@ export function DatabaseViewToolbar({
                   </div>
                 );
               })}
+              {viewType === "board" && (
+                <div className="space-y-2 border-t border-border pt-2">
+                  <p className="text-xs font-medium text-text-tertiary">
+                    Card properties
+                  </p>
+                  {columns
+                    .filter((c) => c.id !== config.groupByColumnId)
+                    .map((col) => (
+                      <label
+                        key={col.id}
+                        className="flex items-center gap-2 text-sm text-text"
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Show on cards: ${col.name}`}
+                          checked={
+                            config.cardPropertyIds?.includes(col.id) ?? false
+                          }
+                          onChange={(e) => {
+                            const current = config.cardPropertyIds ?? [];
+                            const ids = e.target.checked
+                              ? [...current, col.id]
+                              : current.filter((id) => id !== col.id);
+                            applyConfig({ ...config, cardPropertyIds: ids });
+                          }}
+                        />
+                        <span className="truncate">{col.name}</span>
+                      </label>
+                    ))}
+                  {config.cardPropertyIds === undefined && (
+                    <p className="text-xs text-text-tertiary">
+                      Unset — cards show the first three non-empty properties.
+                    </p>
+                  )}
+                </div>
+              )}
               <Button variant="secondary" className="mt-2 w-full" onClick={onAddColumn}>
                 <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
                 Add property

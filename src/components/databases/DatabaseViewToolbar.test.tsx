@@ -567,4 +567,15 @@ describe("DatabaseViewToolbar", () => {
     expect(screen.getByRole("button", { name: "Status" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
+
+  it("picks card properties for board views", async () => {
+    const user = userEvent.setup();
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({ viewType: "board", onConfigChange });
+    await user.click(screen.getByRole("button", { name: "Properties" }));
+    await user.click(screen.getByLabelText("Show on cards: Status"));
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({ cardPropertyIds: [1] }),
+    );
+  });
 });
