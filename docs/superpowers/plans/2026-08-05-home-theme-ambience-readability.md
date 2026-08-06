@@ -209,6 +209,14 @@ git commit -m "feat: synchronize native window theme"
 
 ### Task 2: Add Home quiet zones around text that sits over rain ambience
 
+> **SUPERSEDED (2026-08-06):** This task's `.home-ambient-quiet` treatment
+> was reverted — it conflicted with `DESIGN.md`'s "Home tab contract"
+> ("no card surrounds" the greeting; rail uses "divided open lists instead
+> of nested bordered mini-cards") and the user did not want it. See
+> `docs/superpowers/specs/2026-08-06-home-ambient-quiet-removal-design.md`
+> for the removal record. Task 1 above (native window theme sync) is
+> unaffected and remains shipped.
+
 **Files:**
 - Modify: `src/index.css` after the existing `@utility glass` block
 - Modify: `src/views/HomeView.tsx:147-161, 371-385`

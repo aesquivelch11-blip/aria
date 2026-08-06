@@ -163,7 +163,7 @@ export function HomeView({
 
   return (
     <PageContainer width="wide">
-      <header className="home-ambient-quiet px-4 py-3">
+      <header className="pt-2">
         <p className="text-xs font-medium uppercase tracking-wide text-text-tertiary">
           {formatDate(now)}
         </p>
@@ -384,7 +384,7 @@ export function HomeView({
 
         <aside
           data-testid="home-secondary"
-          className="home-ambient-quiet min-w-0 space-y-8 p-4"
+          className="min-w-0 space-y-8"
           aria-label="Home supporting information"
         >
           <GoalPulse onOpenGoal={onOpenGoal} onOpenGoals={onOpenGoals} />

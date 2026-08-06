@@ -492,14 +492,18 @@ describe("HomeView", () => {
     await waitFor(() => expect(today).toHaveAttribute("aria-selected", "true"));
   });
 
-  it("uses quiet zones for ambient Home text without changing the task anchor", async () => {
+  it("keeps ambient Home text bare — no card around the greeting or supporting rail", async () => {
     renderHome();
 
     const heading = await screen.findByRole("heading", { level: 1 });
-    expect(heading.closest("header")).toHaveClass("home-ambient-quiet");
-    expect(screen.getByLabelText("Home supporting information")).toHaveClass(
-      "home-ambient-quiet",
-    );
+    const header = heading.closest("header");
+    expect(header).not.toHaveClass("home-ambient-quiet");
+    expect(header).toHaveClass("pt-2");
+
+    const aside = screen.getByLabelText("Home supporting information");
+    expect(aside).not.toHaveClass("home-ambient-quiet");
+    expect(aside).toHaveClass("min-w-0", "space-y-8");
+
     expect(screen.getByTestId("home-task-surface")).toHaveClass("shadow-lift");
   });
 });
