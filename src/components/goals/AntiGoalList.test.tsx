@@ -23,7 +23,13 @@ describe("AntiGoalList onMutation", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Delete guardrail permanently" }),
     );
-    await waitFor(() => expect(onMutation).toHaveBeenCalledTimes(1));
+    await waitFor(
+      () => expect(onMutation).toHaveBeenCalledTimes(1),
+      // Parallel-suite contention: the deletion round-trip can exceed the
+      // 1000ms default under load (same family as the notes perf budget in
+      // 21c6605). 2000ms keeps the contract, not the timing.
+      { timeout: 2000 },
+    );
   });
 });
 
