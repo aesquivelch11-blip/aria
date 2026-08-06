@@ -222,6 +222,11 @@ export function DatabaseTableCanvas({
 
   return (
     <div className="relative">
+      <DndContext
+        sensors={columnSensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleColumnDragEnd}
+      >
       <div ref={scrollRef} className="overflow-x-auto">
         <table className="table-fixed border-collapse text-sm">
           <caption className="sr-only">
@@ -247,12 +252,7 @@ export function DatabaseTableCanvas({
                 onResizeEnd={(w) => handleResizeEnd(TITLE_COLUMN_KEY, w)}
               />
             </th>
-            <DndContext
-              sensors={columnSensors}
-              collisionDetection={closestCenter}
-              onDragEnd={handleColumnDragEnd}
-            >
-              <SortableContext
+            <SortableContext
                 items={visibleColumns.map((c) => c.id)}
                 strategy={horizontalListSortingStrategy}
               >
@@ -277,7 +277,6 @@ export function DatabaseTableCanvas({
                   />
                 ))}
               </SortableContext>
-            </DndContext>
             <th className="w-8 border-b border-border bg-surface-elevated" />
           </tr>
         </thead>
@@ -306,6 +305,7 @@ export function DatabaseTableCanvas({
         </tbody>
       </table>
       </div>
+      </DndContext>
       {overflowing && (
         <div
           aria-hidden="true"
