@@ -24,6 +24,7 @@ vi.mock("../db/repositories/projects", () => ({
 }));
 
 import { open } from "@tauri-apps/plugin-dialog";
+import type { DirEntry } from "@tauri-apps/plugin-fs";
 import { readDir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import * as notesRepo from "../db/repositories/notes";
 import * as projectsRepo from "../db/repositories/projects";
@@ -129,7 +130,7 @@ describe("notesPort", () => {
       vi.mocked(open).mockResolvedValue("/import");
       vi.mocked(readDir).mockResolvedValue([
         { isFile: true, name: "note.md" },
-      ] as any);
+      ] as unknown as DirEntry[]);
       vi.mocked(readTextFile).mockResolvedValue(
         "---\ntitle: Updated\naria-id: 7\n---\n\nNew body",
       );
@@ -149,7 +150,7 @@ describe("notesPort", () => {
       vi.mocked(open).mockResolvedValue("/import");
       vi.mocked(readDir).mockResolvedValue([
         { isFile: true, name: "note.md" },
-      ] as any);
+      ] as unknown as DirEntry[]);
       vi.mocked(readTextFile).mockResolvedValue(
         "---\ntitle: Fresh\n---\n\nBrand new body",
       );
