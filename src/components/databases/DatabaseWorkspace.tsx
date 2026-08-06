@@ -221,6 +221,11 @@ export function DatabaseWorkspace({
     }
   }, [activeView, columns]);
 
+  // The search query is per-view state: switching views must not leak it.
+  useEffect(() => {
+    setQuery("");
+  }, [activeViewId]);
+
   const { rows: visibleRows, visibleColumns } = useMemo(
     () => applyDatabaseView(rows, columns, cellsMap, config, query),
     [rows, columns, cellsMap, config, query],

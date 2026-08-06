@@ -248,6 +248,20 @@ describe("DatabaseWorkspace", () => {
     await waitFor(() => expect(setLastActiveViewId).toHaveBeenCalledWith(1, 2));
   });
 
+  it("clears the ephemeral search query when switching views", async () => {
+    const user = userEvent.setup();
+    getViews.mockResolvedValue([
+      views[0],
+      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    const search = await screen.findByLabelText("Search this database");
+    await user.type(search, "Beta");
+    expect(search).toHaveValue("Beta");
+    await user.click(screen.getByRole("tab", { name: "Reading" }));
+    expect(screen.getByLabelText("Search this database")).toHaveValue("");
+  });
+
   it("opens a deep-linked row while the remembered view stays active", async () => {
     getViews.mockResolvedValue([
       views[0],
