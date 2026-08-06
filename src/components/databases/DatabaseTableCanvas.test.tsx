@@ -101,6 +101,7 @@ const props = {
   onResizeColumn: vi.fn(),
   onReorderColumns: vi.fn(),
   onReorderRows: vi.fn(),
+  onEditColumnConfig: vi.fn(),
 };
 
 // ponytail: the canvas does not own editing state; the workspace does. This

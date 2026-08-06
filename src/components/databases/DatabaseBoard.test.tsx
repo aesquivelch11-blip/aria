@@ -123,7 +123,7 @@ describe("DatabaseBoard", () => {
       id: 3,
       database_id: 1,
       name: "Tags",
-      column_type: "multi_select",
+      column_type: "multi_select" as const,
       config: JSON.stringify({ options: [] }),
       sort_order: 0,
       created_at: "",

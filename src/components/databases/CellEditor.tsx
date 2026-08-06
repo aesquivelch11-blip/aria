@@ -111,7 +111,8 @@ function NumberEditor({
   onMove,
 }: {
   value: string;
-  onSubmit: (v: string) => void;
+  // null = cleared cell (a blank number/currency cell really means empty).
+  onSubmit: (v: string | null) => void;
   onCancel: () => void;
   onMove?: (dir: MoveDir) => void;
 }) {
