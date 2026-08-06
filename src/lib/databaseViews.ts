@@ -73,7 +73,12 @@ export function parseDatabaseViewConfig(raw: string, columns: DatabaseColumn[]):
     const groupByColumnId = parsed.groupByColumnId != null && columns.some(c => c.id === parsed.groupByColumnId)
       ? parsed.groupByColumnId : null;
     const columnWidths = filterValidColumnWidths(parsed.columnWidths, columns);
-    return { visibleColumnIds, sort, filters, groupByColumnId, columnWidths };
+    const cardPropertyIds = Array.isArray(parsed.cardPropertyIds)
+      ? parsed.cardPropertyIds.filter(
+          (id: unknown): id is number => typeof id === "number" && columns.some(c => c.id === id),
+        )
+      : undefined;
+    return { visibleColumnIds, sort, filters, groupByColumnId, cardPropertyIds, columnWidths };
   } catch {
     return { visibleColumnIds: columns.map(c => c.id), sort: [], filters: [], groupByColumnId: null, columnWidths: {} };
   }

@@ -82,6 +82,19 @@ describe("database view helpers", () => {
     // 9, then 5, then the empty row — empty never floats to the top.
     expect(result.rows.map((r) => r.id)).toEqual([3, 1, 2]);
   });
+
+  it("parses cardPropertyIds, dropping unknown ids", () => {
+    const config = parseDatabaseViewConfig(
+      JSON.stringify({ visibleColumnIds: [1, 2], cardPropertyIds: [2, 999] }),
+      columns,
+    );
+    expect(config.cardPropertyIds).toEqual([2]);
+  });
+
+  it("leaves cardPropertyIds undefined when absent", () => {
+    const config = parseDatabaseViewConfig(JSON.stringify({ visibleColumnIds: [1, 2] }), columns);
+    expect(config.cardPropertyIds).toBeUndefined();
+  });
 });
 
 describe("mergeReorderedColumnIds", () => {
