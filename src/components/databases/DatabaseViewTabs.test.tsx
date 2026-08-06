@@ -8,13 +8,13 @@ const userView = { id: 2, database_id: 1, name: "Reading", view_type: "table" as
 
 describe("DatabaseViewTabs", () => {
   it("renders every view as a tab", () => {
-    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     expect(screen.getByRole("tab", { name: "All items" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Reading" })).toBeVisible();
   });
 
   it("marks the default view's tab with a badge", () => {
-    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     const badge = screen.getByLabelText("Default view");
     expect(badge).toBeVisible();
     expect(screen.getAllByLabelText("Default view")).toHaveLength(1);
@@ -27,7 +27,7 @@ describe("DatabaseViewTabs", () => {
   it("calls onSelect when clicking a tab", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={onSelect} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={onSelect} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     await user.click(screen.getByRole("tab", { name: "Reading" }));
     expect(onSelect).toHaveBeenCalledWith(2);
   });
@@ -35,7 +35,7 @@ describe("DatabaseViewTabs", () => {
   it("system view menu does not expose Delete", async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     // No delete action available for system view
     // Find menu trigger and verify delete not present
     // ponytail: test presence of non-deletable indicator via menu contents
@@ -46,7 +46,7 @@ describe("DatabaseViewTabs", () => {
   it("confirms before deleting a user view", async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "View menu: Reading" }));
     await user.click(screen.getByRole("menuitem", { name: /delete/i }));
     // The dialog appears first; onDelete stays uncalled.
@@ -59,7 +59,7 @@ describe("DatabaseViewTabs", () => {
   it("cancels view deletion without calling onDelete", async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "View menu: Reading" }));
     await user.click(screen.getByRole("menuitem", { name: /delete/i }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -69,9 +69,18 @@ describe("DatabaseViewTabs", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers switching a table view to board from the menu", async () => {
+    const user = userEvent.setup();
+    const onChangeType = vi.fn();
+    render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={onChangeType} />);
+    await user.click(screen.getByRole("button", { name: "View menu: Reading" }));
+    await user.click(screen.getByRole("menuitem", { name: "Change to board" }));
+    expect(onChangeType).toHaveBeenCalledWith(userView);
+  });
+
   it("shows create form when New view is clicked", async () => {
     const user = userEvent.setup();
-    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "New view" }));
     expect(screen.getByLabelText("View name")).toBeVisible();
     expect(screen.getByLabelText("Layout")).toBeVisible();
@@ -79,7 +88,7 @@ describe("DatabaseViewTabs", () => {
   });
 
   it("keeps New view outside the tablist", () => {
-    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     const tablist = screen.getByRole("tablist");
     expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(1);
     expect(tablist.querySelector('[aria-label="New view"]')).toBeNull();
@@ -88,7 +97,7 @@ describe("DatabaseViewTabs", () => {
   it("selects the next view with ArrowRight", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={onSelect} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={onSelect} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     const tab = screen.getByRole("tab", { name: "All items" });
     tab.focus();
     await user.keyboard("{ArrowRight}");
@@ -97,7 +106,7 @@ describe("DatabaseViewTabs", () => {
 
   it("reports whether a view menu is expanded", async () => {
     const user = userEvent.setup();
-    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    render(<DatabaseViewTabs views={[systemView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} onChangeType={vi.fn()} />);
     const menu = screen.getByRole("button", { name: "View menu: All items" });
     expect(menu).toHaveAttribute("aria-expanded", "false");
     await user.click(menu);

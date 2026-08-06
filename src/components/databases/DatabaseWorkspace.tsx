@@ -333,6 +333,30 @@ export function DatabaseWorkspace({
     });
   }
 
+  async function handleChangeViewType(view: DatabaseView) {
+    const nextType = view.view_type === "board" ? "table" : "board";
+    await wrapMutation(async () => {
+      const parsed = parseDatabaseViewConfig(view.config, columns);
+      let nextConfig = parsed;
+      // ADR-0002: the board groups by exactly one single-select column.
+      // Switching to board drops a group-by that points at anything else;
+      // a board without a select column shows its existing empty state.
+      if (nextType === "board" && parsed.groupByColumnId != null) {
+        const groupColumn = columns.find(
+          (c) => c.id === parsed.groupByColumnId,
+        );
+        if (groupColumn?.column_type !== "select") {
+          nextConfig = { ...parsed, groupByColumnId: null };
+        }
+      }
+      await repo.updateView(view.id, {
+        view_type: nextType,
+        config: JSON.stringify(nextConfig),
+      });
+      setViews(await repo.getViews(databaseId));
+    });
+  }
+
   async function handleRenameViewCommit(name: string) {
     if (!renamingView) return;
     await wrapMutation(async () => {
@@ -776,6 +800,7 @@ export function DatabaseWorkspace({
             onDuplicate={handleDuplicateView}
             onDelete={handleDeleteView}
             onSetDefault={handleSetDefaultView}
+            onChangeType={handleChangeViewType}
           />
           <DatabaseViewToolbar
             query={query}

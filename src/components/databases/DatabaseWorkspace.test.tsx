@@ -142,6 +142,70 @@ describe("DatabaseWorkspace", () => {
     await waitFor(() => expect(deleteView).toHaveBeenCalledWith(2));
   });
 
+  it("switches a view to board and clears a non-select group-by", async () => {
+    const user = userEvent.setup();
+    getColumns.mockResolvedValue([
+      ...columns,
+      { id: 2, database_id: 1, name: "Tags", column_type: "multi_select" as const, config: "{}", sort_order: 1, created_at: "2026-07-30T00:00:00Z" },
+    ]);
+    getViews.mockResolvedValue([
+      {
+        ...views[0],
+        config: JSON.stringify({
+          visibleColumnIds: [1, 2],
+          sort: [{ columnId: 1, dir: "ASC" }],
+          filters: [{ columnId: "title", operator: "is", value: "Alpha" }],
+          groupByColumnId: 2,
+        }),
+      },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "View menu: All items" }));
+    await user.click(screen.getByRole("menuitem", { name: "Change to board" }));
+    await waitFor(() =>
+      expect(updateView).toHaveBeenCalledWith(1, {
+        view_type: "board",
+        config: JSON.stringify({
+          visibleColumnIds: [1, 2],
+          sort: [{ columnId: 1, dir: "ASC" }],
+          filters: [{ columnId: "title", operator: "is", value: "Alpha" }],
+          groupByColumnId: null,
+          columnWidths: {},
+        }),
+      }),
+    );
+  });
+
+  it("keeps a single-select group-by when switching to board", async () => {
+    const user = userEvent.setup();
+    getViews.mockResolvedValue([
+      {
+        ...views[0],
+        config: JSON.stringify({
+          visibleColumnIds: [1],
+          sort: [],
+          filters: [],
+          groupByColumnId: 1,
+        }),
+      },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "View menu: All items" }));
+    await user.click(screen.getByRole("menuitem", { name: "Change to board" }));
+    await waitFor(() =>
+      expect(updateView).toHaveBeenCalledWith(1, {
+        view_type: "board",
+        config: JSON.stringify({
+          visibleColumnIds: [1],
+          sort: [],
+          filters: [],
+          groupByColumnId: 1,
+          columnWidths: {},
+        }),
+      }),
+    );
+  });
+
   it("shows an error and keeps the previous view when saving fails", async () => {
     const user = userEvent.setup();
     updateView.mockRejectedValue(new Error("write failed"));

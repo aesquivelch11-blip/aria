@@ -20,6 +20,7 @@ interface DatabaseViewTabsProps {
   onDuplicate: (viewId: number) => Promise<void>;
   onDelete: (view: DatabaseView) => Promise<void>;
   onSetDefault: (viewId: number) => Promise<void>;
+  onChangeType: (view: DatabaseView) => Promise<void>;
 }
 
 export function DatabaseViewTabs({
@@ -31,6 +32,7 @@ export function DatabaseViewTabs({
   onDuplicate,
   onDelete,
   onSetDefault,
+  onChangeType,
 }: DatabaseViewTabsProps) {
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
@@ -208,6 +210,17 @@ export function DatabaseViewTabs({
                       }}
                     >
                       Set as default
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+                      onClick={() => {
+                        setMenuOpenId(null);
+                        void onChangeType(view);
+                      }}
+                    >
+                      {view.view_type === "board" ? "Change to table" : "Change to board"}
                     </button>
                     {view.is_system !== 1 && (
                       <>
