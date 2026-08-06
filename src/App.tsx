@@ -217,6 +217,7 @@ export default function App() {
               result.entity_type === "task" ||
               result.entity_type === "note" ||
               result.entity_type === "project" ||
+              result.entity_type === "database" ||
               result.entity_type === "database_row" ||
               result.entity_type === "habit" ||
               result.entity_type === "goal" ||

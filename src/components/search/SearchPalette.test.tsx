@@ -29,7 +29,7 @@ describe("SearchPalette", () => {
     vi.clearAllMocks();
   });
 
-  it("names the modal, focuses on open, closes on Escape, and restores focus", () => {
+  it("names the modal, focuses on open, closes on Escape, and restores focus", async () => {
     const trigger = document.createElement("button");
     trigger.textContent = "Open search";
     document.body.append(trigger);
@@ -52,7 +52,7 @@ describe("SearchPalette", () => {
     ).toBeInTheDocument();
 
     fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 
     rerender(
       <SearchPalette open={false} onClose={onClose} onNavigate={vi.fn()} />,
@@ -133,6 +133,29 @@ describe("SearchPalette", () => {
 
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onNavigate).toHaveBeenCalledWith(results[1]);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("renders and navigates a database result", async () => {
+    const databaseResult: SearchResult = {
+      entity_type: "database",
+      entity_id: 7,
+      title: "Books",
+      snippet: "",
+    };
+    searchMock.mockResolvedValue([databaseResult]);
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    render(<SearchPalette open onClose={onClose} onNavigate={onNavigate} />);
+
+    const input = screen.getByRole("combobox", { name: "Search everything" });
+    fireEvent.change(input, { target: { value: "books" } });
+
+    await waitFor(() => expect(searchMock).toHaveBeenCalledWith("books"));
+    const option = await screen.findByText("Books");
+    expect(option).toBeInTheDocument();
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onNavigate).toHaveBeenCalledWith(databaseResult);
   });
 });

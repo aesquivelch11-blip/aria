@@ -39,6 +39,7 @@ const ENTITY_ICONS: Record<string, LucideIcon> = {
   checkpoint: Mountain,
   mission: Compass,
   habit: ListChecks,
+  database: Database,
   database_row: Database,
 };
 
@@ -156,7 +157,8 @@ export function SearchPalette({
 
   const groupedResults = Object.entries(
     results.reduce<Record<string, SearchResult[]>>((groups, result) => {
-      (groups[result.entity_type] ??= []).push(result);
+      groups[result.entity_type] ??= [];
+      groups[result.entity_type].push(result);
       return groups;
     }, {}),
   );
@@ -170,6 +172,7 @@ export function SearchPalette({
       <DialogSurface
         ref={dialogRef}
         exiting={exiting}
+        // biome-ignore lint/a11y/useSemanticElements: native <dialog> changes the focus-trap behavior; the DialogSurface pattern is intentional.
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -215,16 +218,24 @@ export function SearchPalette({
         <div className="max-h-96 overflow-y-auto p-2">
           {results.length === 0 && query.trim() && (
             <p
+              // biome-ignore lint/a11y/useSemanticElements: this is a live-region empty-state announcement, not a form <output>.
               role="status"
               className="py-6 text-center text-sm text-text-tertiary"
             >
               No results found.
             </p>
           )}
-          <div id={listboxId} role="listbox" aria-label="Search results">
+          <div
+            id={listboxId}
+            // biome-ignore lint/a11y/useSemanticElements: rich result list (icons, grouping) can't be a native <select>; focus stays on the combobox input via aria-activedescendant.
+            role="listbox"
+            tabIndex={-1}
+            aria-label="Search results"
+          >
             {groupedResults.map(([type, items]) => {
               const headingId = `${listboxId}-${type}-heading`;
               return (
+                // biome-ignore lint/a11y/useSemanticElements: this is a result grouping, not a form fieldset.
                 <div key={type} role="group" aria-labelledby={headingId}>
                   <p
                     id={headingId}
@@ -240,6 +251,7 @@ export function SearchPalette({
                         id={optionId(index)}
                         key={`${result.entity_type}-${result.entity_id}`}
                         type="button"
+                        // biome-ignore lint/a11y/useSemanticElements: rich result row (icon, title, subtitle) can't be a native <option>.
                         role="option"
                         tabIndex={-1}
                         aria-selected={index === selectedIndex}
