@@ -15,3 +15,4 @@ artifacts/quality/
 
 # AI tooling scratch
 .ai/
+.impeccable/
