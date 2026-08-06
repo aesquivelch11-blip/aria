@@ -198,6 +198,13 @@ export function DatabaseWorkspace({
     [rows, columns, cellsMap, config, query],
   );
 
+  // ADR-0002: the board never sorts — card order is always the manual
+  // sort_order order. Filters and search still apply.
+  const { rows: boardRows } = useMemo(
+    () => applyDatabaseView(rows, columns, cellsMap, { ...config, sort: [] }, query),
+    [rows, columns, cellsMap, config, query],
+  );
+
   const activeRow = useMemo(
     () => rows.find((r) => r.id === activeRowId) ?? null,
     [rows, activeRowId],
@@ -816,14 +823,17 @@ export function DatabaseWorkspace({
             boardProps={{
               databaseId,
               columns,
-              rows: visibleRows,
+              visibleColumns,
+              rows: boardRows,
               cellsMap,
+              cardPropertyIds: config.cardPropertyIds,
               onRefresh: () => void loadData({ silent: true }),
               groupColumnId: config.groupByColumnId,
               onAddColumn: () => openAddColumn("select"),
               onAddRow: handleBoardAddRow,
               onOpenRow: handleOpenRow,
               onMoveCell: handleUpdateCell,
+              onReorderRows: handleReorderRows,
             }}
           />
         ) : null}

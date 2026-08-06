@@ -14,6 +14,7 @@ vi.mock("@dnd-kit/core", () => ({
   useSensors: vi.fn((...sensors: unknown[]) => sensors),
   PointerSensor: vi.fn(),
   KeyboardSensor: vi.fn(),
+  useDroppable: vi.fn(() => ({ isOver: false, setNodeRef: vi.fn() })),
   DndContext: (props: { children: ReactNode; onDragEnd?: (e: DragEndEvent) => void }) => {
     capturedOnDragEnd = props.onDragEnd ?? null;
     return <>{props.children}</>;
@@ -220,5 +221,32 @@ describe("DatabaseWorkspace", () => {
     await waitFor(() =>
       expect(reorderRows).toHaveBeenCalledWith(1, [2, 1]),
     );
+  });
+
+  it("keeps board cards in manual order even when the view has a sort", async () => {
+    const user = userEvent.setup();
+    const boardView = {
+      ...views[0],
+      id: 2,
+      name: "Board",
+      view_type: "board" as const,
+      config: JSON.stringify({
+        visibleColumnIds: [1],
+        sort: [{ columnId: "title", dir: "DESC" }],
+        filters: [],
+        groupByColumnId: 1,
+      }),
+    };
+    getViews.mockResolvedValue([boardView]);
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Zeta" },
+    ];
+    getRows.mockResolvedValue(twoRows);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    const openButtons = await screen.findAllByRole("button", {
+      name: /^Open: /,
+    });
+    expect(openButtons.map((b) => b.textContent)).toEqual(["Alpha", "Zeta"]);
   });
 });
