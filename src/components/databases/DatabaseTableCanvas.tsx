@@ -611,7 +611,7 @@ function FragmentRow({
                     onEditCell(row.id, col.id);
                   }
                 }}
-                className="block w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="block w-full truncate rounded-sm text-left outline-none focus-visible:outline-none"
               >
                 {isEmpty ? (
                   <span className="text-xs text-text-tertiary opacity-0 transition-opacity group-hover:opacity-100">
