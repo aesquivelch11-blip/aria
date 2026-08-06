@@ -7,9 +7,10 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Undo2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ColumnType,
   DatabaseColumn,
@@ -21,6 +22,7 @@ import type {
 } from "../../db/types";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 import { InputField, SelectInput, TextInput } from "../ui/InputField";
 
 interface DatabaseViewToolbarProps {
@@ -33,6 +35,10 @@ interface DatabaseViewToolbarProps {
   onAddRow: () => Promise<void>;
   onAddColumn: () => void;
   onClearFilters: () => Promise<void>;
+  canUndoCellEdit: boolean;
+  onUndoCellEdit: () => void;
+  filteredRowCount: number;
+  totalRowCount: number;
 }
 
 type Panel = "filter" | "sort" | "properties" | "group" | null;
@@ -72,6 +78,10 @@ export function DatabaseViewToolbar({
   onAddRow,
   onAddColumn,
   onClearFilters,
+  canUndoCellEdit,
+  onUndoCellEdit,
+  filteredRowCount,
+  totalRowCount,
 }: DatabaseViewToolbarProps) {
   const [openPanel, setOpenPanel] = useState<Panel>(null);
   const [savingError, setSavingError] = useState<string | null>(null);
@@ -80,6 +90,11 @@ export function DatabaseViewToolbar({
     (c) => c.column_type === "select" || c.column_type === "multi_select",
   );
   const showGroup = viewType === "board" && selectColumns.length > 0;
+
+  const rowCountLabel =
+    filteredRowCount === totalRowCount
+      ? `${totalRowCount} ${totalRowCount === 1 ? "row" : "rows"}`
+      : `${filteredRowCount} of ${totalRowCount} ${totalRowCount === 1 ? "row" : "rows"}`;
 
   // Close popover on outside click
   useEffect(() => {
@@ -110,6 +125,48 @@ export function DatabaseViewToolbar({
 
   const editableSort =
     config.sort.length > 0 ? config.sort : [TITLE_SORT];
+
+  const activeChips: {
+    key: string;
+    label: string;
+    onClear: () => void;
+  }[] = [
+    ...config.sort.map((rule) => {
+      const colName =
+        rule.columnId === "title"
+          ? "Title"
+          : (columns.find((c) => c.id === rule.columnId)?.name ??
+            String(rule.columnId));
+      return {
+        key: `sort-${rule.columnId}-${rule.dir}`,
+        label: `Sorted by ${colName} ${rule.dir === "ASC" ? "↑" : "↓"}`,
+        onClear: () =>
+          applyConfig({
+            ...config,
+            sort: config.sort.filter((r) => r !== rule),
+          }),
+      };
+    }),
+    ...config.filters.map((rule) => {
+      const colName =
+        rule.columnId === "title"
+          ? "Title"
+          : (columns.find((c) => c.id === rule.columnId)?.name ??
+            String(rule.columnId));
+      const label = `${colName} ${rule.operator.replace(/_/g, " ")}${
+        rule.value != null && rule.value !== "" ? ` ${rule.value}` : ""
+      }`;
+      return {
+        key: `filter-${rule.columnId}-${rule.operator}-${rule.value ?? ""}`,
+        label,
+        onClear: () =>
+          applyConfig({
+            ...config,
+            filters: config.filters.filter((r) => r !== rule),
+          }),
+      };
+    }),
+  ];
 
   return (
     <div data-toolbar-popover className="relative">
@@ -142,6 +199,15 @@ export function DatabaseViewToolbar({
           <SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
           Sort
         </Button>
+        {canUndoCellEdit && (
+          <IconButton
+            label="Undo cell edit"
+            icon={<Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />}
+            size="sm"
+            variant="ghost"
+            onClick={onUndoCellEdit}
+          />
+        )}
         <Button variant="ghost" onClick={() => togglePanel("properties")}>
           <Columns3 size={14} strokeWidth={1.75} aria-hidden="true" />
           Properties
@@ -168,12 +234,39 @@ export function DatabaseViewToolbar({
         </Button>
       </div>
 
-      {(config.filters.length > 0 || config.sort.length > 0) && (
-        <p className="text-xs text-text-tertiary">
-          {config.filters.length > 0 && "Filters active"}
-          {config.filters.length > 0 && config.sort.length > 0 && " · "}
-          {config.sort.length > 0 && "Sort active"}
-        </p>
+      <p className="pt-1 text-xs text-text-tertiary" aria-live="polite">
+        {rowCountLabel}
+      </p>
+
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {activeChips.map((chip) => (
+            <span
+              key={chip.key}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-xs text-text-secondary"
+            >
+              {chip.label}
+              <button
+                type="button"
+                aria-label={`Clear ${chip.label}`}
+                onClick={chip.onClear}
+                className="text-text-tertiary hover:text-danger"
+              >
+                <X size={10} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          {activeChips.length > 1 && (
+            <button
+              type="button"
+              aria-label="Clear all sort and filters"
+              onClick={() => applyConfig({ ...config, sort: [], filters: [] })}
+              className="text-xs text-text-tertiary underline hover:text-text"
+            >
+              Clear all
+            </button>
+          )}
+        </div>
       )}
 
       {openPanel !== null && (
@@ -222,7 +315,10 @@ export function DatabaseViewToolbar({
           {openPanel === "sort" && (
             <div className="space-y-3">
               {editableSort.map((rule, i) => (
-                <div key={i} className="space-y-1.5">
+                <div
+                  key={rule.columnId === "title" ? "title" : rule.columnId}
+                  className="space-y-1.5"
+                >
                   <InputField
                     id={`sort-prop-${i}`}
                     label={i === 0 ? "Sort property" : `Sort property ${i + 1}`}
@@ -429,6 +525,42 @@ function FilterRow({
   const needsValue =
     rule.operator !== "is_empty" && rule.operator !== "is_not_empty";
 
+  // ponytail: text/url values debounce so typing doesn't write the config to
+  // the database per keystroke; select/date/checkbox controls stay immediate.
+  const isDebounced = colType === "text" || colType === "url";
+  const [draftValue, setDraftValue] = useState(rule.value ?? "");
+  const debounceTimer = useRef<number | undefined>(undefined);
+  const ruleIdRef = useRef(`${rule.columnId}-${rule.operator}`);
+
+  // ponytail: cancel pending debounce when the rule identity changes so
+  // stale closures can't overwrite operator/column switches. The value-only
+  // case must NOT reset the timer (the timer callback IS the value write).
+  const currentId = `${rule.columnId}-${rule.operator}`;
+  if (ruleIdRef.current !== currentId) {
+    window.clearTimeout(debounceTimer.current);
+    ruleIdRef.current = currentId;
+  }
+
+  useEffect(() => {
+    setDraftValue(rule.value ?? "");
+  }, [rule.value]);
+
+  useEffect(() => {
+    return () => window.clearTimeout(debounceTimer.current);
+  }, []);
+
+  function handleValueChange(value: string) {
+    setDraftValue(value);
+    if (!isDebounced) {
+      onChange({ ...rule, value });
+      return;
+    }
+    window.clearTimeout(debounceTimer.current);
+    debounceTimer.current = window.setTimeout(() => {
+      onChange({ ...rule, value });
+    }, 300);
+  }
+
   return (
     <div className="space-y-1.5 rounded-card border border-border p-2">
       <div className="flex items-start gap-2">
@@ -488,8 +620,8 @@ function FilterRow({
         <InputField id={`filter-val-${index}`} label="Value">
           <TextInput
             id={`filter-val-${index}`}
-            value={rule.value ?? ""}
-            onChange={(e) => onChange({ ...rule, value: e.target.value })}
+            value={draftValue}
+            onChange={(e) => handleValueChange(e.target.value)}
             density="compact"
           />
         </InputField>
