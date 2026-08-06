@@ -545,6 +545,13 @@ export function DatabaseWorkspace({
     });
   }
 
+  async function handleReorderRows(orderedIds: number[]) {
+    await wrapMutation(async () => {
+      await repo.reorderRows(databaseId, orderedIds);
+      await loadData({ silent: true });
+    });
+  }
+
   async function handleTypeChange(columnId: number, newType: string) {
     const col = columns.find((c) => c.id === columnId);
     if (!col) return;
@@ -796,6 +803,7 @@ export function DatabaseWorkspace({
               onChangeType: setChangingTypeCol,
               onMoveColumn: handleMoveColumn,
               onReorderColumns: handleReorderColumns,
+              onReorderRows: handleReorderRows,
               onDeleteColumn: setDeletingColumn,
               onResizeColumn: async (key, width) => {
                 await handleUpdateViewConfig({

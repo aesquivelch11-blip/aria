@@ -2,7 +2,46 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { DatabaseViewConfig } from "../../db/types";
+import type { Active, DragEndEvent, Over } from "@dnd-kit/core";
+import type { ReactNode } from "react";
 import { DatabaseWorkspace } from "./DatabaseWorkspace";
+
+let capturedOnDragEnd: ((event: DragEndEvent) => void) | null = null;
+
+vi.mock("@dnd-kit/core", () => ({
+  closestCenter: vi.fn(),
+  useSensor: vi.fn((sensor: unknown, options: unknown) => ({ sensor, options })),
+  useSensors: vi.fn((...sensors: unknown[]) => sensors),
+  PointerSensor: vi.fn(),
+  KeyboardSensor: vi.fn(),
+  DndContext: (props: { children: ReactNode; onDragEnd?: (e: DragEndEvent) => void }) => {
+    capturedOnDragEnd = props.onDragEnd ?? null;
+    return <>{props.children}</>;
+  },
+}));
+vi.mock("@dnd-kit/sortable", () => ({
+  SortableContext: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useSortable: vi.fn(() => ({
+    attributes: {},
+    listeners: {},
+    setNodeRef: vi.fn(),
+    transform: null,
+    transition: null,
+    isDragging: false,
+  })),
+  horizontalListSortingStrategy: vi.fn(),
+  verticalListSortingStrategy: vi.fn(),
+  sortableKeyboardCoordinates: vi.fn(),
+  arrayMove: (arr: number[], from: number, to: number) => {
+    const copy = [...arr];
+    const [moved] = copy.splice(from, 1);
+    copy.splice(to, 0, moved);
+    return copy;
+  },
+}));
+vi.mock("@dnd-kit/utilities", () => ({
+  CSS: { Transform: { toString: vi.fn(() => "") } },
+}));
 
 vi.mock("../../db/repositories/databases", () => ({
   getDatabase: vi.fn(),
@@ -159,6 +198,27 @@ describe("DatabaseWorkspace", () => {
     await user.keyboard("{Enter}");
     await waitFor(() =>
       expect(updateRow).toHaveBeenCalledWith(1, { title: "Beta" }),
+    );
+  });
+
+  it("persists a table row drag through reorderRows", async () => {
+    const { reorderRows } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    reorderRows.mockResolvedValue(undefined);
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    getRows.mockResolvedValue(twoRows);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeVisible();
+    capturedOnDragEnd?.({
+      active: { id: "row-1" },
+      over: { id: "row-2" },
+    } as DragEndEvent);
+    await waitFor(() =>
+      expect(reorderRows).toHaveBeenCalledWith(1, [2, 1]),
     );
   });
 });
