@@ -583,4 +583,51 @@ describe("DatabaseTableCanvas", () => {
 
     vi.useRealTimers();
   });
+
+  it("saves a cleared number cell as null", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const numCol = {
+      ...columns[0],
+      name: "Count",
+      column_type: "number" as const,
+      config: "{}",
+    };
+    const cellsMap = new Map([
+      [1, [{ id: 1, row_id: 1, column_id: 1, value: "5" }]],
+    ]);
+    render(
+      <StatefulCanvas
+        {...props}
+        columns={[numCol]}
+        visibleColumns={[numCol]}
+        cellsMap={cellsMap}
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Count for Alpha" }));
+    await user.clear(screen.getByRole("spinbutton"));
+    await user.keyboard("{Enter}");
+    expect(onSaveCell).toHaveBeenCalledWith(1, 1, null);
+  });
+
+  it("toggles checkbox cells without ever opening an editor", async () => {
+    const user = userEvent.setup();
+    const checkColumn = {
+      ...columns[0],
+      column_type: "checkbox" as const,
+      config: "{}",
+    };
+    const { container } = render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={[checkColumn]}
+        visibleColumns={[checkColumn]}
+      />,
+    );
+    await user.click(
+      screen.getByRole("checkbox", { name: "Toggle Status for Alpha" }),
+    );
+    expect(container.querySelector("input")).toBeNull();
+  });
 });

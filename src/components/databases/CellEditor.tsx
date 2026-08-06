@@ -17,12 +17,15 @@ const ALL_TARGETS: RelationTargetType[] = [
   "mission",
 ];
 
+type MoveDir = "up" | "down" | "left" | "right";
+
 interface CellEditorProps {
   columnType: ColumnType;
   config: string;
   value: string | null;
   onSubmit: (value: string | null) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }
 
 function parseConfig(config: string): DatabaseColumnConfig {
@@ -37,10 +40,12 @@ function TextEditor({
   value,
   onSubmit,
   onCancel,
+  onMove,
 }: {
   value: string;
   onSubmit: (v: string) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }) {
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
@@ -51,10 +56,15 @@ function TextEditor({
     ref.current?.select();
   }, []);
 
-  function commit() {
+  async function commit(moveDir?: MoveDir) {
     if (submitted.current) return;
     submitted.current = true;
-    onSubmit(draft);
+    try {
+      await onSubmit(draft);
+      if (moveDir) onMove?.(moveDir);
+    } catch {
+      // per-cell error already renders; stay in place
+    }
   }
 
   return (
@@ -63,10 +73,13 @@ function TextEditor({
       type="text"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onBlur={() => void commit()}
       onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") onCancel();
+        if (e.key === "Enter") void commit(e.shiftKey ? "up" : "down");
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          void commit(e.shiftKey ? "left" : "right");
+        } else if (e.key === "Escape") onCancel();
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
@@ -77,10 +90,12 @@ function NumberEditor({
   value,
   onSubmit,
   onCancel,
+  onMove,
 }: {
   value: string;
   onSubmit: (v: string) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }) {
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
@@ -91,12 +106,22 @@ function NumberEditor({
     ref.current?.select();
   }, []);
 
-  function commit() {
+  async function commit(moveDir?: MoveDir) {
     if (submitted.current) return;
     submitted.current = true;
-    // ponytail: reject partial inputs like "." or "1."
-    const num = Number(draft);
-    onSubmit(isNaN(num) ? value : String(num));
+    try {
+      if (draft.trim() === "") {
+        // A blank number/currency cell really means empty (story 29).
+        await onSubmit(null);
+      } else {
+        // ponytail: reject partial inputs like "." or "1."
+        const num = Number(draft);
+        await onSubmit(Number.isNaN(num) ? value : String(num));
+      }
+      if (moveDir) onMove?.(moveDir);
+    } catch {
+      // per-cell error already renders; stay in place
+    }
   }
 
   return (
@@ -105,10 +130,13 @@ function NumberEditor({
       type="number"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onBlur={() => void commit()}
       onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") onCancel();
+        if (e.key === "Enter") void commit(e.shiftKey ? "up" : "down");
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          void commit(e.shiftKey ? "left" : "right");
+        } else if (e.key === "Escape") onCancel();
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-right text-sm tabular-nums text-text outline-none"
     />
@@ -119,10 +147,12 @@ function DateEditor({
   value,
   onSubmit,
   onCancel,
+  onMove,
 }: {
   value: string;
   onSubmit: (v: string) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
 
@@ -131,14 +161,31 @@ function DateEditor({
     (ref.current as HTMLInputElement | null)?.showPicker?.();
   }, []);
 
+  // Notion-style cell editors close when the user clicks elsewhere; unlike
+  // text/number/select inputs, a bare <input type=date> has no onBlur that
+  // fires reliably for outside clicks, so it stays stuck open without this.
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onCancel();
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [onCancel]);
+
   return (
     <input
       ref={ref}
       type="date"
       value={value}
-      onChange={(e) => onSubmit(e.target.value)}
+      onChange={(e) =>
+        void Promise.resolve(onSubmit(e.target.value)).catch(() => undefined)
+      }
       onKeyDown={(e) => {
-        if (e.key === "Escape") onCancel();
+        if (e.key === "Enter") onMove?.(e.shiftKey ? "up" : "down");
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          onMove?.(e.shiftKey ? "left" : "right");
+        } else if (e.key === "Escape") onCancel();
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
@@ -150,11 +197,13 @@ function SelectEditor({
   options,
   onSubmit,
   onCancel,
+  onMove,
 }: {
   value: string;
   options: SelectOption[];
   onSubmit: (v: string) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }) {
   const ref = useRef<HTMLSelectElement>(null);
 
@@ -166,10 +215,16 @@ function SelectEditor({
     <select
       ref={ref}
       value={value}
-      onChange={(e) => onSubmit(e.target.value)}
+      onChange={(e) =>
+        void Promise.resolve(onSubmit(e.target.value)).catch(() => undefined)
+      }
       onBlur={() => onCancel()}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onCancel();
+        if (e.key === "Enter") onMove?.(e.shiftKey ? "up" : "down");
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          onMove?.(e.shiftKey ? "left" : "right");
+        } else if (e.key === "Escape") onCancel();
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     >
@@ -188,28 +243,68 @@ function MultiSelectEditor({
   options,
   onSubmit,
   onCancel,
+  onMove,
 }: {
   value: string;
   options: SelectOption[];
   onSubmit: (v: string) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }) {
-  let selected: string[] = [];
-  try {
-    selected = JSON.parse(value) as string[];
-  } catch {
-    // empty
-  }
+  const [draft, setDraft] = useState<string[]>(() => {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return Array.isArray(parsed) ? (parsed as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const submitted = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   function toggle(id: string) {
-    const next = selected.includes(id)
-      ? selected.filter((s) => s !== id)
-      : [...selected, id];
-    onSubmit(JSON.stringify(next));
+    setDraft((prev) =>
+      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id],
+    );
   }
 
+  async function apply(moveDir?: MoveDir) {
+    if (submitted.current) return;
+    submitted.current = true;
+    try {
+      await onSubmit(JSON.stringify(draft));
+      if (moveDir) onMove?.(moveDir);
+    } catch {
+      // per-cell error already renders; stay in place
+    }
+  }
+
+  // Save the draft when the user clicks elsewhere, matching the save-on-
+  // blur behavior of the text/number/select editors (a bare <div> has no
+  // native blur event, so it would otherwise stay stuck open).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: apply() closes over draft; re-binding on draft change keeps the handler current.
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        void apply();
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [draft]);
+
   return (
-    <div className="rounded-sm border border-accent bg-surface-elevated p-2">
+    <div
+      ref={rootRef}
+      className="rounded-sm border border-accent bg-surface-elevated p-2"
+      onKeyDown={(e) => {
+        if (e.key === "Enter") void apply(e.shiftKey ? "up" : "down");
+        else if (e.key === "Tab") {
+          e.preventDefault();
+          void apply(e.shiftKey ? "left" : "right");
+        } else if (e.key === "Escape") onCancel();
+      }}
+    >
       <div className="flex flex-wrap gap-1">
         {options.map((opt) => (
           <button
@@ -218,7 +313,7 @@ function MultiSelectEditor({
             onClick={() => toggle(opt.id)}
             className={cn(
               "rounded-full px-2 py-0.5 text-xs transition-colors duration-[var(--motion-duration-base)]",
-              selected.includes(opt.id)
+              draft.includes(opt.id)
                 ? "bg-accent-surface-selected text-accent"
                 : "border border-border text-text-tertiary hover:border-accent-border-hover",
             )}
@@ -230,56 +325,56 @@ function MultiSelectEditor({
       <div className="mt-1 flex justify-end">
         <button
           type="button"
-          onClick={() => onSubmit(JSON.stringify(selected))}
+          onClick={() => void apply("down")}
           className="text-xs text-accent hover:text-accent-hover"
         >
-          Done
+          Apply
         </button>
       </div>
     </div>
   );
 }
 
-function CheckboxEditor({
-  value,
-  onSubmit,
-}: {
-  value: string;
-  onSubmit: (v: string) => void;
-}) {
-  useEffect(() => {
-    onSubmit(value === "1" ? "0" : "1");
-    // ponytail: fire once on mount, no cleanup needed
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return null;
-}
-
 function RatingEditor({
   value,
   max,
   onSubmit,
+  onCancel,
 }: {
   value: string;
   max: number;
   onSubmit: (v: string) => void;
+  onCancel: () => void;
 }) {
   const current = Number(value) || 0;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // A star click already commits immediately, so an outside click only
+  // needs to close the picker (no draft to save), unlike MultiSelectEditor.
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        onCancel();
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [onCancel]);
 
   return (
-    <div className="flex gap-1">
-      {Array.from({ length: max }, (_, i) => (
+    <div ref={rootRef} className="flex gap-1">
+      {Array.from({ length: max }, (_, i) => i + 1).map((rating) => (
         <button
-          key={i}
+          key={rating}
           type="button"
-          onClick={() => onSubmit(String(i + 1))}
+          onClick={() => onSubmit(String(rating))}
           className={cn(
             "h-5 w-5 rounded-full transition-colors duration-[var(--motion-duration-base)]",
-            i < current
+            rating <= current
               ? "bg-accent"
               : "border border-border hover:border-accent-border-hover",
           )}
-          aria-label={`${i + 1} of ${max}`}
+          aria-label={`${rating} of ${max}`}
         />
       ))}
     </div>
@@ -292,15 +387,27 @@ export function CellEditor({
   value,
   onSubmit,
   onCancel,
+  onMove,
 }: CellEditorProps) {
   const cfg = parseConfig(config);
   const safeValue = value ?? "";
+
+  // ponytail: date/select editors commit on change, so their Enter/Tab moves
+  // are pure navigation (no pending save to await); text/number/multi-select
+  // await their commit and only move on success. Accepted deviation.
+  const absorb = (v: string | null) =>
+    void Promise.resolve(onSubmit(v)).catch(() => undefined);
 
   switch (columnType) {
     case "text":
     case "url":
       return (
-        <TextEditor value={safeValue} onSubmit={onSubmit} onCancel={onCancel} />
+        <TextEditor
+          value={safeValue}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+          onMove={onMove}
+        />
       );
 
     case "number":
@@ -310,6 +417,7 @@ export function CellEditor({
           value={safeValue}
           onSubmit={onSubmit}
           onCancel={onCancel}
+          onMove={onMove}
         />
       );
 
@@ -319,6 +427,7 @@ export function CellEditor({
           value={safeValue}
           onSubmit={onSubmit}
           onCancel={onCancel}
+          onMove={onMove}
         />
       );
 
@@ -329,6 +438,7 @@ export function CellEditor({
           options={cfg.options ?? []}
           onSubmit={onSubmit}
           onCancel={onCancel}
+          onMove={onMove}
         />
       );
 
@@ -339,18 +449,17 @@ export function CellEditor({
           options={cfg.options ?? []}
           onSubmit={onSubmit}
           onCancel={onCancel}
+          onMove={onMove}
         />
       );
-
-    case "checkbox":
-      return <CheckboxEditor value={safeValue} onSubmit={onSubmit} />;
 
     case "rating":
       return (
         <RatingEditor
           value={safeValue}
           max={cfg.max ?? 5}
-          onSubmit={onSubmit}
+          onSubmit={absorb}
+          onCancel={onCancel}
         />
       );
 
@@ -359,14 +468,19 @@ export function CellEditor({
         <RelationPicker
           value={value}
           targets={cfg.targets ?? ALL_TARGETS}
-          onSubmit={onSubmit}
+          onSubmit={absorb}
           onCancel={onCancel}
         />
       );
 
     default:
       return (
-        <TextEditor value={safeValue} onSubmit={onSubmit} onCancel={onCancel} />
+        <TextEditor
+          value={safeValue}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+          onMove={onMove}
+        />
       );
   }
 }
