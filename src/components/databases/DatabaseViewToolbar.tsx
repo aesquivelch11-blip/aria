@@ -10,20 +10,24 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   ColumnType,
   DatabaseColumn,
+  DatabaseColumnConfig,
   DatabaseFilterOperator,
   DatabaseFilterRule,
   DatabaseSortRule,
   DatabaseViewConfig,
   DatabaseViewType,
+  RelationTargetType,
 } from "../../db/types";
+import { decodeRelationRefs } from "../../lib/databaseViews";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { InputField, SelectInput, TextInput } from "../ui/InputField";
+import { RelationPicker } from "./RelationPicker";
 
 interface DatabaseViewToolbarProps {
   query: string;
@@ -43,17 +47,35 @@ interface DatabaseViewToolbarProps {
 
 type Panel = "filter" | "sort" | "properties" | "group" | null;
 
+// ADR-0004: contains only on text/url; gt/lt/gte/lte on numerics; range (not
+// before/after) on dates. is/is_not/is_empty/is_not_empty exist everywhere.
 const OPERATORS_BY_TYPE: Record<ColumnType, DatabaseFilterOperator[]> = {
   text: ["is", "is_not", "contains", "is_empty", "is_not_empty"],
   url: ["is", "is_not", "contains", "is_empty", "is_not_empty"],
-  select: ["is", "is_not", "contains", "is_empty", "is_not_empty"],
-  multi_select: ["is", "is_not", "contains", "is_empty", "is_not_empty"],
-  number: ["is", "is_not", "is_empty", "is_not_empty"],
-  currency: ["is", "is_not", "is_empty", "is_not_empty"],
-  rating: ["is", "is_not", "is_empty", "is_not_empty"],
+  select: ["is", "is_not", "is_empty", "is_not_empty"],
+  multi_select: ["is", "is_not", "is_empty", "is_not_empty"],
+  number: ["is", "is_not", "gt", "lt", "gte", "lte", "is_empty", "is_not_empty"],
+  currency: ["is", "is_not", "gt", "lt", "gte", "lte", "is_empty", "is_not_empty"],
+  rating: ["is", "is_not", "gt", "lt", "gte", "lte", "is_empty", "is_not_empty"],
   checkbox: ["is", "is_not", "is_empty", "is_not_empty"],
-  date: ["is", "is_not", "before", "after", "is_empty", "is_not_empty"],
+  date: ["is", "is_not", "range", "is_empty", "is_not_empty"],
   relation: ["is", "is_not", "is_empty", "is_not_empty"],
+};
+
+const OPERATOR_LABELS: Record<DatabaseFilterOperator, string> = {
+  is: "is",
+  is_not: "is not",
+  contains: "contains",
+  is_empty: "is empty",
+  is_not_empty: "is not empty",
+  gt: ">",
+  lt: "<",
+  gte: "≥",
+  lte: "≤",
+  range: "range",
+  // Legacy; never offered by the toolbar.
+  before: "before",
+  after: "after",
 };
 
 function typeOf(columnId: number | "title", columns: DatabaseColumn[]): ColumnType {
@@ -153,7 +175,7 @@ export function DatabaseViewToolbar({
           ? "Title"
           : (columns.find((c) => c.id === rule.columnId)?.name ??
             String(rule.columnId));
-      const label = `${colName} ${rule.operator.replace(/_/g, " ")}${
+      const label = `${colName} ${OPERATOR_LABELS[rule.operator]}${
         rule.value != null && rule.value !== "" ? ` ${rule.value}` : ""
       }`;
       return {
@@ -529,6 +551,7 @@ function FilterRow({
   // the database per keystroke; select/date/checkbox controls stay immediate.
   const isDebounced = colType === "text" || colType === "url";
   const [draftValue, setDraftValue] = useState(rule.value ?? "");
+  const [draftValue2, setDraftValue2] = useState(rule.value2 ?? "");
   const debounceTimer = useRef<number | undefined>(undefined);
   const ruleIdRef = useRef(`${rule.columnId}-${rule.operator}`);
 
@@ -546,6 +569,10 @@ function FilterRow({
   }, [rule.value]);
 
   useEffect(() => {
+    setDraftValue2(rule.value2 ?? "");
+  }, [rule.value2]);
+
+  useEffect(() => {
     return () => window.clearTimeout(debounceTimer.current);
   }, []);
 
@@ -559,6 +586,13 @@ function FilterRow({
     debounceTimer.current = window.setTimeout(() => {
       onChange({ ...rule, value });
     }, 300);
+  }
+
+  function handleValue2Change(value: string) {
+    setDraftValue2(value);
+    // The End input commits alongside the current Start draft so a range
+    // rule always carries both bounds.
+    onChange({ ...rule, value: draftValue, value2: value });
   }
 
   return (
@@ -576,7 +610,8 @@ function FilterRow({
               const operator = validOps.includes(rule.operator)
                 ? rule.operator
                 : validOps[0];
-              onChange({ ...rule, columnId, operator });
+              // The new column's value encoding differs; always start fresh.
+              onChange({ columnId, operator, value: null, value2: undefined });
             }}
             density="compact"
           >
@@ -611,21 +646,203 @@ function FilterRow({
         >
           {operators.map((op) => (
             <option key={op} value={op}>
-              {op.replace(/_/g, " ")}
+              {OPERATOR_LABELS[op]}
             </option>
           ))}
         </SelectInput>
       </InputField>
       {needsValue && (
-        <InputField id={`filter-val-${index}`} label="Value">
-          <TextInput
-            id={`filter-val-${index}`}
-            value={draftValue}
-            onChange={(e) => handleValueChange(e.target.value)}
-            density="compact"
-          />
-        </InputField>
+        <FilterValueControl
+          colType={colType}
+          column={columns.find((c) => c.id === rule.columnId)}
+          rule={rule}
+          index={index}
+          draftValue={draftValue}
+          draftValue2={draftValue2}
+          onValueChange={handleValueChange}
+          onValue2Change={handleValue2Change}
+        />
       )}
     </div>
+  );
+}
+
+const ALL_RELATION_TARGETS: RelationTargetType[] = [
+  "note",
+  "task",
+  "project",
+  "goal",
+  "checkpoint",
+  "mission",
+];
+
+function parseColumnConfig(config: string | undefined): DatabaseColumnConfig {
+  if (!config) return {};
+  try {
+    return JSON.parse(config) as DatabaseColumnConfig;
+  } catch {
+    return {};
+  }
+}
+
+function FilterValueControl({
+  colType,
+  column,
+  rule,
+  index,
+  draftValue,
+  draftValue2,
+  onValueChange,
+  onValue2Change,
+}: {
+  colType: ColumnType;
+  column: DatabaseColumn | undefined;
+  rule: DatabaseFilterRule;
+  index: number;
+  draftValue: string;
+  draftValue2: string;
+  onValueChange: (value: string) => void;
+  onValue2Change: (value: string) => void;
+}) {
+  if (colType === "select" || colType === "multi_select") {
+    const options = parseColumnConfig(column?.config).options ?? [];
+    return (
+      <InputField id={`filter-val-${index}`} label="Value">
+        <SelectInput
+          id={`filter-val-${index}`}
+          value={draftValue}
+          onChange={(e) => onValueChange(e.target.value)}
+          density="compact"
+        >
+          <option value="">None</option>
+          {options.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.label}
+            </option>
+          ))}
+        </SelectInput>
+      </InputField>
+    );
+  }
+
+  if (colType === "relation") {
+    return (
+      <InputField id={`filter-val-${index}`} label="Value">
+        <RelationFilterValue value={rule.value} onChange={onValueChange} />
+      </InputField>
+    );
+  }
+
+  if (colType === "checkbox") {
+    return (
+      <InputField id={`filter-val-${index}`} label="Value">
+        <input
+          id={`filter-val-${index}`}
+          type="checkbox"
+          checked={draftValue === "1"}
+          onChange={(e) => onValueChange(e.target.checked ? "1" : "0")}
+          className="mt-1 h-4 w-4 accent-accent"
+        />
+      </InputField>
+    );
+  }
+
+  if (colType === "date") {
+    if (rule.operator === "range") {
+      return (
+        <div className="flex gap-2">
+          <InputField
+            id={`filter-val-${index}`}
+            label="Start"
+            className="min-w-0 flex-1"
+          >
+            <TextInput
+              id={`filter-val-${index}`}
+              type="date"
+              value={draftValue}
+              onChange={(e) => onValueChange(e.target.value)}
+              density="compact"
+            />
+          </InputField>
+          <InputField
+            id={`filter-val2-${index}`}
+            label="End"
+            className="min-w-0 flex-1"
+          >
+            <TextInput
+              id={`filter-val2-${index}`}
+              type="date"
+              value={draftValue2}
+              onChange={(e) => onValue2Change(e.target.value)}
+              density="compact"
+            />
+          </InputField>
+        </div>
+      );
+    }
+    return (
+      <InputField id={`filter-val-${index}`} label="Value">
+        <TextInput
+          id={`filter-val-${index}`}
+          type="date"
+          value={draftValue}
+          onChange={(e) => onValueChange(e.target.value)}
+          density="compact"
+        />
+      </InputField>
+    );
+  }
+
+  const isNumeric =
+    colType === "number" || colType === "currency" || colType === "rating";
+  return (
+    <InputField id={`filter-val-${index}`} label="Value">
+      <TextInput
+        id={`filter-val-${index}`}
+        type={isNumeric ? "number" : "text"}
+        value={draftValue}
+        onChange={(e) => onValueChange(e.target.value)}
+        density="compact"
+      />
+    </InputField>
+  );
+}
+
+// Single-entity picker for relation filters. Reuses RelationPicker (chips +
+// search + keyboard selection) and converts its encoded ref array to the
+// filter's "<entity_type>:<entity_id>" value (Plan 3 contract).
+function RelationFilterValue({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (value: string) => void;
+}) {
+  const ref = useMemo(() => {
+    if (!value) return null;
+    const idx = value.indexOf(":");
+    if (idx <= 0) return null;
+    return {
+      entity_type: value.slice(0, idx) as RelationTargetType,
+      entity_id: Number(value.slice(idx + 1)),
+    };
+  }, [value]);
+
+  return (
+    <RelationPicker
+      value={ref ? JSON.stringify([ref]) : "[]"}
+      targets={ALL_RELATION_TARGETS}
+      onSubmit={(encoded) => {
+        const refs = decodeRelationRefs(encoded);
+        onChange(
+          refs.length > 0
+            ? `${refs[refs.length - 1].entity_type}:${refs[refs.length - 1].entity_id}`
+            : "",
+        );
+      }}
+      // The popover's outside-click handler closes the whole panel; the
+      // picker itself must stay open while the user searches.
+      onCancel={() => {}}
+    />
   );
 }

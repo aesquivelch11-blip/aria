@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { DatabaseViewConfig } from "../../db/types";
 import { DatabaseViewToolbar } from "./DatabaseViewToolbar";
+
+vi.mock("../../db/repositories/search", () => ({
+  search: vi.fn(),
+  getSearchResultsForRefs: vi.fn(),
+}));
+
+const { search } = vi.mocked(await import("../../db/repositories/search"));
 
 const columns = [
   { id: 1, database_id: 1, name: "Status", column_type: "select" as const, config: JSON.stringify({ options: [{ id: "done", label: "Done", color: "green" }] }), sort_order: 0, created_at: "" },
@@ -11,25 +18,38 @@ const columns = [
 ];
 const baseConfig: DatabaseViewConfig = { visibleColumnIds: [1, 2], sort: [], filters: [], groupByColumnId: null };
 
-function renderToolbar(props: Partial<Parameters<typeof DatabaseViewToolbar>[0]> = {}) {
-  return render(
-    <DatabaseViewToolbar
-      query=""
-      onQueryChange={vi.fn()}
-      viewType="table"
-      columns={columns}
-      config={baseConfig}
-      onConfigChange={vi.fn()}
-      onAddRow={vi.fn()}
-      onAddColumn={vi.fn()}
-      onClearFilters={vi.fn()}
-      canUndoCellEdit={false}
-      onUndoCellEdit={vi.fn()}
-      filteredRowCount={0}
-      totalRowCount={0}
-      {...props}
-    />,
-  );
+// Mirrors the workspace: onConfigChange commits the new config so controls
+// re-render with the updated rule (the plan's filter tests depend on it).
+function renderToolbar(
+  props: Partial<Parameters<typeof DatabaseViewToolbar>[0]> = {},
+) {
+  const { config: initialConfig, onConfigChange, ...rest } = props;
+  function Wrapper() {
+    const [cfg, setCfg] = useState(initialConfig ?? baseConfig);
+    const recordChange = onConfigChange ?? vi.fn();
+    return (
+      <DatabaseViewToolbar
+        query=""
+        onQueryChange={vi.fn()}
+        viewType="table"
+        columns={columns}
+        config={cfg}
+        onConfigChange={async (next) => {
+          recordChange(next);
+          setCfg(next);
+        }}
+        onAddRow={vi.fn()}
+        onAddColumn={vi.fn()}
+        onClearFilters={vi.fn()}
+        canUndoCellEdit={false}
+        onUndoCellEdit={vi.fn()}
+        filteredRowCount={0}
+        totalRowCount={0}
+        {...rest}
+      />
+    );
+  }
+  return render(<Wrapper />);
 }
 
 describe("DatabaseViewToolbar", () => {
@@ -333,5 +353,196 @@ describe("DatabaseViewToolbar", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("picks a select option id as the filter value", async () => {
+    const user = userEvent.setup();
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: 1, operator: "is", value: "" }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.selectOptions(screen.getByLabelText("Value"), "done");
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: [expect.objectContaining({ columnId: 1, value: "done" })],
+      }),
+    );
+  });
+
+  it("filters a relation column by a picked entity", async () => {
+    const user = userEvent.setup();
+    const relationCol = {
+      id: 5,
+      database_id: 1,
+      name: "Linked",
+      column_type: "relation" as const,
+      config: "{}",
+      sort_order: 2,
+      created_at: "",
+    };
+    search.mockResolvedValue([
+      { entity_type: "task", entity_id: 7, title: "Run", snippet: "" },
+    ]);
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      columns: [...columns, relationCol],
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: 5, operator: "is", value: "" }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search linked items" }),
+      "run",
+    );
+    await user.click(await screen.findByRole("button", { name: "Run" }));
+    await waitFor(() =>
+      expect(onConfigChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          filters: [expect.objectContaining({ columnId: 5, value: "task:7" })],
+        }),
+      ),
+    );
+  });
+
+  it("toggles a checkbox filter value to 1", async () => {
+    const user = userEvent.setup();
+    const checkCol = {
+      id: 6,
+      database_id: 1,
+      name: "Done",
+      column_type: "checkbox" as const,
+      config: "{}",
+      sort_order: 2,
+      created_at: "",
+    };
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      columns: [...columns, checkCol],
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: 6, operator: "is", value: "" }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(screen.getByRole("checkbox", { name: "Value" }));
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: [expect.objectContaining({ columnId: 6, value: "1" })],
+      }),
+    );
+  });
+
+  it("writes a date range filter from Start and End inputs", async () => {
+    const user = userEvent.setup();
+    const dateCol = {
+      id: 7,
+      database_id: 1,
+      name: "Read on",
+      column_type: "date" as const,
+      config: "{}",
+      sort_order: 2,
+      created_at: "",
+    };
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      columns: [...columns, dateCol],
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: 7, operator: "range", value: "", value2: "" }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.type(screen.getByLabelText("Start"), "2026-06-15");
+    await user.type(screen.getByLabelText("End"), "2026-06-30");
+    expect(onConfigChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filters: [
+          expect.objectContaining({ value: "2026-06-15", value2: "2026-06-30" }),
+        ],
+      }),
+    );
+  });
+
+  it("offers gt/lt/gte/lte on number columns and hides before/after on dates", async () => {
+    const user = userEvent.setup();
+    const dateCol = {
+      id: 7,
+      database_id: 1,
+      name: "Read on",
+      column_type: "date" as const,
+      config: "{}",
+      sort_order: 2,
+      created_at: "",
+    };
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      columns: [...columns, dateCol],
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: 2, operator: "is", value: "" }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    const numberOps = Array.from(
+      screen.getByLabelText("Operator").querySelectorAll("option"),
+    ).map((o) => o.textContent);
+    expect(numberOps).toEqual(
+      expect.arrayContaining([">", "<", "≥", "≤"]),
+    );
+    await user.selectOptions(screen.getByLabelText("Property"), "7");
+    const dateOps = Array.from(
+      screen.getByLabelText("Operator").querySelectorAll("option"),
+    ).map((o) => o.textContent);
+    expect(dateOps).toContain("range");
+    expect(dateOps).not.toContain("before");
+    expect(dateOps).not.toContain("after");
+  });
+
+  it("hides the value control for is_empty and shows it for is_not_empty", async () => {
+    const user = userEvent.setup();
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: 1, operator: "is_empty", value: null }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.queryByLabelText("Value")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Operator"), "is");
+    expect(screen.getByLabelText("Value")).toBeVisible();
+  });
+
+  it("resets the filter value when the column changes", async () => {
+    const user = userEvent.setup();
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({
+      onConfigChange,
+      config: {
+        ...baseConfig,
+        filters: [{ columnId: "title", operator: "is", value: "Beta" }],
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.selectOptions(screen.getByLabelText("Property"), "1");
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: [
+          expect.objectContaining({ columnId: 1, operator: "is", value: null }),
+        ],
+      }),
+    );
   });
 });
