@@ -13,7 +13,10 @@ import {
   arrayMove,
   horizontalListSortingStrategy,
   sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState } from "react";
 import type {
   ColumnType,
@@ -109,6 +112,7 @@ export interface DatabaseTableCanvasProps {
   onDeleteColumn: (column: DatabaseColumn) => void;
   onResizeColumn: (key: string, width: number) => Promise<void>;
   onReorderColumns: (orderedColumnIds: number[]) => Promise<void>;
+  onReorderRows: (orderedIds: number[]) => Promise<void>;
 }
 
 export function DatabaseTableCanvas({
@@ -136,6 +140,7 @@ export function DatabaseTableCanvas({
   onDeleteColumn,
   onResizeColumn,
   onReorderColumns,
+  onReorderRows,
 }: DatabaseTableCanvasProps) {
   const [rowMenuId, setRowMenuId] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -191,9 +196,27 @@ export function DatabaseTableCanvas({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  function handleColumnDragEnd(event: DragEndEvent) {
+  // One DndContext drives two SortableContexts: the header (columns) and the
+  // body (rows). Row ids are string-prefixed ("row-<id>") so row and column
+  // ids can never collide in the shared context.
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
+
+    if (typeof active.id === "string" && active.id.startsWith("row-")) {
+      // Manual order only applies when no explicit sort is applied.
+      if (sort.length > 0) return;
+      const overId = typeof over.id === "string" ? over.id : "";
+      if (!overId.startsWith("row-")) return;
+      const activeRowId = Number(active.id.slice(4));
+      const overRowId = Number(overId.slice(4));
+      const oldIndex = rows.findIndex((r) => r.id === activeRowId);
+      const newIndex = rows.findIndex((r) => r.id === overRowId);
+      if (oldIndex < 0 || newIndex < 0) return;
+      void onReorderRows(arrayMove(rows.map((r) => r.id), oldIndex, newIndex));
+      return;
+    }
+
     const visibleIds = visibleColumns.map((c) => c.id);
     const oldIndex = visibleIds.indexOf(active.id as number);
     const newIndex = visibleIds.indexOf(over.id as number);
@@ -229,7 +252,7 @@ export function DatabaseTableCanvas({
       <DndContext
         sensors={columnSensors}
         collisionDetection={closestCenter}
-        onDragEnd={handleColumnDragEnd}
+        onDragEnd={handleDragEnd}
       >
       <div ref={scrollRef} className="overflow-x-auto">
         <table className="table-fixed border-collapse text-sm">
@@ -312,28 +335,34 @@ export function DatabaseTableCanvas({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            return (
-              <FragmentRow
-                key={row.id}
-                row={row}
-                rows={rows}
-                visibleColumns={visibleColumns}
-                rowMenuId={rowMenuId}
-                setRowMenuId={setRowMenuId}
-                getCellVal={getCellVal}
-                editingCell={editingCell}
-                relationTitles={relationTitles}
-                onOpenRow={onOpenRow}
-                onEditCell={onEditCell}
-                onCancelCellEdit={onCancelCellEdit}
-                onSaveCell={onSaveCell}
-                onDuplicateRow={onDuplicateRow}
-                onUpdateRowTitle={onUpdateRowTitle}
-                onRequestDeleteRow={onRequestDeleteRow}
-              />
-            );
-          })}
+          <SortableContext
+            items={rows.map((r) => `row-${r.id}`)}
+            strategy={verticalListSortingStrategy}
+          >
+            {rows.map((row) => {
+              return (
+                <FragmentRow
+                  key={row.id}
+                  row={row}
+                  rows={rows}
+                  visibleColumns={visibleColumns}
+                  rowMenuId={rowMenuId}
+                  setRowMenuId={setRowMenuId}
+                  getCellVal={getCellVal}
+                  editingCell={editingCell}
+                  relationTitles={relationTitles}
+                  onOpenRow={onOpenRow}
+                  onEditCell={onEditCell}
+                  onCancelCellEdit={onCancelCellEdit}
+                  onSaveCell={onSaveCell}
+                  onDuplicateRow={onDuplicateRow}
+                  onUpdateRowTitle={onUpdateRowTitle}
+                  onRequestDeleteRow={onRequestDeleteRow}
+                  canReorderRows={sort.length === 0}
+                />
+              );
+            })}
+          </SortableContext>
         </tbody>
       </table>
       </div>
@@ -365,6 +394,7 @@ function FragmentRow({
   onDuplicateRow,
   onUpdateRowTitle,
   onRequestDeleteRow,
+  canReorderRows,
 }: {
   row: DatabaseRow;
   rows: DatabaseRow[];
@@ -381,7 +411,11 @@ function FragmentRow({
   onDuplicateRow: (rowId: number) => Promise<void>;
   onUpdateRowTitle: (rowId: number, title: string) => Promise<void>;
   onRequestDeleteRow?: (row: DatabaseRow) => void;
+  canReorderRows: boolean;
 }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useSortable({ id: `row-${row.id}` });
+
   // ponytail: row-local so a failed save keeps the owning CellEditor open
   const [cellSaveError, setCellSaveError] = useState<{
     columnId: number;
@@ -451,7 +485,15 @@ function FragmentRow({
   }
 
   return (
-    <tr className="group border-b border-border transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated">
+    <tr
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform) }}
+      data-dragging={isDragging || undefined}
+      className={cn(
+        "group motion-sortable-item border-b border-border transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated",
+        isDragging && "relative z-10 opacity-80",
+      )}
+    >
       <td className="sticky left-0 z-10 bg-surface-elevated px-3 py-2">
         {editingTitle ? (
           <input
@@ -628,7 +670,18 @@ function FragmentRow({
         );
       })}
       <td className="w-8 px-1 py-2">
-        <div className="relative">
+        <div className="relative flex items-center justify-end gap-0.5">
+          {canReorderRows && (
+            <button
+              type="button"
+              {...attributes}
+              {...listeners}
+              aria-label={`Reorder row: ${row.title || "Untitled"}`}
+              className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary hover:bg-surface hover:text-text active:cursor-grabbing"
+            >
+              <GripVertical size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          )}
           <IconButton
             label="Row actions"
             icon={

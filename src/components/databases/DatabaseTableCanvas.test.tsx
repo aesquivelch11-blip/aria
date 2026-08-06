@@ -40,6 +40,7 @@ vi.mock("@dnd-kit/sortable", () => ({
     isDragging: false,
   })),
   horizontalListSortingStrategy: vi.fn(),
+  verticalListSortingStrategy: vi.fn(),
   sortableKeyboardCoordinates: vi.fn(),
   arrayMove: (arr: number[], from: number, to: number) => {
     const copy = [...arr];
@@ -98,6 +99,7 @@ const props = {
   onDeleteColumn: vi.fn(),
   onResizeColumn: vi.fn(),
   onReorderColumns: vi.fn(),
+  onReorderRows: vi.fn(),
 };
 
 // ponytail: the canvas does not own editing state; the workspace does. This
@@ -721,5 +723,40 @@ describe("DatabaseTableCanvas", () => {
     await user.keyboard("{Escape}");
     expect(onUpdateRowTitle).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Open Alpha" })).toBeVisible();
+  });
+
+  it("persists the row order when a row is dragged", () => {
+    const twoRows = [
+      { ...rows[0], id: 11, title: "Alpha" },
+      { ...rows[0], id: 12, title: "Beta" },
+    ];
+    const onReorderRows = vi.fn();
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        rows={twoRows}
+        onReorderRows={onReorderRows}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Reorder row: Alpha" }),
+    ).toBeVisible();
+    capturedOnDragEnd?.({
+      active: { id: "row-11" },
+      over: { id: "row-12" },
+    } as DragEndEvent);
+    expect(onReorderRows).toHaveBeenCalledWith([12, 11]);
+  });
+
+  it("hides the row drag handle while a sort is applied", () => {
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        sort={[{ columnId: 1, dir: "ASC" }]}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Reorder row: Alpha" }),
+    ).not.toBeInTheDocument();
   });
 });
