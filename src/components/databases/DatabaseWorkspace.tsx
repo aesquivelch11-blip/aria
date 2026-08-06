@@ -709,6 +709,8 @@ export function DatabaseWorkspace({
             }}
             canUndoCellEdit={lastCellEdit !== null}
             onUndoCellEdit={() => void handleUndoCellEdit()}
+            filteredRowCount={visibleRows.length}
+            totalRowCount={rows.length}
           />
         </>
       )}
