@@ -3,6 +3,7 @@ import {
   applyDatabaseView,
   decodeRelationRefs,
   encodeRelationRefs,
+  evaluateFilterRule,
   mergeReorderedColumnIds,
   parseDatabaseViewConfig,
 } from "./databaseViews";
@@ -82,5 +83,52 @@ describe("mergeReorderedColumnIds", () => {
   it("returns the same order when nothing moved", () => {
     const all = [col(1), col(2), col(3)];
     expect(mergeReorderedColumnIds(all, [1, 2, 3])).toEqual([1, 2, 3]);
+  });
+});
+
+describe("evaluateFilterRule", () => {
+  it("matches select by exact option id", () => {
+    expect(evaluateFilterRule("opt_a", { columnId: 1, operator: "is", value: "opt_a" }, "select")).toBe(true);
+    expect(evaluateFilterRule("opt_b", { columnId: 1, operator: "is", value: "opt_a" }, "select")).toBe(false);
+  });
+
+  it("matches multi_select by membership", () => {
+    const cell = JSON.stringify(["opt_a", "opt_b"]);
+    expect(evaluateFilterRule(cell, { columnId: 1, operator: "is", value: "opt_b" }, "multi_select")).toBe(true);
+    expect(evaluateFilterRule(cell, { columnId: 1, operator: "is", value: "opt_c" }, "multi_select")).toBe(false);
+    expect(evaluateFilterRule(cell, { columnId: 1, operator: "is_not", value: "opt_c" }, "multi_select")).toBe(true);
+  });
+
+  it("matches relation by entity_type:entity_id", () => {
+    const cell = JSON.stringify([{ entity_type: "goal", entity_id: 4 }]);
+    expect(evaluateFilterRule(cell, { columnId: 1, operator: "is", value: "goal:4" }, "relation")).toBe(true);
+    expect(evaluateFilterRule(cell, { columnId: 1, operator: "is", value: "goal:5" }, "relation")).toBe(false);
+  });
+
+  it("compares numbers with gt/lt/gte/lte", () => {
+    expect(evaluateFilterRule("10", { columnId: 1, operator: "gte", value: "4" }, "rating")).toBe(true);
+    expect(evaluateFilterRule("3", { columnId: 1, operator: "gte", value: "4" }, "rating")).toBe(false);
+    expect(evaluateFilterRule("9", { columnId: 1, operator: "lt", value: "10" }, "number")).toBe(true);
+    expect(evaluateFilterRule("abc", { columnId: 1, operator: "gt", value: "4" }, "number")).toBe(false);
+  });
+
+  it("applies an inclusive date range with optional bounds", () => {
+    const range = (value: string | null, value2: string | null) =>
+      evaluateFilterRule("2026-06-15", { columnId: 1, operator: "range", value, value2 }, "date");
+    expect(range("2026-06-01", "2026-06-30")).toBe(true); // within
+    expect(range("2026-06-20", "2026-06-30")).toBe(false); // before start
+    expect(range("2026-06-01", "2026-06-10")).toBe(false); // after end
+    expect(range("2026-06-15", "")).toBe(true); // start only, inclusive
+    expect(range("", "2026-06-15")).toBe(true); // end only, inclusive
+    expect(evaluateFilterRule("", { columnId: 1, operator: "range", value: "2026-06-01", value2: "" }, "date")).toBe(false);
+  });
+
+  it("treats an empty multi_select array as empty", () => {
+    expect(evaluateFilterRule("[]", { columnId: 1, operator: "is_empty", value: null }, "multi_select")).toBe(true);
+    expect(evaluateFilterRule(JSON.stringify(["x"]), { columnId: 1, operator: "is_empty", value: null }, "multi_select")).toBe(false);
+  });
+
+  it("keeps contains as case-insensitive substring for text", () => {
+    expect(evaluateFilterRule("Draft copy", { columnId: 1, operator: "contains", value: "draft" }, "text")).toBe(true);
   });
 });
