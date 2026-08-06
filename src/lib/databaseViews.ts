@@ -153,8 +153,13 @@ export function applyDatabaseView(
       for (const rule of config.sort) {
         const aVal = getSortValue(a, rule.columnId, cells);
         const bVal = getSortValue(b, rule.columnId, cells);
-        const aEmpty = aVal === null || aVal === "";
-        const bEmpty = bVal === null || bVal === "";
+        // Empty means null/"" or an empty multi_select/relation array ("[]").
+        const columnType =
+          rule.columnId === "title"
+            ? "text"
+            : columns.find((c) => c.id === rule.columnId)?.column_type;
+        const aEmpty = isCellEmpty(aVal, columnType);
+        const bEmpty = isCellEmpty(bVal, columnType);
         if (aEmpty && bEmpty) continue;
         if (aEmpty) return 1;
         if (bEmpty) return -1;
@@ -238,6 +243,8 @@ export function evaluateFilterRule(
     case "lt":
     case "gte":
     case "lte": {
+      // An empty cell is not a number and must not match (Number("") === 0).
+      if (isCellEmpty(value, columnType)) return false;
       const a = Number(v);
       const b = Number(fv);
       if (!Number.isFinite(a) || !Number.isFinite(b)) return false;

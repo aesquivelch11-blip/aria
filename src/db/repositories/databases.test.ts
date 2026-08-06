@@ -183,11 +183,16 @@ describe("databases repository", () => {
       const executedSql = mockExecute.mock.calls.map((call) => call[0] as string);
       expect(executedSql.some((s) => s.includes("INSERT INTO database_rows"))).toBe(true);
       expect(executedSql.some((s) => s.includes("INSERT INTO database_cells"))).toBe(true);
-      // The auto "All items" view (from createDatabase) is wiped, then source views inserted.
+      // The whole copy runs in ONE transaction (BEGIN + statements + COMMIT),
+      // so the auto "All items" view is never created for a source that has
+      // views — exactly one INSERT per source view.
       expect(executedSql.some((s) => s.includes("DELETE FROM database_views WHERE database_id"))).toBe(true);
       expect(
         executedSql.filter((s) => s.includes("INSERT INTO database_views")).length,
-      ).toBeGreaterThanOrEqual(2);
+      ).toBe(1);
+      // BEGIN ... COMMIT wraps everything, so a failure mid-copy rolls back.
+      expect(executedSql[0]).toBe("BEGIN IMMEDIATE");
+      expect(executedSql[executedSql.length - 1]).toBe("COMMIT");
     });
 
     it("reorders databases in one transaction", async () => {
@@ -454,6 +459,11 @@ describe("databases repository", () => {
 
     it("returns null when the stored value is not an integer", async () => {
       mockSelect.mockResolvedValue([{ value: "abc" }]);
+      expect(await getLastActiveViewId(1)).toBeNull();
+    });
+
+    it("returns null when the stored value is an empty string", async () => {
+      mockSelect.mockResolvedValue([{ value: "" }]);
       expect(await getLastActiveViewId(1)).toBeNull();
     });
 

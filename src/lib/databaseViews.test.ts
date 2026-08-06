@@ -83,6 +83,31 @@ describe("database view helpers", () => {
     expect(result.rows.map((r) => r.id)).toEqual([3, 1, 2]);
   });
 
+  it("sorts empty multi_select arrays last even when ascending", () => {
+    const msColumns: DatabaseColumn[] = [
+      { id: 1, database_id: 1, name: "Title-ish", column_type: "text", config: "{}", sort_order: 0, created_at: "" },
+      { id: 2, database_id: 1, name: "Tags", column_type: "multi_select", config: "{}", sort_order: 1, created_at: "" },
+    ];
+    const threeRows: DatabaseRow[] = [
+      { id: 1, database_id: 1, title: "A", body: "", sort_order: 0, created_at: "", updated_at: "" },
+      { id: 2, database_id: 1, title: "B", body: "", sort_order: 1, created_at: "", updated_at: "" },
+      { id: 3, database_id: 1, title: "C", body: "", sort_order: 2, created_at: "", updated_at: "" },
+    ];
+    const threeCells = new Map<number, DatabaseCell[]>([
+      [1, [{ id: 1, row_id: 1, column_id: 2, value: "[]" }]], // empty multi-select
+      [2, [{ id: 2, row_id: 2, column_id: 2, value: JSON.stringify(["x"]) }]],
+      [3, []],
+    ]);
+    const result = applyDatabaseView(threeRows, msColumns, threeCells, {
+      visibleColumnIds: [1, 2],
+      sort: [{ columnId: 2, dir: "ASC" }],
+      filters: [],
+      groupByColumnId: null,
+    }, "");
+    // "x" first, then the two empty cells — "[]" never floats to the top.
+    expect(result.rows.map((r) => r.id)).toEqual([2, 1, 3]);
+  });
+
   it("parses cardPropertyIds, dropping unknown ids", () => {
     const config = parseDatabaseViewConfig(
       JSON.stringify({ visibleColumnIds: [1, 2], cardPropertyIds: [2, 999] }),
@@ -164,5 +189,11 @@ describe("evaluateFilterRule", () => {
 
   it("keeps contains as case-insensitive substring for text", () => {
     expect(evaluateFilterRule("Draft copy", { columnId: 1, operator: "contains", value: "draft" }, "text")).toBe(true);
+  });
+
+  it("ignores empty cells in numeric comparisons", () => {
+    expect(evaluateFilterRule(null, { columnId: 1, operator: "lt", value: "20" }, "number")).toBe(false);
+    expect(evaluateFilterRule("", { columnId: 1, operator: "gte", value: "4" }, "rating")).toBe(false);
+    expect(evaluateFilterRule("5", { columnId: 1, operator: "lt", value: "20" }, "number")).toBe(true);
   });
 });

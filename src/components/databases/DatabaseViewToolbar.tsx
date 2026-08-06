@@ -176,7 +176,7 @@ export function DatabaseViewToolbar({
         rule.value != null && rule.value !== "" ? ` ${rule.value}` : ""
       }`;
       return {
-        key: `filter-${rule.columnId}-${rule.operator}-${rule.value ?? ""}`,
+        key: `filter-${rule.columnId}-${rule.operator}-${rule.value ?? ""}-${rule.value2 ?? ""}`,
         label,
         onClear: () =>
           applyConfig({

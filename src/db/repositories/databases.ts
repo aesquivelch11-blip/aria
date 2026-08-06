@@ -139,70 +139,119 @@ function remapViewConfigColumnIds(
   return JSON.stringify(result);
 }
 
+// Mirrors createDatabase (auto "All items" view included) so a duplicate
+// never leaves an orphaned copy behind: the whole copy runs in one
+// transaction. Helper calls are inlined because they re-enter the gated
+// getDb(), which would queue behind this transaction and deadlock.
 export async function duplicateDatabase(id: number): Promise<number> {
-  const source = await getDatabase(id);
-  if (!source) throw new Error(`Database ${id} not found`);
+  return withTransaction(async (db) => {
+    const sourceRows = await db.select<Database[]>(
+      "SELECT * FROM databases WHERE id = $1",
+      [id],
+    );
+    const source = sourceRows[0];
+    if (!source) throw new Error(`Database ${id} not found`);
 
-  const newId = await createDatabase({
-    name: `${source.name} (copy)`,
-    icon: source.icon,
-  });
+    const created = await db.execute(
+      "INSERT INTO databases (name, icon) VALUES ($1, $2)",
+      [`${source.name} (copy)`, source.icon ?? "Database"],
+    );
+    const newId = (created as { lastInsertId: number }).lastInsertId;
 
-  // Columns — build an old-id -> new-id map for cells and view configs.
-  const columns = await getColumns(id);
-  const columnIdMap = new Map<number, number>();
-  for (const col of columns) {
-    const newColId = await createColumn({
-      database_id: newId,
-      name: col.name,
-      column_type: col.column_type,
-      config: col.config,
-    });
-    columnIdMap.set(col.id, newColId);
-    await updateColumn(newColId, { sort_order: col.sort_order });
-  }
+    // Columns — build an old-id -> new-id map for cells and view configs.
+    const columns = await db.select<DatabaseColumn[]>(
+      "SELECT * FROM database_columns WHERE database_id = $1 ORDER BY sort_order, created_at",
+      [id],
+    );
+    const columnIdMap = new Map<number, number>();
+    for (const col of columns) {
+      const colResult = await db.execute(
+        "INSERT INTO database_columns (database_id, name, column_type, config) VALUES ($1, $2, $3, $4)",
+        [newId, col.name, col.column_type, col.config ?? "{}"],
+      );
+      const newColId = (colResult as { lastInsertId: number }).lastInsertId;
+      columnIdMap.set(col.id, newColId);
+      await db.execute(
+        "UPDATE database_columns SET sort_order = $1 WHERE id = $2",
+        [col.sort_order, newColId],
+      );
+    }
 
-  // Rows + cells.
-  const rows = await getRows(id);
-  const cellsByRow = await getCellsForRows(rows.map((r) => r.id));
-  for (const row of rows) {
-    const newRowId = await createRow(newId);
-    await updateRow(newRowId, {
-      title: row.title,
-      body: row.body,
-      sort_order: row.sort_order,
-    });
-    for (const cell of cellsByRow.get(row.id) ?? []) {
-      const newColId = columnIdMap.get(cell.column_id);
-      if (newColId !== undefined) {
-        await upsertCell(newRowId, newColId, cell.value);
+    // Rows + cells.
+    const rows = await db.select<DatabaseRow[]>(
+      "SELECT * FROM database_rows WHERE database_id = $1 ORDER BY sort_order ASC",
+      [id],
+    );
+    const rowIdMap = new Map<number, number>();
+    for (const row of rows) {
+      const rowResult = await db.execute(
+        "INSERT INTO database_rows (database_id, title, body) VALUES ($1, $2, $3)",
+        [newId, row.title, row.body],
+      );
+      const newRowId = (rowResult as { lastInsertId: number }).lastInsertId;
+      rowIdMap.set(row.id, newRowId);
+      await db.execute(
+        "UPDATE database_rows SET sort_order = $1 WHERE id = $2",
+        [row.sort_order, newRowId],
+      );
+    }
+    if (rows.length > 0) {
+      const rowIds = rows.map((r) => r.id);
+      const placeholders = rowIds.map((_, i) => `$${i + 1}`).join(", ");
+      const cells = await db.select<DatabaseCell[]>(
+        `SELECT * FROM database_cells WHERE row_id IN (${placeholders})`,
+        rowIds,
+      );
+      for (const cell of cells) {
+        const newRowId = rowIdMap.get(cell.row_id);
+        const newColId = columnIdMap.get(cell.column_id);
+        if (newRowId === undefined || newColId === undefined) continue;
+        await db.execute(
+          `INSERT INTO database_cells (row_id, column_id, value)
+           VALUES ($1, $2, $3)
+           ON CONFLICT(row_id, column_id) DO UPDATE SET value = $3`,
+          [newRowId, newColId, cell.value],
+        );
       }
     }
-  }
 
-  // Views — replace the auto-created "All items" with copies of the source
-  // views, remapping column-id references inside each config.
-  const db = await getDb();
-  await db.execute("DELETE FROM database_views WHERE database_id = $1", [newId]);
-  const sourceViews = await getViews(id);
-  for (const view of sourceViews) {
-    await db.execute(
-      `INSERT INTO database_views
-        (database_id, name, view_type, config, is_system, is_default, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        newId,
-        view.name,
-        view.view_type,
-        remapViewConfigColumnIds(view.config, columnIdMap),
-        view.is_system,
-        view.is_default,
-        view.sort_order,
-      ],
+    // Views — replace the auto-created "All items" with copies of the source
+    // views, remapping column-id references inside each config.
+    await db.execute("DELETE FROM database_views WHERE database_id = $1", [newId]);
+    const sourceViews = await db.select<DatabaseView[]>(
+      "SELECT * FROM database_views WHERE database_id = $1 ORDER BY sort_order, created_at",
+      [id],
     );
-  }
+    for (const view of sourceViews) {
+      await db.execute(
+        `INSERT INTO database_views
+          (database_id, name, view_type, config, is_system, is_default, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          newId,
+          view.name,
+          view.view_type,
+          remapViewConfigColumnIds(view.config, columnIdMap),
+          view.is_system,
+          view.is_default,
+          view.sort_order,
+        ],
+      );
+    }
 
-  return newId;
+    // The auto-created "All items" view mirrors createDatabase; copy it too
+    // when the source has no views at all, so the duplicate is never view-less.
+    if (sourceViews.length === 0) {
+      await db.execute(
+        `INSERT INTO database_views
+          (database_id, name, view_type, config, is_system, is_default, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [newId, "All items", "table", "{}", 1, 1, 0],
+      );
+    }
+
+    return newId;
+  });
 }
 
 export async function reorderDatabases(orderedIds: number[]): Promise<void> {
@@ -576,8 +625,9 @@ export async function getLastActiveViewId(
 ): Promise<number | null> {
   const raw = await getMeta(lastViewKey(databaseId));
   if (raw === null) return null;
+  // Number("") is 0 — an empty value must not masquerade as a view id.
   const value = Number(raw);
-  return Number.isInteger(value) ? value : null;
+  return raw !== "" && Number.isInteger(value) ? value : null;
 }
 
 export async function setLastActiveViewId(

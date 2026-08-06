@@ -301,11 +301,7 @@ export function DatabaseWorkspace({
         filters: [],
         groupByColumnId:
           type === "board"
-            ? (columns.find(
-                (c) =>
-                  c.column_type === "select" ||
-                  c.column_type === "multi_select",
-              )?.id ?? null)
+            ? (columns.find((c) => c.column_type === "select")?.id ?? null)
             : null,
       };
       const id = await repo.createView({

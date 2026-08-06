@@ -94,16 +94,12 @@ function SortableDatabaseCard({
       data-dragging={isDragging || undefined}
       data-testid={`sortable-database-${db.id}`}
       className={cn("relative", isDragging && "z-10 opacity-80")}
-      {...attributes}
-      // dnd-kit's draggable attributes default to role="button"; the card's
-      // own button must stay the single button in the accessibility tree.
-      role={undefined}
-      tabIndex={undefined}
       {...listeners}
     >
       <InteractiveCard
         className="flex min-h-28 w-full items-center gap-4 rounded-card border-border px-5 py-4"
         onClick={onOpen}
+        {...attributes}
       >
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-button bg-accent-surface-selected">
           <Icon

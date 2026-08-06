@@ -132,6 +132,38 @@ describe("DatabaseWorkspace", () => {
     );
   });
 
+  it("creates a board view without a group when only multi_select columns exist", async () => {
+    const user = userEvent.setup();
+    createView.mockResolvedValue(2);
+    getColumns.mockResolvedValue([
+      { id: 2, database_id: 1, name: "Tags", column_type: "multi_select" as const, config: "{}", sort_order: 1, created_at: "2026-07-30T00:00:00Z" },
+    ]);
+    getViews.mockResolvedValueOnce(views).mockResolvedValueOnce([
+      ...views,
+      { ...views[0], id: 2, name: "Board", is_system: 0, is_default: 0, sort_order: 1 },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "New view" }));
+    await user.type(screen.getByLabelText("View name"), "Board");
+    await user.selectOptions(screen.getByLabelText("Layout"), "board");
+    await user.click(screen.getByRole("button", { name: "Create view" }));
+    await waitFor(() =>
+      expect(createView).toHaveBeenCalledWith(
+        expect.objectContaining({
+          database_id: 1,
+          name: "Board",
+          view_type: "board",
+          config: JSON.stringify({
+            visibleColumnIds: [2],
+            sort: [],
+            filters: [],
+            groupByColumnId: null,
+          }),
+        }),
+      ),
+    );
+  });
+
   it("deletes a view only after explicit confirmation", async () => {
     const user = userEvent.setup();
     const { deleteView } = vi.mocked(
