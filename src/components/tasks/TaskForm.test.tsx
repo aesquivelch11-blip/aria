@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../db/types";
 import { TaskForm } from "./TaskForm";
 
@@ -45,6 +45,10 @@ function openTaskDetails() {
 }
 
 describe("TaskForm", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("associates every visible form control with a label", () => {
     renderTaskForm();
 
@@ -171,7 +175,7 @@ describe("TaskForm", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Discard changes? after editing and Keep editing does not cancel, Discard changes does", () => {
+  it("shows Discard changes? after editing and Keep editing does not cancel, Discard changes does", async () => {
     const onCancel = vi.fn();
     renderTaskForm(vi.fn(), onCancel);
 
@@ -182,8 +186,13 @@ describe("TaskForm", () => {
     fireEvent.keyDown(screen.getByLabelText("Task title"), { key: "Escape" });
     expect(screen.getByText("Discard changes?")).toBeInTheDocument();
 
+    vi.useFakeTimers();
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(onCancel).not.toHaveBeenCalled();
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(220);
+    });
     expect(screen.queryByText("Discard changes?")).not.toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByLabelText("Task title"), { key: "Escape" });

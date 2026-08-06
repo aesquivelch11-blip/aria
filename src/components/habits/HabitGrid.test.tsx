@@ -194,7 +194,7 @@ describe("HabitGrid", () => {
     );
     const row = screen.getByText("Read").closest("tr");
     expect(row).not.toBeNull();
-    expect(row!.textContent).toContain("3");
+    expect(row?.textContent).toContain("3");
   });
 
   it("renders navigation and legend with empty habits list", () => {
@@ -382,7 +382,7 @@ describe("HabitGrid", () => {
     );
     const row = screen.getByText("Read").closest("tr");
     expect(row).not.toBeNull();
-    expect(row!.textContent).not.toContain("/4");
+    expect(row?.textContent).not.toContain("/4");
   });
 
   it("renders the Streak broken legend swatch with a warning-tinted fill", () => {

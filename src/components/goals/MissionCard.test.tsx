@@ -1,24 +1,25 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { Mission } from "../../db/types";
 import { MissionCard } from "./MissionCard";
 
-const activeMission = {
+const activeMission: Mission & { goal_count?: number } = {
   id: 1,
   title: "Stay healthy",
   description: "Move every day",
   category: "Health",
+  created_at: "2026-07-01T00:00:00Z",
   goal_count: 3,
-  is_active: 1,
-} as any;
+};
 
-const inactiveMission = {
+const inactiveMission: Mission & { goal_count?: number } = {
   id: 2,
   title: "Learn guitar",
-  description: null,
+  description: "",
   category: "Personal",
+  created_at: "2026-07-01T00:00:00Z",
   goal_count: 0,
-  is_active: 0,
-} as any;
+};
 
 describe("MissionCard", () => {
   it("uses a single rounded-card surface with no bezel shell", () => {

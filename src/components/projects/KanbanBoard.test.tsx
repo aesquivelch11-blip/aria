@@ -1,11 +1,26 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { Active, DndContextProps, DragEndEvent, Over } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../db/types";
 import { KanbanBoard, resolveKanbanStatus } from "./KanbanBoard";
 
-let capturedOnDragEnd: ((event: any) => void) | null = null;
-let capturedDndProps: any = null;
+let capturedOnDragEnd: ((event: DragEndEvent) => void) | null = null;
+let capturedDndProps: DndContextProps | null = null;
+
+function requireDndProps(): DndContextProps {
+  if (!capturedDndProps) throw new Error("DndContext props not captured");
+  return capturedDndProps;
+}
+
+// Only `id` matters to these tests; DndContext is fully mocked so the rest
+// of the real Active/Over shape (rect, data, disabled) is never read.
+function activeStub(id: number): Active {
+  return { id } as Active;
+}
+function overStub(id: string): Over {
+  return { id } as Over;
+}
 vi.mock("@dnd-kit/core", () => ({
   closestCenter: vi.fn(),
   useDroppable: vi.fn(() => ({ setNodeRef: vi.fn(), isOver: false })),
@@ -16,9 +31,9 @@ vi.mock("@dnd-kit/core", () => ({
   useSensors: vi.fn((...sensors: unknown[]) => sensors),
   PointerSensor: vi.fn(),
   KeyboardSensor: vi.fn(),
-  DndContext: (props: any) => {
+  DndContext: (props: DndContextProps) => {
     capturedDndProps = props;
-    capturedOnDragEnd = props.onDragEnd;
+    capturedOnDragEnd = props.onDragEnd ?? null;
     return <>{props.children}</>;
   },
 }));
@@ -159,7 +174,10 @@ describe("KanbanBoard", () => {
       />,
     );
 
-    capturedOnDragEnd?.({ active: { id: 1 }, over: { id: "done" } });
+    capturedOnDragEnd?.({
+      active: activeStub(1),
+      over: overStub("done"),
+    } as DragEndEvent);
     expect(onMoveTask).toHaveBeenCalledWith(1, "done");
   });
 
@@ -184,8 +202,9 @@ describe("KanbanBoard", () => {
         onTaskClick={vi.fn()}
       />,
     );
-    expect(capturedDndProps.sensors).toHaveLength(2);
-    expect(capturedDndProps.sensors[0].options).toEqual({
+    const dndProps = requireDndProps();
+    expect(dndProps.sensors).toHaveLength(2);
+    expect(dndProps.sensors?.[0]?.options).toEqual({
       activationConstraint: { distance: 6 },
     });
   });
@@ -218,18 +237,19 @@ describe("KanbanBoard", () => {
         onTaskClick={vi.fn()}
       />,
     );
-    const a = capturedDndProps.accessibility.announcements;
-    expect(a.onDragStart({ active: { id: 1 } })).toBe("Picked up Task A.");
-    expect(a.onDragOver({ active: { id: 1 }, over: { id: "done" } })).toBe(
+    const a = requireDndProps().accessibility?.announcements;
+    if (!a) throw new Error("announcements not captured");
+    expect(a.onDragStart({ active: activeStub(1) })).toBe("Picked up Task A.");
+    expect(a.onDragOver({ active: activeStub(1), over: overStub("done") })).toBe(
       "Task A is over Done.",
     );
-    expect(a.onDragEnd({ active: { id: 1 }, over: { id: "done" } })).toBe(
+    expect(a.onDragEnd({ active: activeStub(1), over: overStub("done") })).toBe(
       "Task A was dropped in Done.",
     );
-    expect(a.onDragEnd({ active: { id: 1 }, over: null })).toBe(
+    expect(a.onDragEnd({ active: activeStub(1), over: null })).toBe(
       "Task A was dropped.",
     );
-    expect(a.onDragCancel({ active: { id: 1 } })).toBe(
+    expect(a.onDragCancel({ active: activeStub(1), over: null })).toBe(
       "Dragging Task A was cancelled.",
     );
   });

@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as bigGoalsRepo from "../db/repositories/big_goals";
+import type { GoalScreenRow } from "../db/repositories/big_goals";
 import * as checkpointsRepo from "../db/repositories/checkpoint_goals";
 import * as missionsRepo from "../db/repositories/missions";
 import { CheckpointList } from "../components/goals/CheckpointList";
@@ -818,7 +819,7 @@ describe("GoalsView mission context integrity", () => {
   });
 
   it("never renders a stale mission response under the new mission", async () => {
-    const healthGoals = deferred<any[]>();
+    const healthGoals = deferred<GoalScreenRow[]>();
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
       health,
       craft,
@@ -867,7 +868,7 @@ describe("GoalsView mission context integrity", () => {
   });
 
   it("shows mission-specific loading instead of previous goals", async () => {
-    const craftGoals = deferred<any[]>();
+    const craftGoals = deferred<GoalScreenRow[]>();
     vi.mocked(missionsRepo.getMissionsWithGoalCount).mockResolvedValue([
       health,
       craft,

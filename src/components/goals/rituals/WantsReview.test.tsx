@@ -22,8 +22,8 @@ describe("WantsReview ARIA", () => {
 
     const group = screen.getByRole("group", { name: "Decision for want 1" });
     const buttons = group.querySelectorAll("button");
-    buttons.forEach((btn) => {
+    for (const btn of buttons) {
       expect(btn).toHaveAttribute("aria-pressed");
-    });
+    }
   });
 });

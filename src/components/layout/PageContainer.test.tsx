@@ -26,7 +26,7 @@ describe("PageContainer", () => {
 
 describe("PageHeader", () => {
   it("renders an h2 title and an action slot", () => {
-    render(<PageHeader title="Tasks" action={<button>New</button>} />);
+    render(<PageHeader title="Tasks" action={<button type="button">New</button>} />);
     expect(
       screen.getByRole("heading", { level: 2, name: "Tasks" }),
     ).toBeInTheDocument();

@@ -1,13 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { Project } from "../../db/types";
 import { ProjectCard } from "./ProjectCard";
 
-const project = {
+const project: Project & { task_count?: number } = {
   id: 1,
   name: "Build app",
   description: "Ship the MVP",
+  goal_id: null,
+  created_at: "2026-07-01T00:00:00Z",
   task_count: 5,
-} as any;
+};
 
 describe("ProjectCard", () => {
   it("uses a single rounded-card surface with no bezel shell", () => {

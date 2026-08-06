@@ -40,7 +40,7 @@ vi.mock("../tasks/TaskList", () => ({
       return (
         <div>
           {tasks.map((task) => (
-            <button key={task.id} onClick={() => onClick?.(task)}>
+            <button type="button" key={task.id} onClick={() => onClick?.(task)}>
               {task.title}
             </button>
           ))}

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { TaskFilterProps } from "../components/tasks/TaskFilter";
 import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
 import { TasksView } from "./TasksView";
@@ -26,19 +27,19 @@ vi.mock("../db/repositories/big_goals", () => ({
   getAllBigGoals: vi.fn().mockResolvedValue([]),
 }));
 import { TaskItem } from "../components/tasks/TaskItem";
-import type { Task as TaskType } from "../db/types";
+import type { TaskListProps } from "../components/tasks/TaskList";
 
 vi.mock("../components/tasks/TaskList", () => ({
-  TaskList: ({ tasks, onToggleComplete, onClick, onReorder }: any) => (
+  TaskList: ({ tasks, onToggleComplete, onClick, onReorder }: TaskListProps) => (
     <div>
       <button
         type="button"
-        aria-label={`Reverse group: ${tasks.map((task: TaskType) => task.title).join(", ")}`}
+        aria-label={`Reverse group: ${tasks.map((task) => task.title).join(", ")}`}
         onClick={() => onReorder([...tasks].reverse())}
       >
         Reverse group
       </button>
-      {tasks.map((task: TaskType) => (
+      {tasks.map((task) => (
         <TaskItem
           key={task.id}
           task={task}
@@ -73,21 +74,24 @@ vi.mock("../components/tasks/TaskFilter", () => ({
     onStatusChange,
     showTodayOnly,
     onToggleTodayOnly,
-  }: any) => (
+  }: TaskFilterProps) => (
     <div>
       <button
+        type="button"
         onClick={() => onStatusChange("all")}
         aria-pressed={status === "all"}
       >
         All
       </button>
       <button
+        type="button"
         onClick={() => onStatusChange("active")}
         aria-pressed={status === "active"}
       >
         Active
       </button>
       <button
+        type="button"
         onClick={() => onStatusChange("completed")}
         aria-pressed={status === "completed"}
       >

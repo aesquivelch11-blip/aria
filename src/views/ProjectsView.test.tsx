@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProjectFormProps } from "../components/projects/ProjectForm";
 import * as projectsRepo from "../db/repositories/projects";
 import { ProjectsView } from "./ProjectsView";
 
@@ -32,11 +33,7 @@ vi.mock("../components/projects/ProjectForm", () => ({
     initial,
     onSave,
     requestDiscardRef,
-  }: {
-    initial?: any;
-    onSave: (data: any) => void;
-    requestDiscardRef?: { current: (() => void) | null };
-  }) => {
+  }: ProjectFormProps) => {
     if (requestDiscardRef) requestDiscardRef.current = requestDiscardSpy;
     return (
       <div>
@@ -48,7 +45,6 @@ vi.mock("../components/projects/ProjectForm", () => ({
               name: "Updated",
               description: "",
               goal_id: null,
-              tags: [],
             })
           }
         >

@@ -236,7 +236,8 @@ it("renders the Pause until input pre-populated from initial.paused_until", asyn
   );
   const summary = screen.getByText(/Manage rest days/);
   await act(async () => {
-    const details = summary.closest("details")!;
+    const details = summary.closest("details");
+    if (!details) throw new Error("Missing details element");
     details.open = true;
     details.dispatchEvent(new Event("toggle", { bubbles: true }));
   });
@@ -249,7 +250,8 @@ it("submits paused_until in the save payload", async () => {
   render(<HabitForm onSave={onSave} onClose={vi.fn()} />);
   const summary = screen.getByText(/Manage rest days/);
   await act(async () => {
-    const details = summary.closest("details")!;
+    const details = summary.closest("details");
+    if (!details) throw new Error("Missing details element");
     details.open = true;
     details.dispatchEvent(new Event("toggle", { bubbles: true }));
   });

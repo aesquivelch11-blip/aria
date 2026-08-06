@@ -292,9 +292,14 @@ describe("CalendarView — CRUD", () => {
     await waitFor(() => {
       expect(mocks.createCalendarEntry).toHaveBeenCalledTimes(1);
     });
-    expect(
-      screen.queryByText("New calendar entry"),
-    ).not.toBeInTheDocument();
+    // The form dialog unmounts after a real exit-animation timeout
+    // (useDialogExit's EXIT_DURATION), so wait for it rather than
+    // asserting immediately.
+    await waitFor(() => {
+      expect(
+        screen.queryByText("New calendar entry"),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("Edit opens form pre-filled", async () => {

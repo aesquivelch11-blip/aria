@@ -52,6 +52,7 @@ const ALLOWED_TAGS = new Set([
 ]);
 
 export function isAllowedNoteUrl(value: string): boolean {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberately rejecting control characters (e.g. embedded null/escape bytes) in untrusted note URLs.
   if (!value || /[\u0000-\u001F\u007F\s]/.test(value)) return false;
   if (value.startsWith("#")) return true;
   try {
@@ -63,10 +64,10 @@ export function isAllowedNoteUrl(value: string): boolean {
 
 function sanitizeNoteHtml(html: string): string {
   const document = new DOMParser().parseFromString(html, "text/html");
-  document.body.querySelectorAll("*").forEach((element) => {
+  for (const element of document.body.querySelectorAll("*")) {
     if (!ALLOWED_TAGS.has(element.tagName)) {
       element.replaceWith(...Array.from(element.childNodes));
-      return;
+      continue;
     }
     const href =
       element instanceof HTMLAnchorElement
@@ -87,7 +88,7 @@ function sanitizeNoteHtml(html: string): string {
     }
     if (dataType) element.setAttribute("data-type", dataType);
     if (dataChecked) element.setAttribute("data-checked", dataChecked);
-  });
+  }
   return document.body.innerHTML;
 }
 
@@ -96,15 +97,15 @@ function sanitizeNoteHtml(html: string): string {
 // into Tiptap's expected structure so checkbox state survives the editor round trip.
 function upgradeTaskLists(html: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll("ul").forEach((ul) => {
+  for (const ul of doc.querySelectorAll("ul")) {
     const items = Array.from(ul.children).filter((el) => el.tagName === "LI");
-    if (items.length === 0) return;
+    if (items.length === 0) continue;
     const allTasks = items.every((li) =>
       li.querySelector('input[type="checkbox"]'),
     );
-    if (!allTasks) return;
+    if (!allTasks) continue;
     ul.setAttribute("data-type", "taskList");
-    items.forEach((li) => {
+    for (const li of items) {
       const box = li.querySelector('input[type="checkbox"]');
       const checked = box ? box.hasAttribute("checked") : false;
       if (box) box.remove();
@@ -114,8 +115,8 @@ function upgradeTaskLists(html: string): string {
       // ponytail: body is trusted — it was in marked's output already. Raw HTML in
       // markdown is a pre-existing design decision, not a new vector here.
       li.innerHTML = `<label><input type="checkbox"${checked ? " checked" : ""}><span></span></label><div>${body}</div>`;
-    });
-  });
+    }
+  }
   return doc.body.innerHTML;
 }
 

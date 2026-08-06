@@ -12,6 +12,7 @@ describe("dialog surfaces", () => {
   });
 
   it("uses the canonical elevated surface", () => {
+    // biome-ignore lint/a11y/useSemanticElements: test exercises DialogSurface's real usage pattern, a custom role="dialog" wrapper.
     render(<DialogSurface role="dialog">Dialog</DialogSurface>);
     expect(screen.getByRole("dialog")).toHaveClass(
       "motion-dialog-enter",
