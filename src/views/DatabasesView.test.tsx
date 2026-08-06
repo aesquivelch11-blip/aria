@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as repo from "../db/repositories/databases";
 import { DatabasesView } from "./DatabasesView";
@@ -10,6 +10,7 @@ vi.mock("../db/repositories/databases", () => ({
   updateDatabase: vi.fn(),
   deleteDatabase: vi.fn(),
   duplicateDatabase: vi.fn(),
+  reorderDatabases: vi.fn(),
   getDatabaseIdForRow: vi.fn(),
 }));
 
@@ -43,9 +44,21 @@ const db = {
   column_count: 1,
 };
 
+const db2 = {
+  id: 2,
+  name: "Journal",
+  icon: "Book",
+  sort_order: 1,
+  created_at: "2026-07-30T00:00:00Z",
+  updated_at: "2026-07-30T00:00:00Z",
+  row_count: 2,
+  column_count: 2,
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(repo.getAllDatabases).mockResolvedValue([db]);
+  vi.mocked(repo.reorderDatabases).mockResolvedValue(undefined);
 });
 
 describe("DatabasesView", () => {
@@ -136,5 +149,64 @@ describe("DatabasesView", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("reorders database cards by dragging and persists the new order", async () => {
+    vi.mocked(repo.getAllDatabases).mockResolvedValue([db, db2]);
+    render(<DatabasesView />);
+
+    const books = await screen.findByRole("button", { name: /^Books 1 record/ });
+
+    // jsdom does not implement PointerEvent, and dnd-kit's PointerSensor
+    // rejects activators whose isPrimary is missing; polyfill just enough
+    // of the spec for pointer drags to work.
+    class PointerEventPolyfill extends MouseEvent {
+      readonly isPrimary: boolean;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.isPrimary = init.isPrimary ?? true;
+      }
+    }
+    (
+      globalThis as unknown as {
+        PointerEvent?: typeof PointerEvent;
+      }
+    ).PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
+
+    // dnd-kit measures sortable nodes with getBoundingClientRect, which is
+    // all zeros in jsdom; give the two cards stacked rects so collision
+    // detection can tell them apart (Books on top, Journal below).
+    const originalRect = Element.prototype.getBoundingClientRect;
+    const rectFor = (el: Element): DOMRect => {
+      const testId = el.getAttribute("data-testid") ?? "";
+      const match = /^sortable-database-(\d+)$/.exec(testId);
+      if (match) {
+        const index = Number(match[1]) === db.id ? 0 : 1;
+        const top = index * 160;
+        return {
+          x: 0, y: top, top, left: 0, right: 600,
+          bottom: top + 140, width: 600, height: 140,
+          toJSON: () => ({}),
+        } as DOMRect;
+      }
+      return originalRect.call(el);
+    };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        return rectFor(this);
+      },
+    );
+
+    // Drag "Books" (top card, center y≈70) down onto "Journal" (center y≈230).
+    fireEvent.pointerDown(books, { clientX: 300, clientY: 80, button: 0, buttons: 1 });
+    fireEvent.pointerMove(document, { clientX: 300, clientY: 220 });
+    fireEvent.pointerMove(document, { clientX: 300, clientY: 240 });
+    fireEvent.pointerUp(document, { clientX: 300, clientY: 240 });
+
+    await waitFor(() =>
+      expect(repo.reorderDatabases).toHaveBeenCalledWith([2, 1]),
+    );
+    // The list reloads after persisting the new order.
+    await waitFor(() => expect(repo.getAllDatabases).toHaveBeenCalledTimes(2));
   });
 });

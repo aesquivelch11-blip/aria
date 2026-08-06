@@ -1,3 +1,20 @@
+import {
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Database, MoreHorizontal, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -6,6 +23,7 @@ import {
   duplicateDatabase,
   getAllDatabases,
   getDatabaseIdForRow,
+  reorderDatabases,
   updateDatabase,
 } from "../db/repositories/databases";
 import type { Database as DatabaseType } from "../db/types";
@@ -20,6 +38,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { IconButton } from "../components/ui/IconButton";
 import { InteractiveCard } from "../components/ui/InteractiveCard";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
+import { cn } from "../lib/utils";
 
 type DatabaseListItem = DatabaseType & {
   row_count: number;
@@ -48,6 +67,119 @@ function relativeTime(dateStr: string): string {
   });
 }
 
+function SortableDatabaseCard({
+  db,
+  menuOpen,
+  onToggleMenu,
+  onOpen,
+  onEdit,
+  onDuplicate,
+  onDelete,
+}: {
+  db: DatabaseListItem;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onOpen: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useSortable({ id: db.id });
+  const Icon = getIconComponent(db.icon);
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform) }}
+      data-dragging={isDragging || undefined}
+      data-testid={`sortable-database-${db.id}`}
+      className={cn("relative", isDragging && "z-10 opacity-80")}
+      {...attributes}
+      // dnd-kit's draggable attributes default to role="button"; the card's
+      // own button must stay the single button in the accessibility tree.
+      role={undefined}
+      tabIndex={undefined}
+      {...listeners}
+    >
+      <InteractiveCard
+        className="flex min-h-28 w-full items-center gap-4 rounded-card border-border px-5 py-4"
+        onClick={onOpen}
+      >
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-button bg-accent-surface-selected">
+          <Icon
+            size={20}
+            strokeWidth={1.5}
+            className="text-accent"
+            aria-hidden="true"
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-base font-semibold text-text">
+            {db.name}
+          </h3>
+          <p className="mt-1 text-sm text-text-secondary">
+            {db.row_count}{" "}
+            {db.row_count === 1 ? "record" : "records"} ·{" "}
+            {db.column_count}{" "}
+            {db.column_count === 1 ? "property" : "properties"}
+          </p>
+        </div>
+        <time
+          className="shrink-0 text-xs text-text-tertiary"
+          dateTime={db.updated_at}
+        >
+          Updated {relativeTime(db.updated_at)}
+        </time>
+      </InteractiveCard>
+      <div className="absolute right-2 top-2">
+        <IconButton
+          label={`Actions for ${db.name}`}
+          icon={
+            <MoreHorizontal
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          }
+          size="sm"
+          variant="ghost"
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleMenu();
+          }}
+        />
+        {menuOpen && (
+          <div role="menu" data-menu className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={onEdit}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={onDuplicate}
+            >
+              Duplicate
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-danger hover:bg-surface"
+              onClick={onDelete}
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface DatabasesViewProps {
   initialDatabaseId?: number | null;
   onInitialDatabaseHandled?: () => void;
@@ -71,6 +203,13 @@ export function DatabasesView({
   const [selectedDatabaseId, setSelectedDatabaseId] = useState<number | null>(null);
   const [rowLinkError, setRowLinkError] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   const loadDatabases = useCallback(async () => {
     try {
@@ -163,6 +302,29 @@ export function DatabasesView({
       await loadDatabases();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to duplicate database");
+    }
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = databases.findIndex((db) => db.id === active.id);
+    const newIndex = databases.findIndex((db) => db.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+    const orderedIds = arrayMove(databases, oldIndex, newIndex).map(
+      (db) => db.id,
+    );
+    void handleReorderDatabases(orderedIds);
+  }
+
+  async function handleReorderDatabases(orderedIds: number[]) {
+    try {
+      await reorderDatabases(orderedIds);
+      await loadDatabases();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to reorder databases",
+      );
     }
   }
 
@@ -273,97 +435,40 @@ export function DatabasesView({
           onAction={() => setShowCreate(true)}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
-          {databases.map((db) => {
-            const Icon = getIconComponent(db.icon);
-            return (
-              <div key={db.id} className="relative">
-                <InteractiveCard
-                  className="flex min-h-28 w-full items-center gap-4 rounded-card border-border px-5 py-4"
-                  onClick={() => setSelectedDatabaseId(db.id)}
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-button bg-accent-surface-selected">
-                    <Icon
-                      size={20}
-                      strokeWidth={1.5}
-                      className="text-accent"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-base font-semibold text-text">
-                      {db.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-text-secondary">
-                      {db.row_count}{" "}
-                      {db.row_count === 1 ? "record" : "records"} ·{" "}
-                      {db.column_count}{" "}
-                      {db.column_count === 1 ? "property" : "properties"}
-                    </p>
-                  </div>
-                  <time
-                    className="shrink-0 text-xs text-text-tertiary"
-                    dateTime={db.updated_at}
-                  >
-                    Updated {relativeTime(db.updated_at)}
-                  </time>
-                </InteractiveCard>
-
-                <div className="absolute right-2 top-2">
-                  <IconButton
-                    label={`Actions for ${db.name}`}
-                    icon={
-                      <MoreHorizontal
-                        size={16}
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    }
-                    size="sm"
-                    variant="ghost"
-                    aria-expanded={menuOpenId === db.id}
-                    aria-haspopup="menu"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenuOpenId(menuOpenId === db.id ? null : db.id);
-                    }}
-                  />
-                  {menuOpenId === db.id && (
-                    <div role="menu" data-menu className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
-                      <button
-                        type="button"
-                        className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
-                        onClick={() => {
-                          setMenuOpenId(null);
-                          setEditingDb(db);
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
-                        onClick={() => handleDuplicate(db.id)}
-                      >
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        className="w-full px-3 py-1.5 text-left text-sm text-danger hover:bg-surface"
-                        onClick={() => {
-                          setMenuOpenId(null);
-                          setDeletingDb(db);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={() => setMenuOpenId(null)}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={databases.map((db) => db.id)}
+            strategy={rectSortingStrategy}
+          >
+            <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
+              {databases.map((db) => (
+                <SortableDatabaseCard
+                  key={db.id}
+                  db={db}
+                  menuOpen={menuOpenId === db.id}
+                  onToggleMenu={() =>
+                    setMenuOpenId(menuOpenId === db.id ? null : db.id)
+                  }
+                  onOpen={() => setSelectedDatabaseId(db.id)}
+                  onEdit={() => {
+                    setMenuOpenId(null);
+                    setEditingDb(db);
+                  }}
+                  onDuplicate={() => void handleDuplicate(db.id)}
+                  onDelete={() => {
+                    setMenuOpenId(null);
+                    setDeletingDb(db);
+                  }}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
       )}
 
       {deletingDb && (
