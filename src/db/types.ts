@@ -327,12 +327,29 @@ export interface DatabaseColumnConfig {
 
 export type DatabaseViewType = "table" | "board";
 
-export type DatabaseFilterOperator = "is" | "is_not" | "contains" | "is_empty" | "is_not_empty" | "before" | "after";
+export type DatabaseFilterOperator =
+  | "is"
+  | "is_not"
+  | "contains"
+  | "is_empty"
+  | "is_not_empty"
+  | "gt"
+  | "lt"
+  | "gte"
+  | "lte"
+  | "range"
+  // Retained for backward compatibility with views saved before the range
+  // operator existed. The toolbar no longer offers these.
+  | "before"
+  | "after";
 
 export interface DatabaseFilterRule {
   columnId: number | "title";
   operator: DatabaseFilterOperator;
   value: string | null;
+  // End bound for the `range` operator (date columns). Optional so every other
+  // operator and every previously-saved rule parses unchanged.
+  value2?: string | null;
 }
 
 export interface DatabaseSortRule {
@@ -345,6 +362,12 @@ export interface DatabaseViewConfig {
   sort: DatabaseSortRule[];
   filters: DatabaseFilterRule[];
   groupByColumnId: number | null;
+  // Board only: which columns show on a card, in order. Undefined means the
+  // board falls back to the first few non-empty properties.
+  cardPropertyIds?: number[];
+  // Column widths in px, keyed by column id (as a string) or "title" for
+  // the sticky title column. Optional so older saved views parse cleanly.
+  columnWidths?: Record<string, number>;
 }
 
 export interface DatabaseView {
@@ -432,6 +455,7 @@ export type BackupTableName =
   | "tasks"
   | "habits"
   | "habit_logs"
+  | "habit_skips"
   | "calendar_entries"
   | "databases"
   | "database_views"
@@ -457,6 +481,7 @@ export type BackupRowByTable = {
   tasks: Partial<Task>;
   habits: Partial<Habit>;
   habit_logs: Partial<HabitLog>;
+  habit_skips: Partial<HabitSkip>;
   calendar_entries: Partial<CalendarEntry>;
   databases: Partial<Database>;
   database_views: Partial<DatabaseView>;
