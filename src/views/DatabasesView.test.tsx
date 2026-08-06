@@ -63,7 +63,7 @@ beforeEach(() => {
 
 describe("DatabasesView", () => {
   const openCard = (user: ReturnType<typeof userEvent.setup>) => async () => {
-    const card = await screen.findByRole("button", { name: /^Books 1 record/ });
+    const card = await screen.findByRole("button", { name: /^Books 1 row/ });
     await user.click(card);
   };
 
@@ -93,7 +93,7 @@ describe("DatabasesView", () => {
       screen.queryByTestId("database-workspace"),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Databases" })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Books 1 record/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Books 1 row/ })).toBeVisible();
   });
 
   it("resolves initialRowId to database and passes to workspace", async () => {
@@ -130,7 +130,7 @@ describe("DatabasesView", () => {
   it("renders one create action rather than a duplicate create card", async () => {
     render(<DatabasesView />);
     expect(
-      await screen.findByRole("button", { name: /^Books 1 record/ }),
+      await screen.findByRole("button", { name: /^Books 1 row/ }),
     ).toHaveClass("w-full");
     expect(screen.getAllByRole("button", { name: "New database" })).toHaveLength(1);
   });
@@ -155,7 +155,7 @@ describe("DatabasesView", () => {
     vi.mocked(repo.getAllDatabases).mockResolvedValue([db, db2]);
     render(<DatabasesView />);
 
-    const books = await screen.findByRole("button", { name: /^Books 1 record/ });
+    const books = await screen.findByRole("button", { name: /^Books 1 row/ });
 
     // jsdom does not implement PointerEvent, and dnd-kit's PointerSensor
     // rejects activators whose isPrimary is missing; polyfill just enough
@@ -208,5 +208,17 @@ describe("DatabasesView", () => {
     );
     // The list reloads after persisting the new order.
     await waitFor(() => expect(repo.getAllDatabases).toHaveBeenCalledTimes(2));
+  });
+
+  it("uses rows · columns terminology with correct plurals", async () => {
+    vi.mocked(repo.getAllDatabases).mockResolvedValue([
+      db,
+      { ...db, id: 2, name: "Journal", row_count: 3, column_count: 4 },
+    ]);
+    render(<DatabasesView />);
+    expect(await screen.findByRole("button", { name: /^Books 1 row/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Journal 3 rows/ })).toBeVisible();
+    expect(screen.getByText(/1 row · 1 column/)).toBeVisible();
+    expect(screen.getByText(/3 rows · 4 columns/)).toBeVisible();
   });
 });

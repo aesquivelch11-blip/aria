@@ -119,9 +119,9 @@ function SortableDatabaseCard({
           </h3>
           <p className="mt-1 text-sm text-text-secondary">
             {db.row_count}{" "}
-            {db.row_count === 1 ? "record" : "records"} ·{" "}
+            {db.row_count === 1 ? "row" : "rows"} ·{" "}
             {db.column_count}{" "}
-            {db.column_count === 1 ? "property" : "properties"}
+            {db.column_count === 1 ? "column" : "columns"}
           </p>
         </div>
         <time
