@@ -229,7 +229,7 @@ export function DatabaseViewToolbar({
         )}
         <Button variant="ghost" onClick={() => togglePanel("properties")}>
           <Columns3 size={14} strokeWidth={1.75} aria-hidden="true" />
-          Properties
+          Columns
         </Button>
         {showGroup && (
           <Button variant="ghost" onClick={() => togglePanel("group")}>
@@ -340,7 +340,7 @@ export function DatabaseViewToolbar({
                 >
                   <InputField
                     id={`sort-prop-${i}`}
-                    label={i === 0 ? "Sort property" : `Sort property ${i + 1}`}
+                    label={i === 0 ? "Sort column" : `Sort column ${i + 1}`}
                   >
                     <SelectInput
                       id={`sort-prop-${i}`}
@@ -440,7 +440,7 @@ export function DatabaseViewToolbar({
               {viewType === "board" && (
                 <div className="space-y-2 border-t border-border pt-2">
                   <p className="text-xs font-medium text-text-tertiary">
-                    Card properties
+                    Card columns
                   </p>
                   {columns
                     .filter((c) => c.id !== config.groupByColumnId)
@@ -468,14 +468,14 @@ export function DatabaseViewToolbar({
                     ))}
                   {config.cardPropertyIds === undefined && (
                     <p className="text-xs text-text-tertiary">
-                      Unset — cards show the first three non-empty properties.
+                      Unset — cards show the first three non-empty columns.
                     </p>
                   )}
                 </div>
               )}
               <Button variant="secondary" className="mt-2 w-full" onClick={onAddColumn}>
                 <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-                Add property
+                Add column
               </Button>
             </div>
           )}
@@ -600,7 +600,7 @@ function FilterRow({
   return (
     <div className="space-y-1.5 rounded-card border border-border p-2">
       <div className="flex items-start gap-2">
-        <InputField id={`filter-prop-${index}`} label="Property" className="min-w-0 flex-1">
+        <InputField id={`filter-prop-${index}`} label="Column" className="min-w-0 flex-1">
           <SelectInput
             id={`filter-prop-${index}`}
             value={rule.columnId}

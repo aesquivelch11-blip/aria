@@ -101,6 +101,7 @@ const props = {
   onResizeColumn: vi.fn(),
   onReorderColumns: vi.fn(),
   onReorderRows: vi.fn(),
+  canReorderRows: true,
   onEditColumnConfig: vi.fn(),
 };
 
@@ -755,11 +756,36 @@ describe("DatabaseTableCanvas", () => {
       <DatabaseTableCanvas
         {...props}
         sort={[{ columnId: 1, dir: "ASC" }]}
+        canReorderRows={false}
       />,
     );
     expect(
       screen.queryByRole("button", { name: "Reorder row: Alpha" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not reorder rows when row drag is disabled", () => {
+    const twoRows = [
+      { ...rows[0], id: 11, title: "Alpha" },
+      { ...rows[0], id: 12, title: "Beta" },
+    ];
+    const onReorderRows = vi.fn();
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        rows={twoRows}
+        onReorderRows={onReorderRows}
+        canReorderRows={false}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Reorder row: Alpha" }),
+    ).not.toBeInTheDocument();
+    capturedOnDragEnd?.({
+      active: { id: "row-11" },
+      over: { id: "row-12" },
+    } as DragEndEvent);
+    expect(onReorderRows).not.toHaveBeenCalled();
   });
 
   it("resets live column widths when the view changes", async () => {

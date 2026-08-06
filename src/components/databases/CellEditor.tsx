@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import type {
   ColumnType,
   DatabaseColumnConfig,
@@ -6,6 +11,7 @@ import type {
   SelectOption,
 } from "../../db/types";
 import { cn } from "../../lib/utils";
+import { useCloseOnOutsideClick } from "../../lib/useCloseOnOutsideClick";
 import { RelationPicker } from "./RelationPicker";
 
 const ALL_TARGETS: RelationTargetType[] = [
@@ -18,6 +24,50 @@ const ALL_TARGETS: RelationTargetType[] = [
 ];
 
 type MoveDir = "up" | "down" | "left" | "right";
+
+// Spreadsheet keys shared by every cell editor. "commit" editors save their
+// draft then move (text/number/multi-select); "navigate" editors move only,
+// because their value already committed on change (date/select) or on click
+// (rating). Text/number pass caretEdges so left/right arrows only move at the
+// caret edge and in-cell text editing keeps working.
+function handleEditorKeyDown(
+  e: ReactKeyboardEvent,
+  mode: "commit" | "navigate",
+  callbacks: {
+    commit?: (dir?: MoveDir) => void;
+    cancel: () => void;
+    move?: (dir: MoveDir) => void;
+  },
+  caretEdges = false,
+) {
+  const { commit, cancel, move } = callbacks;
+  const target = e.currentTarget as HTMLInputElement;
+  const commitOrMove = (dir: MoveDir) => {
+    if (mode === "commit") commit?.(dir);
+    else move?.(dir);
+  };
+
+  if (e.key === "Enter") commitOrMove(e.shiftKey ? "up" : "down");
+  else if (e.key === "Tab") {
+    e.preventDefault();
+    commitOrMove(e.shiftKey ? "left" : "right");
+  } else if (e.key === "Escape") cancel();
+  else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    commitOrMove("down");
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    commitOrMove("up");
+  } else if (e.key === "ArrowRight") {
+    if (caretEdges && target.selectionStart !== target.value.length) return;
+    e.preventDefault();
+    commitOrMove("right");
+  } else if (e.key === "ArrowLeft") {
+    if (caretEdges && target.selectionStart !== 0) return;
+    e.preventDefault();
+    commitOrMove("left");
+  }
+}
 
 interface CellEditorProps {
   columnType: ColumnType;
@@ -74,31 +124,9 @@ function TextEditor({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => void commit()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") void commit(e.shiftKey ? "up" : "down");
-        else if (e.key === "Tab") {
-          e.preventDefault();
-          void commit(e.shiftKey ? "left" : "right");
-        } else if (e.key === "Escape") onCancel();
-        // Spreadsheet arrows: up/down always navigate; left/right only at
-        // the caret edges so in-cell text editing keeps working.
-        else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          void commit("down");
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          void commit("up");
-        } else if (
-          e.key === "ArrowRight" &&
-          e.currentTarget.selectionStart === e.currentTarget.value.length
-        ) {
-          e.preventDefault();
-          void commit("right");
-        } else if (e.key === "ArrowLeft" && e.currentTarget.selectionStart === 0) {
-          e.preventDefault();
-          void commit("left");
-        }
-      }}
+      onKeyDown={(e) =>
+        handleEditorKeyDown(e, "commit", { commit, cancel: onCancel }, true)
+      }
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
   );
@@ -150,31 +178,9 @@ function NumberEditor({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => void commit()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") void commit(e.shiftKey ? "up" : "down");
-        else if (e.key === "Tab") {
-          e.preventDefault();
-          void commit(e.shiftKey ? "left" : "right");
-        } else if (e.key === "Escape") onCancel();
-        // Spreadsheet arrows: up/down always navigate; left/right only at
-        // the caret edges so in-cell text editing keeps working.
-        else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          void commit("down");
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          void commit("up");
-        } else if (
-          e.key === "ArrowRight" &&
-          e.currentTarget.selectionStart === e.currentTarget.value.length
-        ) {
-          e.preventDefault();
-          void commit("right");
-        } else if (e.key === "ArrowLeft" && e.currentTarget.selectionStart === 0) {
-          e.preventDefault();
-          void commit("left");
-        }
-      }}
+      onKeyDown={(e) =>
+        handleEditorKeyDown(e, "commit", { commit, cancel: onCancel }, true)
+      }
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-right text-sm tabular-nums text-text outline-none"
     />
   );
@@ -201,43 +207,17 @@ function DateEditor({
   // Notion-style cell editors close when the user clicks elsewhere; unlike
   // text/number/select inputs, a bare <input type=date> has no onBlur that
   // fires reliably for outside clicks, so it stays stuck open without this.
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onCancel();
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [onCancel]);
+  useCloseOnOutsideClick(ref, onCancel, [onCancel]);
 
   return (
     <input
       ref={ref}
       type="date"
       value={value}
-      onChange={(e) =>
-        void Promise.resolve(onSubmit(e.target.value)).catch(() => undefined)
+      onChange={(e) => onSubmit(e.target.value)}
+      onKeyDown={(e) =>
+        handleEditorKeyDown(e, "navigate", { cancel: onCancel, move: onMove })
       }
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onMove?.(e.shiftKey ? "up" : "down");
-        else if (e.key === "Tab") {
-          e.preventDefault();
-          onMove?.(e.shiftKey ? "left" : "right");
-        } else if (e.key === "Escape") onCancel();
-        // Date commits on change, so arrows are pure navigation.
-        else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          onMove?.("down");
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          onMove?.("up");
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          onMove?.("right");
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          onMove?.("left");
-        }
-      }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
   );
@@ -266,31 +246,11 @@ function SelectEditor({
     <select
       ref={ref}
       value={value}
-      onChange={(e) =>
-        void Promise.resolve(onSubmit(e.target.value)).catch(() => undefined)
-      }
+      onChange={(e) => onSubmit(e.target.value)}
       onBlur={() => onCancel()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onMove?.(e.shiftKey ? "up" : "down");
-        else if (e.key === "Tab") {
-          e.preventDefault();
-          onMove?.(e.shiftKey ? "left" : "right");
-        } else if (e.key === "Escape") onCancel();
-        // Date commits on change, so arrows are pure navigation.
-        else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          onMove?.("down");
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          onMove?.("up");
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          onMove?.("right");
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          onMove?.("left");
-        }
-      }}
+      onKeyDown={(e) =>
+        handleEditorKeyDown(e, "navigate", { cancel: onCancel, move: onMove })
+      }
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     >
       <option value="">None</option>
@@ -347,41 +307,19 @@ function MultiSelectEditor({
   // Save the draft when the user clicks elsewhere, matching the save-on-
   // blur behavior of the text/number/select editors (a bare <div> has no
   // native blur event, so it would otherwise stay stuck open).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: apply() closes over draft; re-binding on draft change keeps the handler current.
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        void apply();
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [draft]);
+  useCloseOnOutsideClick(rootRef, () => void apply(), [draft]);
 
   return (
     <div
       ref={rootRef}
       className="rounded-sm border border-accent bg-surface-elevated p-2"
-      onKeyDown={(e) => {
-        if (e.key === "Enter") void apply(e.shiftKey ? "up" : "down");
-        else if (e.key === "Tab") {
-          e.preventDefault();
-          void apply(e.shiftKey ? "left" : "right");
-        } else if (e.key === "Escape") onCancel();
-        else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          void apply("down");
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          void apply("up");
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          void apply("right");
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          void apply("left");
-        }
-      }}
+      onKeyDown={(e) =>
+        handleEditorKeyDown(e, "commit", {
+          commit: apply,
+          cancel: onCancel,
+          move: onMove,
+        })
+      }
     >
       <div className="flex flex-wrap gap-1">
         {options.map((opt) => (
@@ -431,36 +369,15 @@ function RatingEditor({
 
   // A star click already commits immediately, so an outside click only
   // needs to close the picker (no draft to save), unlike MultiSelectEditor.
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        onCancel();
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [onCancel]);
+  useCloseOnOutsideClick(rootRef, onCancel, [onCancel]);
 
   return (
     <div
       ref={rootRef}
       className="flex gap-1"
-      onKeyDown={(e) => {
-        // Star clicks commit instantly, so arrows are pure navigation.
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          onMove?.("down");
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          onMove?.("up");
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          onMove?.("right");
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          onMove?.("left");
-        }
-      }}
+      onKeyDown={(e) =>
+        handleEditorKeyDown(e, "navigate", { cancel: onCancel, move: onMove })
+      }
     >
       {Array.from({ length: max }, (_, i) => i + 1).map((rating) => (
         <button
@@ -491,9 +408,10 @@ export function CellEditor({
   const cfg = parseConfig(config);
   const safeValue = value ?? "";
 
-  // ponytail: date/select editors commit on change, so their Enter/Tab moves
-  // are pure navigation (no pending save to await); text/number/multi-select
-  // await their commit and only move on success. Accepted deviation.
+  // ponytail: date/select commit on change and rating/relation commit on
+  // click, so their Enter/Tab moves are pure navigation (no pending save to
+  // await); text/number/multi-select await their commit and only move on
+  // success. absorb swallows save errors for the commit-on-change editors.
   const absorb = (v: string | null) =>
     void Promise.resolve(onSubmit(v)).catch(() => undefined);
 
@@ -524,7 +442,7 @@ export function CellEditor({
       return (
         <DateEditor
           value={safeValue}
-          onSubmit={onSubmit}
+          onSubmit={absorb}
           onCancel={onCancel}
           onMove={onMove}
         />
@@ -535,7 +453,7 @@ export function CellEditor({
         <SelectEditor
           value={safeValue}
           options={cfg.options ?? []}
-          onSubmit={onSubmit}
+          onSubmit={absorb}
           onCancel={onCancel}
           onMove={onMove}
         />

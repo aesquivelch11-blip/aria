@@ -7,6 +7,7 @@ import {
 import type { RelationRef, RelationTargetType } from "../../db/types";
 import { decodeRelationRefs, encodeRelationRefs } from "../../lib/databaseViews";
 import { cn } from "../../lib/utils";
+import { useCloseOnOutsideClick } from "../../lib/useCloseOnOutsideClick";
 
 export interface RelationPickerProps {
   value: string | null;
@@ -80,15 +81,7 @@ export function RelationPicker({
   // Additions and removals already commit immediately, so an outside click
   // only needs to close the picker; every add/select/relation editor in
   // this table follows the same close-on-outside-click contract.
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        onCancel();
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [onCancel]);
+  useCloseOnOutsideClick(rootRef, onCancel, [onCancel]);
 
   // Debounced search with stale-response protection
   useEffect(() => {

@@ -115,6 +115,19 @@ export interface DatabaseTableCanvasProps {
   onResizeColumn: (key: string, width: number) => Promise<void>;
   onReorderColumns: (orderedColumnIds: number[]) => Promise<void>;
   onReorderRows: (orderedIds: number[]) => Promise<void>;
+  // False when a sort, filter, or search is active: manual order only
+  // applies to the full, unsorted row set (ADR-0002).
+  canReorderRows: boolean;
+}
+
+// Row sortable ids are stringly "row-<id>" so they can never collide with
+// the numeric column sortable ids in the shared DndContext.
+const rowSortableId = (rowId: number): string => `row-${rowId}`;
+
+function rowIdFromSortable(id: unknown): number | null {
+  if (typeof id !== "string" || !id.startsWith("row-")) return null;
+  const parsed = Number(id.slice(4));
+  return Number.isInteger(parsed) ? parsed : null;
 }
 
 export function DatabaseTableCanvas({
@@ -145,6 +158,7 @@ export function DatabaseTableCanvas({
   onResizeColumn,
   onReorderColumns,
   onReorderRows,
+  canReorderRows,
 }: DatabaseTableCanvasProps) {
   const [rowMenuId, setRowMenuId] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -214,12 +228,13 @@ export function DatabaseTableCanvas({
     if (!over || active.id === over.id) return;
 
     if (typeof active.id === "string" && active.id.startsWith("row-")) {
-      // Manual order only applies when no explicit sort is applied.
-      if (sort.length > 0) return;
+      // Manual order only applies to the full, unsorted, unfiltered set.
+      if (!canReorderRows) return;
       const overId = typeof over.id === "string" ? over.id : "";
       if (!overId.startsWith("row-")) return;
-      const activeRowId = Number(active.id.slice(4));
-      const overRowId = Number(overId.slice(4));
+      const activeRowId = rowIdFromSortable(active.id);
+      const overRowId = rowIdFromSortable(overId);
+      if (activeRowId === null || overRowId === null) return;
       const oldIndex = rows.findIndex((r) => r.id === activeRowId);
       const newIndex = rows.findIndex((r) => r.id === overRowId);
       if (oldIndex < 0 || newIndex < 0) return;
@@ -347,7 +362,7 @@ export function DatabaseTableCanvas({
         </thead>
         <tbody>
           <SortableContext
-            items={rows.map((r) => `row-${r.id}`)}
+            items={rows.map((r) => rowSortableId(r.id))}
             strategy={verticalListSortingStrategy}
           >
             {rows.map((row) => {
@@ -369,7 +384,7 @@ export function DatabaseTableCanvas({
                   onDuplicateRow={onDuplicateRow}
                   onUpdateRowTitle={onUpdateRowTitle}
                   onRequestDeleteRow={onRequestDeleteRow}
-                  canReorderRows={sort.length === 0}
+                  canReorderRows={canReorderRows}
                 />
               );
             })}
@@ -425,7 +440,7 @@ function FragmentRow({
   canReorderRows: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useSortable({ id: `row-${row.id}` });
+    useSortable({ id: rowSortableId(row.id) });
 
   // ponytail: row-local so a failed save keeps the owning CellEditor open
   const [cellSaveError, setCellSaveError] = useState<{

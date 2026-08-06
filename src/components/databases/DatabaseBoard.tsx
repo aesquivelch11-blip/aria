@@ -40,6 +40,10 @@ export interface DatabaseBoardProps {
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onMoveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
   onReorderRows: (orderedIds: number[]) => Promise<void>;
+  // False when a filter or search is active: within-column card order is the
+  // shared manual order and must only be arranged on the full set (ADR-0002).
+  // Cross-column drags (cell writes) are unaffected.
+  canReorderRows?: boolean;
   // Per-view card fields (ADR-0002); undefined = first three non-empty.
   cardPropertyIds?: number[];
   // Falls back to `columns` for callers that don't pass visibility.
@@ -210,6 +214,7 @@ export function DatabaseBoard({
   onOpenRow,
   onMoveCell,
   onReorderRows,
+  canReorderRows = true,
   cardPropertyIds,
   visibleColumns,
 }: DatabaseBoardProps) {
@@ -238,7 +243,7 @@ export function DatabaseBoard({
         icon={GripVertical}
         title="No select column"
         description="Add a select column to use board view"
-        actionLabel="Add select property"
+        actionLabel="Add select column"
         onAction={onAddColumn}
       />
     );
@@ -325,7 +330,9 @@ export function DatabaseBoard({
 
     if (targetGroupId === currentGroup) {
       // Same column: only a card-over-card drop reorders (ADR-0002: the
-      // board's order is always the manual sort_order).
+      // board's order is always the manual sort_order). Reordering a
+      // filtered subset would corrupt the shared order, so it is gated.
+      if (!canReorderRows) return;
       if (typeof over.id !== "number") return;
       const overRowId = Number(over.id);
       const draggedIndex = rows.findIndex((r) => r.id === draggedRowId);

@@ -98,6 +98,14 @@ function remapViewConfigColumnIds(
   }
   const mapId = (id: unknown): unknown =>
     typeof id === "number" && idMap.has(id) ? idMap.get(id) : id;
+  // Remap a sort/filter rule's columnId. The `in` guard narrows the access
+  // (TS checks it) instead of an unchecked inline cast.
+  const remapRuleColumnId = (rule: unknown): unknown => {
+    if (rule && typeof rule === "object" && "columnId" in rule) {
+      return { ...rule, columnId: mapId(rule.columnId) };
+    }
+    return rule;
+  };
   const result: Record<string, unknown> = { ...parsed };
   if (Array.isArray(parsed.visibleColumnIds)) {
     result.visibleColumnIds = parsed.visibleColumnIds.map(mapId);
@@ -106,18 +114,10 @@ function remapViewConfigColumnIds(
     result.cardPropertyIds = parsed.cardPropertyIds.map(mapId);
   }
   if (Array.isArray(parsed.sort)) {
-    result.sort = parsed.sort.map((rule) =>
-      rule && typeof rule === "object"
-        ? { ...rule, columnId: mapId((rule as { columnId: unknown }).columnId) }
-        : rule,
-    );
+    result.sort = parsed.sort.map(remapRuleColumnId);
   }
   if (Array.isArray(parsed.filters)) {
-    result.filters = parsed.filters.map((rule) =>
-      rule && typeof rule === "object"
-        ? { ...rule, columnId: mapId((rule as { columnId: unknown }).columnId) }
-        : rule,
-    );
+    result.filters = parsed.filters.map(remapRuleColumnId);
   }
   if (parsed.groupByColumnId != null) {
     result.groupByColumnId = mapId(parsed.groupByColumnId);

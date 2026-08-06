@@ -114,7 +114,7 @@ describe("DatabaseBoard", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Add select property" }));
+    await user.click(screen.getByRole("button", { name: "Add select column" }));
     expect(onAddColumn).toHaveBeenCalledTimes(1);
   });
 

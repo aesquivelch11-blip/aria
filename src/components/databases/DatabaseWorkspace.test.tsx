@@ -315,7 +315,7 @@ describe("DatabaseWorkspace", () => {
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: "Sort" }));
     // The Sort popover should be visible; find a sort property select and change it
-    const sortSelect = screen.getByLabelText("Sort property");
+    const sortSelect = screen.getByLabelText("Sort column");
     await user.selectOptions(sortSelect, "1");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("write failed"));
   });
@@ -333,7 +333,7 @@ describe("DatabaseWorkspace", () => {
     getViews.mockResolvedValue([filteredView]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    expect(await screen.findByText("No records match this view")).toBeVisible();
+    expect(await screen.findByText("No rows match this view")).toBeVisible();
     await userEvent.setup().click(
       screen.getByRole("button", { name: "Clear filters" }),
     );
@@ -356,10 +356,10 @@ describe("DatabaseWorkspace", () => {
       "Beta",
     );
 
-    expect(screen.getByText("No records match this view")).toBeVisible();
+    expect(screen.getByText("No rows match this view")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(
-      screen.queryByText("No records match this view"),
+      screen.queryByText("No rows match this view"),
     ).not.toBeInTheDocument();
   });
 
@@ -517,8 +517,8 @@ describe("DatabaseWorkspace", () => {
     createColumn.mockResolvedValue(2);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(await screen.findByRole("button", { name: "Properties" }));
-    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.click(await screen.findByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("button", { name: "Add column" }));
     expect(
       screen.getByText("Free-form text or a URL."),
     ).toBeVisible();
@@ -559,8 +559,8 @@ describe("DatabaseWorkspace", () => {
     createColumn.mockResolvedValue(2);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(await screen.findByRole("button", { name: "Properties" }));
-    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.click(await screen.findByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("button", { name: "Add column" }));
     await user.selectOptions(screen.getByLabelText("Type"), "select");
 
     await user.type(screen.getByLabelText("Name"), "Status");
@@ -592,8 +592,8 @@ describe("DatabaseWorkspace", () => {
     createColumn.mockResolvedValue(2);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(await screen.findByRole("button", { name: "Properties" }));
-    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.click(await screen.findByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("button", { name: "Add column" }));
     await user.selectOptions(screen.getByLabelText("Type"), "currency");
     expect(screen.getByLabelText("Symbol")).toHaveValue("$");
     expect(screen.getByLabelText("Decimals")).toHaveValue(2);
@@ -624,8 +624,8 @@ describe("DatabaseWorkspace", () => {
     createColumn.mockResolvedValue(2);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(await screen.findByRole("button", { name: "Properties" }));
-    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.click(await screen.findByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("button", { name: "Add column" }));
     await user.type(screen.getByLabelText("Name"), "Notes");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
@@ -677,6 +677,61 @@ describe("DatabaseWorkspace", () => {
     await waitFor(() =>
       expect(reorderRows).toHaveBeenCalledWith(1, [2, 1]),
     );
+  });
+
+  it("does not persist a row drag while a filter is active", async () => {
+    const { reorderRows } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    reorderRows.mockResolvedValue(undefined);
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    getRows.mockResolvedValue(twoRows);
+    // A filter that keeps every row visible: the gate, not an id mismatch,
+    // must be what blocks the reorder.
+    getViews.mockResolvedValue([
+      {
+        ...views[0],
+        config: JSON.stringify({
+          visibleColumnIds: [1],
+          sort: [],
+          filters: [{ columnId: "title", operator: "is_not_empty", value: null }],
+          groupByColumnId: null,
+        }),
+      },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeVisible();
+    capturedOnDragEnd?.({
+      active: { id: "row-1" },
+      over: { id: "row-2" },
+    } as DragEndEvent);
+    await waitFor(() => expect(reorderRows).not.toHaveBeenCalled());
+  });
+
+  it("does not persist a row drag while a search is active", async () => {
+    const user = userEvent.setup();
+    const { reorderRows } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    reorderRows.mockResolvedValue(undefined);
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    getRows.mockResolvedValue(twoRows);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeVisible();
+    // "A" keeps both rows visible so the drag would succeed without the gate.
+    await user.type(screen.getByLabelText("Search this database"), "A");
+    expect(screen.getByRole("button", { name: "Open Beta" })).toBeVisible();
+    capturedOnDragEnd?.({
+      active: { id: "row-1" },
+      over: { id: "row-2" },
+    } as DragEndEvent);
+    await waitFor(() => expect(reorderRows).not.toHaveBeenCalled());
   });
 
   it("keeps board cards in manual order even when the view has a sort", async () => {

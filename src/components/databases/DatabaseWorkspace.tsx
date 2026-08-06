@@ -615,6 +615,13 @@ export function DatabaseWorkspace({
   }
 
   async function handleReorderRows(orderedIds: number[]) {
+    // ADR-0002: manual order is one shared concept. Dragging a filtered or
+    // searched subset would write 0..n-1 only for the visible rows and leave
+    // hidden rows with stale positions, corrupting the order once the filter
+    // clears — so hand-arranging only happens on the full set.
+    if (config.sort.length > 0 || config.filters.length > 0 || query.trim() !== "") {
+      return;
+    }
     await wrapMutation(async () => {
       await repo.reorderRows(databaseId, orderedIds);
       await loadData({ silent: true });
@@ -864,10 +871,10 @@ export function DatabaseWorkspace({
               aria-hidden="true"
             />
             <h3 className="text-base font-semibold text-text">
-              No records match this view
+              No rows match this view
             </h3>
             <p className="mt-1 max-w-xs text-sm text-text-tertiary">
-              Adjust the active filters or search to see records again.
+              Adjust the active filters or search to see rows again.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {hasActiveFilters && (
@@ -924,6 +931,10 @@ export function DatabaseWorkspace({
               onMoveColumn: handleMoveColumn,
               onReorderColumns: handleReorderColumns,
               onReorderRows: handleReorderRows,
+              canReorderRows:
+                config.sort.length === 0 &&
+                config.filters.length === 0 &&
+                query.trim() === "",
               onDeleteColumn: setDeletingColumn,
               onResizeColumn: async (key, width) => {
                 await handleUpdateViewConfig({
@@ -946,6 +957,8 @@ export function DatabaseWorkspace({
               onOpenRow: handleOpenRow,
               onMoveCell: handleUpdateCell,
               onReorderRows: handleReorderRows,
+              canReorderRows:
+                config.filters.length === 0 && query.trim() === "",
             }}
           />
         ) : null}

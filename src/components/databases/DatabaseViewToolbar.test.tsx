@@ -130,7 +130,7 @@ describe("DatabaseViewToolbar", () => {
   it("Title property checkbox is disabled and checked", async () => {
     const user = userEvent.setup();
     renderToolbar();
-    await user.click(screen.getByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
     const titleCheckbox = screen.getByLabelText("Title");
     expect(titleCheckbox).toBeChecked();
     expect(titleCheckbox).toBeDisabled();
@@ -141,7 +141,7 @@ describe("DatabaseViewToolbar", () => {
     const onConfigChange = vi.fn().mockResolvedValue(undefined);
     renderToolbar({ onConfigChange });
     await user.click(screen.getByRole("button", { name: "Sort" }));
-    await user.selectOptions(screen.getByLabelText("Sort property"), "1");
+    await user.selectOptions(screen.getByLabelText("Sort column"), "1");
     expect(onConfigChange).toHaveBeenCalledWith({
       ...baseConfig,
       sort: [{ columnId: 1, dir: "ASC" }],
@@ -154,8 +154,8 @@ describe("DatabaseViewToolbar", () => {
     renderToolbar({ onAddColumn });
 
     expect(screen.queryByRole("button", { name: "Property" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Properties" }));
-    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("button", { name: "Add column" }));
     expect(onAddColumn).toHaveBeenCalledTimes(1);
   });
 
@@ -500,7 +500,7 @@ describe("DatabaseViewToolbar", () => {
     expect(numberOps).toEqual(
       expect.arrayContaining([">", "<", "≥", "≤"]),
     );
-    await user.selectOptions(screen.getByLabelText("Property"), "7");
+    await user.selectOptions(screen.getByLabelText("Column"), "7");
     const dateOps = Array.from(
       screen.getByLabelText("Operator").querySelectorAll("option"),
     ).map((o) => o.textContent);
@@ -536,7 +536,7 @@ describe("DatabaseViewToolbar", () => {
       },
     });
     await user.click(screen.getByRole("button", { name: "Filter" }));
-    await user.selectOptions(screen.getByLabelText("Property"), "1");
+    await user.selectOptions(screen.getByLabelText("Column"), "1");
     expect(onConfigChange).toHaveBeenCalledWith(
       expect.objectContaining({
         filters: [
@@ -572,7 +572,7 @@ describe("DatabaseViewToolbar", () => {
     const user = userEvent.setup();
     const onConfigChange = vi.fn().mockResolvedValue(undefined);
     renderToolbar({ viewType: "board", onConfigChange });
-    await user.click(screen.getByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
     await user.click(screen.getByLabelText("Show on cards: Status"));
     expect(onConfigChange).toHaveBeenCalledWith(
       expect.objectContaining({ cardPropertyIds: [1] }),
@@ -583,7 +583,7 @@ describe("DatabaseViewToolbar", () => {
     const user = userEvent.setup();
     const onConfigChange = vi.fn().mockResolvedValue(undefined);
     renderToolbar({ onConfigChange });
-    await user.click(screen.getByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
     expect(
       screen.queryByRole("button", { name: /Move up/ }),
     ).not.toBeInTheDocument();
