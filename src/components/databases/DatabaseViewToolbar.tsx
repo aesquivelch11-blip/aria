@@ -1,6 +1,4 @@
 import {
-  ArrowDown,
-  ArrowUp,
   Columns3,
   Filter,
   FolderKanban,
@@ -416,49 +414,27 @@ export function DatabaseViewToolbar({
                 <input type="checkbox" checked disabled />
                 Title
               </label>
-              {columns.map((col, i) => {
-                const index = config.visibleColumnIds.indexOf(col.id);
-                const visible = index !== -1;
+              {columns.map((col) => {
+                const visible = config.visibleColumnIds.includes(col.id);
                 return (
-                  <div key={col.id} className="flex items-center gap-1">
-                    <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-text">
-                      <input
-                        type="checkbox"
-                        checked={visible}
-                        onChange={(e) => {
-                          const ids = e.target.checked
-                            ? [...config.visibleColumnIds, col.id]
-                            : config.visibleColumnIds.filter(
-                                (id) => id !== col.id,
-                              );
-                          applyConfig({ ...config, visibleColumnIds: ids });
-                        }}
-                      />
-                      <span className="truncate">{col.name}</span>
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={`Move up: ${col.name}`}
-                      disabled={!visible || index === 0}
-                      onClick={() => moveVisibleColumn(index, -1)}
-                      className="rounded-button p-1 text-text-tertiary hover:text-text disabled:opacity-40"
-                    >
-                      <ArrowUp size={12} strokeWidth={1.5} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move down: ${col.name}`}
-                      disabled={!visible || index === config.visibleColumnIds.length - 1}
-                      onClick={() => moveVisibleColumn(index, 1)}
-                      className="rounded-button p-1 text-text-tertiary hover:text-text disabled:opacity-40"
-                    >
-                      <ArrowDown
-                        size={12}
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </div>
+                  <label
+                    key={col.id}
+                    className="flex items-center gap-2 text-sm text-text"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={visible}
+                      onChange={(e) => {
+                        const ids = e.target.checked
+                          ? [...config.visibleColumnIds, col.id]
+                          : config.visibleColumnIds.filter(
+                              (id) => id !== col.id,
+                            );
+                        applyConfig({ ...config, visibleColumnIds: ids });
+                      }}
+                    />
+                    <span className="truncate">{col.name}</span>
+                  </label>
                 );
               })}
               {viewType === "board" && (
@@ -553,15 +529,6 @@ export function DatabaseViewToolbar({
       )}
     </div>
   );
-
-  function moveVisibleColumn(index: number, dir: -1 | 1) {
-    if (index === -1) return;
-    const target = index + dir;
-    const ids = [...config.visibleColumnIds];
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    applyConfig({ ...config, visibleColumnIds: ids });
-  }
 }
 
 function FilterRow({

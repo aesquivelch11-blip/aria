@@ -578,4 +578,22 @@ describe("DatabaseViewToolbar", () => {
       expect.objectContaining({ cardPropertyIds: [1] }),
     );
   });
+
+  it("removes per-view order controls but keeps visibility checkboxes", async () => {
+    const user = userEvent.setup();
+    const onConfigChange = vi.fn().mockResolvedValue(undefined);
+    renderToolbar({ onConfigChange });
+    await user.click(screen.getByRole("button", { name: "Properties" }));
+    expect(
+      screen.queryByRole("button", { name: /Move up/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Move down/ }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Priority"));
+    expect(onConfigChange).toHaveBeenCalledWith({
+      ...baseConfig,
+      visibleColumnIds: [1],
+    });
+  });
 });
