@@ -89,6 +89,7 @@ function nextCell(
 
 export interface DatabaseTableCanvasProps {
   databaseId: number;
+  viewId: number;
   tableLabel?: string;
   relationTitles?: Map<string, string>;
   columns: DatabaseColumn[];
@@ -117,6 +118,7 @@ export interface DatabaseTableCanvasProps {
 
 export function DatabaseTableCanvas({
   databaseId,
+  viewId,
   tableLabel,
   relationTitles,
   columns,
@@ -176,6 +178,12 @@ export function DatabaseTableCanvas({
   // immediately for smooth feedback, while the persisted value (saved to
   // the view config on drag end) supplies the width on the next load.
   const [liveWidths, setLiveWidths] = useState<Record<string, number>>({});
+
+  // Reset optimistic widths when the active view changes so stale widths
+  // never ghost into another view (story 42).
+  useEffect(() => {
+    setLiveWidths({});
+  }, [viewId]);
 
   function widthFor(key: string, type: ColumnType | undefined): number {
     const fallback = key === TITLE_COLUMN_KEY ? DEFAULT_TITLE_WIDTH : defaultColumnWidth(type);

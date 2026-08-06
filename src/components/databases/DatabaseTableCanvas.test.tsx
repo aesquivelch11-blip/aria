@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   DatabaseTableCanvas,
@@ -78,6 +78,7 @@ const rows = [
 
 const props = {
   databaseId: 1,
+  viewId: 1,
   columns,
   visibleColumns: columns,
   rows,
@@ -758,5 +759,22 @@ describe("DatabaseTableCanvas", () => {
     expect(
       screen.queryByRole("button", { name: "Reorder row: Alpha" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("resets live column widths when the view changes", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<StatefulCanvas {...props} viewId={1} />);
+    const separator = screen.getAllByRole("separator", {
+      name: "Resize column",
+    })[0];
+    separator.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(separator).toHaveAttribute("aria-valuenow", "256");
+    rerender(<StatefulCanvas {...props} viewId={2} />);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("separator", { name: "Resize column" })[0],
+      ).toHaveAttribute("aria-valuenow", "240"),
+    );
   });
 });
