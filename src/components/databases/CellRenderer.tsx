@@ -167,13 +167,16 @@ export function CellRenderer({
       if (Number.isNaN(num))
         return <span className="text-sm text-text">{value}</span>;
       const decimals = cfg.decimals ?? 2;
+      // Locale-neutral like the date branch: grouping follows the user's
+      // environment, not a hardcoded en-US.
+      const formatted = new Intl.NumberFormat(undefined, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      }).format(num);
       return (
         <span className="text-sm tabular-nums text-text">
           {cfg.symbol ?? "$"}
-          {num.toLocaleString("en-US", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals,
-          })}
+          {formatted}
         </span>
       );
     }

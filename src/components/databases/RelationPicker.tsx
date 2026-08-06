@@ -81,7 +81,7 @@ export function RelationPicker({
   // Additions and removals already commit immediately, so an outside click
   // only needs to close the picker; every add/select/relation editor in
   // this table follows the same close-on-outside-click contract.
-  useCloseOnOutsideClick(rootRef, onCancel, [onCancel]);
+  useCloseOnOutsideClick(rootRef, onCancel);
 
   // Debounced search with stale-response protection
   useEffect(() => {
@@ -190,16 +190,23 @@ export function RelationPicker({
         className="w-full rounded-sm border border-border bg-surface px-2 py-1 text-sm text-text outline-none focus:border-accent"
       />
       {visibleResults.length > 0 && (
+        // biome-ignore lint/a11y/useFocusableInteractive: APG combobox-listbox popup — focus stays in the search input, options are aria-activedescendant targets.
+        // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: same APG pattern; the input owns interaction.
         <ul
           id="relation-results"
+          // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: APG listbox popup; the search input owns interaction.
+          // biome-ignore lint/a11y/useSemanticElements: searchable results picker, not a fixed <select>.
           role="listbox"
           aria-label="Search results"
           className="max-h-40 space-y-1 overflow-y-auto"
         >
           {visibleResults.map((result, i) => (
+            // biome-ignore lint/a11y/useFocusableInteractive: option rows are aria-activedescendant targets; the wrapping button below is the focusable element.
             <li
               key={refKey(result)}
               id={`relation-result-${i}`}
+              // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: APG option row for the picker.
+              // biome-ignore lint/a11y/useSemanticElements: picker rows, not <option>.
               role="option"
               aria-selected={i === activeIndex}
             >

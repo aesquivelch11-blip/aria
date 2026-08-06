@@ -279,8 +279,8 @@ export function DatabaseBoard({
     return row.title || `Row ${row.id}`;
   }
 
-  // ADR-0002: cards show exactly the view's picked properties (skipping
-  // empty cells), or fall back to the first three non-empty properties.
+  // ADR-0002: cards show exactly the view's picked columns (skipping
+  // empty cells), or fall back to the first three non-empty columns.
   function getRowMetadata(row: DatabaseRow) {
     const candidates =
       cardPropertyIds !== undefined

@@ -29,7 +29,9 @@ type MoveDir = "up" | "down" | "left" | "right";
 // draft then move (text/number/multi-select); "navigate" editors move only,
 // because their value already committed on change (date/select) or on click
 // (rating). Text/number pass caretEdges so left/right arrows only move at the
-// caret edge and in-cell text editing keeps working.
+// caret edge and in-cell text editing keeps working. Rating passes
+// handleEnterTab=false so Enter/Tab keep their native button behavior (the
+// star grid must stay keyboard-walkable).
 function handleEditorKeyDown(
   e: ReactKeyboardEvent,
   mode: "commit" | "navigate",
@@ -38,17 +40,19 @@ function handleEditorKeyDown(
     cancel: () => void;
     move?: (dir: MoveDir) => void;
   },
-  caretEdges = false,
+  options: { caretEdges?: boolean; handleEnterTab?: boolean } = {},
 ) {
   const { commit, cancel, move } = callbacks;
+  const { caretEdges = false, handleEnterTab = true } = options;
   const target = e.currentTarget as HTMLInputElement;
   const commitOrMove = (dir: MoveDir) => {
     if (mode === "commit") commit?.(dir);
     else move?.(dir);
   };
 
-  if (e.key === "Enter") commitOrMove(e.shiftKey ? "up" : "down");
-  else if (e.key === "Tab") {
+  if (e.key === "Enter" && handleEnterTab) {
+    commitOrMove(e.shiftKey ? "up" : "down");
+  } else if (e.key === "Tab" && handleEnterTab) {
     e.preventDefault();
     commitOrMove(e.shiftKey ? "left" : "right");
   } else if (e.key === "Escape") cancel();
@@ -125,7 +129,9 @@ function TextEditor({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => void commit()}
       onKeyDown={(e) =>
-        handleEditorKeyDown(e, "commit", { commit, cancel: onCancel }, true)
+        handleEditorKeyDown(e, "commit", { commit, cancel: onCancel }, {
+          caretEdges: true,
+        })
       }
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
@@ -179,7 +185,9 @@ function NumberEditor({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => void commit()}
       onKeyDown={(e) =>
-        handleEditorKeyDown(e, "commit", { commit, cancel: onCancel }, true)
+        handleEditorKeyDown(e, "commit", { commit, cancel: onCancel }, {
+          caretEdges: true,
+        })
       }
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-right text-sm tabular-nums text-text outline-none"
     />
@@ -207,7 +215,7 @@ function DateEditor({
   // Notion-style cell editors close when the user clicks elsewhere; unlike
   // text/number/select inputs, a bare <input type=date> has no onBlur that
   // fires reliably for outside clicks, so it stays stuck open without this.
-  useCloseOnOutsideClick(ref, onCancel, [onCancel]);
+  useCloseOnOutsideClick(ref, onCancel);
 
   return (
     <input
@@ -307,7 +315,7 @@ function MultiSelectEditor({
   // Save the draft when the user clicks elsewhere, matching the save-on-
   // blur behavior of the text/number/select editors (a bare <div> has no
   // native blur event, so it would otherwise stay stuck open).
-  useCloseOnOutsideClick(rootRef, () => void apply(), [draft]);
+  useCloseOnOutsideClick(rootRef, () => void apply());
 
   return (
     <div
@@ -369,14 +377,16 @@ function RatingEditor({
 
   // A star click already commits immediately, so an outside click only
   // needs to close the picker (no draft to save), unlike MultiSelectEditor.
-  useCloseOnOutsideClick(rootRef, onCancel, [onCancel]);
+  useCloseOnOutsideClick(rootRef, onCancel);
 
   return (
     <div
       ref={rootRef}
       className="flex gap-1"
       onKeyDown={(e) =>
-        handleEditorKeyDown(e, "navigate", { cancel: onCancel, move: onMove })
+        handleEditorKeyDown(e, "navigate", { cancel: onCancel, move: onMove }, {
+          handleEnterTab: false,
+        })
       }
     >
       {Array.from({ length: max }, (_, i) => i + 1).map((rating) => (

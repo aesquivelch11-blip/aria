@@ -189,7 +189,7 @@ export function DatabaseRecordPanel({
           <input
             ref={titleRef}
             type="text"
-            aria-label="Record title"
+            aria-label="Row title"
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);

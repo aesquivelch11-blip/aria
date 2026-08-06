@@ -306,7 +306,7 @@ describe("DatabaseWorkspace", () => {
       "true",
     );
     // The deep link overrides view memory: the row's record panel opens.
-    expect(await screen.findByLabelText("Record title")).toHaveValue("Alpha");
+    expect(await screen.findByLabelText("Row title")).toHaveValue("Alpha");
   });
 
   it("shows an error and keeps the previous view when saving fails", async () => {

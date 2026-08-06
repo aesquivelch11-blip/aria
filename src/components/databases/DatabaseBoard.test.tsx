@@ -95,7 +95,7 @@ describe("DatabaseBoard", () => {
     expect(screen.queryByText("Group by:")).not.toBeInTheDocument();
   });
 
-  it("offers to add a select property when board grouping is unavailable", async () => {
+  it("offers to add a select column when board grouping is unavailable", async () => {
     const user = userEvent.setup();
     const onAddColumn = vi.fn();
     render(

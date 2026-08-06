@@ -148,7 +148,7 @@ describe("DatabaseViewToolbar", () => {
     });
   });
 
-  it("puts Add property inside the Properties panel", async () => {
+  it("puts Add column inside the Columns panel", async () => {
     const user = userEvent.setup();
     const onAddColumn = vi.fn();
     renderToolbar({ onAddColumn });
@@ -568,7 +568,7 @@ describe("DatabaseViewToolbar", () => {
     expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
 
-  it("picks card properties for board views", async () => {
+  it("picks card columns for board views", async () => {
     const user = userEvent.setup();
     const onConfigChange = vi.fn().mockResolvedValue(undefined);
     renderToolbar({ viewType: "board", onConfigChange });
