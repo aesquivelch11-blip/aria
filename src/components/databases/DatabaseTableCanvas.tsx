@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal } from "lucide-react";
 import {
   DndContext,
   type DragEndEvent,
@@ -202,13 +202,15 @@ export function DatabaseTableCanvas({
 
   const titleWidth = widthFor(TITLE_COLUMN_KEY, undefined);
 
+  const titleSortDir = sort.find((r) => r.columnId === "title")?.dir ?? null;
+
   function getCellVal(rowId: number, columnId: number): string | null {
     return (
       cellsMap.get(rowId)?.find((c) => c.column_id === columnId)?.value ?? null
     );
   }
 
-  async function handleHeaderSort(columnId: number, dir: "ASC" | "DESC" | null) {
+  async function handleHeaderSort(columnId: number | "title", dir: "ASC" | "DESC" | null) {
     const others = sort.filter((r) => r.columnId !== columnId);
     // ponytail: onSortChange never rejects (handleUpdateViewConfig catches
     // internally and surfaces the banner), so config stays unchanged on
@@ -243,9 +245,36 @@ export function DatabaseTableCanvas({
           <tr>
             <th
               scope="col"
+              aria-sort={
+                titleSortDir === "ASC"
+                  ? "ascending"
+                  : titleSortDir === "DESC"
+                    ? "descending"
+                    : "none"
+              }
               className="sticky left-0 z-10 relative border-b border-border bg-surface-elevated px-3 py-2 text-left text-xs font-medium text-text-tertiary"
             >
-              Title
+              <button
+                type="button"
+                onClick={() => {
+                  const next =
+                    titleSortDir === null
+                      ? "ASC"
+                      : titleSortDir === "ASC"
+                        ? "DESC"
+                        : null;
+                  void handleHeaderSort("title", next);
+                }}
+                className="flex items-center gap-1 text-xs font-medium text-text-tertiary hover:text-text"
+              >
+                <span>Title</span>
+                {titleSortDir === "ASC" && (
+                  <ArrowUp size={10} strokeWidth={2} className="text-accent" aria-hidden="true" />
+                )}
+                {titleSortDir === "DESC" && (
+                  <ArrowDown size={10} strokeWidth={2} className="text-accent" aria-hidden="true" />
+                )}
+              </button>
               <ColumnResizeHandle
                 width={titleWidth}
                 onResize={(w) => handleResize(TITLE_COLUMN_KEY, w)}

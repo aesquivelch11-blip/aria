@@ -82,6 +82,9 @@ export function ColumnHeader({
     isDragging,
   } = useSortable({ id: column.id });
 
+  const ariaSort =
+    sortDir === "ASC" ? "ascending" : sortDir === "DESC" ? "descending" : "none";
+
   useEffect(() => {
     if (editing) {
       inputRef.current?.focus();
@@ -120,6 +123,7 @@ export function ColumnHeader({
     <th
       ref={setNodeRef}
       scope="col"
+      aria-sort={ariaSort}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         "group relative border-b border-border bg-surface-elevated px-3 py-2 text-left",

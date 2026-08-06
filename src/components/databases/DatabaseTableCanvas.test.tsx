@@ -451,4 +451,24 @@ describe("DatabaseTableCanvas", () => {
     } as DragEndEvent);
     expect(onReorderColumns).toHaveBeenCalledWith([3, 2, 1]);
   });
+
+  it("exposes aria-sort on a sorted column header", () => {
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        sort={[{ columnId: 1, dir: "ASC" }]}
+      />,
+    );
+    expect(
+      screen.getByRole("columnheader", { name: /Status/ }),
+    ).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("sorts by title when the Title header is clicked", async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    render(<DatabaseTableCanvas {...props} onSortChange={onSortChange} />);
+    await user.click(screen.getByRole("button", { name: "Title" }));
+    expect(onSortChange).toHaveBeenCalledWith([{ columnId: "title", dir: "ASC" }]);
+  });
 });
