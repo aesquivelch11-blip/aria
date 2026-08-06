@@ -183,6 +183,14 @@ export function DatabaseWorkspace({
         setCellsMap(cells);
         setRelationTitles(await resolveRelationTitles(cols, cells));
         setViews(viewList);
+        // View memory: remembered → default → first. A remembered id that no
+        // longer exists (view deleted elsewhere) falls back to default.
+        const rememberedId = await repo.getLastActiveViewId(databaseId);
+        const rememberedView =
+          viewList.find((v) => v.id === rememberedId) ?? null;
+        const fallbackView =
+          viewList.find((v) => v.is_default === 1) ?? viewList[0] ?? null;
+        setActiveViewId(rememberedView?.id ?? fallbackView?.id ?? null);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Failed to load database",
@@ -304,6 +312,7 @@ export function DatabaseWorkspace({
       const fresh = await repo.getViews(databaseId);
       setViews(fresh);
       setActiveViewId(id);
+      await repo.setLastActiveViewId(databaseId, id);
     });
   }
 
@@ -313,6 +322,7 @@ export function DatabaseWorkspace({
       const fresh = await repo.getViews(databaseId);
       setViews(fresh);
       setActiveViewId(newId);
+      await repo.setLastActiveViewId(databaseId, newId);
     });
   }
 
@@ -323,6 +333,13 @@ export function DatabaseWorkspace({
       const fresh = await repo.getViews(databaseId);
       setViews(fresh);
       setActiveViewId(null);
+    });
+  }
+
+  async function handleSelectView(viewId: number) {
+    setActiveViewId(viewId);
+    await wrapMutation(async () => {
+      await repo.setLastActiveViewId(databaseId, viewId);
     });
   }
 
@@ -794,7 +811,7 @@ export function DatabaseWorkspace({
           <DatabaseViewTabs
             views={views}
             activeViewId={activeView.id}
-            onSelect={setActiveViewId}
+            onSelect={handleSelectView}
             onCreate={handleCreateView}
             onRename={setRenamingView}
             onDuplicate={handleDuplicateView}

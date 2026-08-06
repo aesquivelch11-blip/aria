@@ -55,6 +55,8 @@ vi.mock("../../db/repositories/databases", () => ({
   deleteView: vi.fn(),
   duplicateView: vi.fn(),
   setDefaultView: vi.fn(),
+  getLastActiveViewId: vi.fn(),
+  setLastActiveViewId: vi.fn(),
   createRow: vi.fn(),
   updateRow: vi.fn(),
   upsertCell: vi.fn(),
@@ -80,6 +82,8 @@ const {
   getCellsForRows,
   createView,
   updateView,
+  getLastActiveViewId,
+  setLastActiveViewId,
 } = vi.mocked(await import("../../db/repositories/databases"));
 const { getSearchResultsForRefs } = vi.mocked(
   await import("../../db/repositories/search"),
@@ -99,6 +103,8 @@ beforeEach(() => {
   getRows.mockResolvedValue(rows);
   getCellsForRows.mockResolvedValue(cellsMap);
   updateView.mockResolvedValue(undefined);
+  getLastActiveViewId.mockResolvedValue(null);
+  setLastActiveViewId.mockResolvedValue(undefined);
 });
 
 describe("DatabaseWorkspace", () => {
@@ -121,6 +127,9 @@ describe("DatabaseWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Create view" }));
     expect(createView).toHaveBeenCalledWith(expect.objectContaining({ database_id: 1, name: "Reading" }));
     expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() =>
+      expect(setLastActiveViewId).toHaveBeenCalledWith(1, 2),
+    );
   });
 
   it("deletes a view only after explicit confirmation", async () => {
@@ -204,6 +213,54 @@ describe("DatabaseWorkspace", () => {
         }),
       }),
     );
+  });
+
+  it("restores the remembered view on load", async () => {
+    getViews.mockResolvedValue([
+      views[0],
+      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+    ]);
+    getLastActiveViewId.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("falls back to the default view when the remembered view is gone", async () => {
+    getLastActiveViewId.mockResolvedValue(99);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    expect(await screen.findByRole("tab", { name: "All items" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("remembers the active view when the user switches", async () => {
+    const user = userEvent.setup();
+    getViews.mockResolvedValue([
+      views[0],
+      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole("tab", { name: "Reading" }));
+    await waitFor(() => expect(setLastActiveViewId).toHaveBeenCalledWith(1, 2));
+  });
+
+  it("opens a deep-linked row while the remembered view stays active", async () => {
+    getViews.mockResolvedValue([
+      views[0],
+      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+    ]);
+    getLastActiveViewId.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} initialRowId={1} />);
+    expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    // The deep link overrides view memory: the row's record panel opens.
+    expect(await screen.findByLabelText("Record title")).toHaveValue("Alpha");
   });
 
   it("shows an error and keeps the previous view when saving fails", async () => {
