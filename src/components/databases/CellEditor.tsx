@@ -80,6 +80,24 @@ function TextEditor({
           e.preventDefault();
           void commit(e.shiftKey ? "left" : "right");
         } else if (e.key === "Escape") onCancel();
+        // Spreadsheet arrows: up/down always navigate; left/right only at
+        // the caret edges so in-cell text editing keeps working.
+        else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          void commit("down");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          void commit("up");
+        } else if (
+          e.key === "ArrowRight" &&
+          e.currentTarget.selectionStart === e.currentTarget.value.length
+        ) {
+          e.preventDefault();
+          void commit("right");
+        } else if (e.key === "ArrowLeft" && e.currentTarget.selectionStart === 0) {
+          e.preventDefault();
+          void commit("left");
+        }
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
@@ -137,6 +155,24 @@ function NumberEditor({
           e.preventDefault();
           void commit(e.shiftKey ? "left" : "right");
         } else if (e.key === "Escape") onCancel();
+        // Spreadsheet arrows: up/down always navigate; left/right only at
+        // the caret edges so in-cell text editing keeps working.
+        else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          void commit("down");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          void commit("up");
+        } else if (
+          e.key === "ArrowRight" &&
+          e.currentTarget.selectionStart === e.currentTarget.value.length
+        ) {
+          e.preventDefault();
+          void commit("right");
+        } else if (e.key === "ArrowLeft" && e.currentTarget.selectionStart === 0) {
+          e.preventDefault();
+          void commit("left");
+        }
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-right text-sm tabular-nums text-text outline-none"
     />
@@ -186,6 +222,20 @@ function DateEditor({
           e.preventDefault();
           onMove?.(e.shiftKey ? "left" : "right");
         } else if (e.key === "Escape") onCancel();
+        // Date commits on change, so arrows are pure navigation.
+        else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          onMove?.("down");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          onMove?.("up");
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          onMove?.("right");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          onMove?.("left");
+        }
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     />
@@ -225,6 +275,20 @@ function SelectEditor({
           e.preventDefault();
           onMove?.(e.shiftKey ? "left" : "right");
         } else if (e.key === "Escape") onCancel();
+        // Date commits on change, so arrows are pure navigation.
+        else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          onMove?.("down");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          onMove?.("up");
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          onMove?.("right");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          onMove?.("left");
+        }
       }}
       className="w-full rounded-sm border border-accent bg-surface-elevated px-2 py-1 text-sm text-text outline-none"
     >
@@ -303,6 +367,19 @@ function MultiSelectEditor({
           e.preventDefault();
           void apply(e.shiftKey ? "left" : "right");
         } else if (e.key === "Escape") onCancel();
+        else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          void apply("down");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          void apply("up");
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          void apply("right");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          void apply("left");
+        }
       }}
     >
       <div className="flex flex-wrap gap-1">
@@ -340,11 +417,13 @@ function RatingEditor({
   max,
   onSubmit,
   onCancel,
+  onMove,
 }: {
   value: string;
   max: number;
   onSubmit: (v: string) => void;
   onCancel: () => void;
+  onMove?: (dir: MoveDir) => void;
 }) {
   const current = Number(value) || 0;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -362,7 +441,26 @@ function RatingEditor({
   }, [onCancel]);
 
   return (
-    <div ref={rootRef} className="flex gap-1">
+    <div
+      ref={rootRef}
+      className="flex gap-1"
+      onKeyDown={(e) => {
+        // Star clicks commit instantly, so arrows are pure navigation.
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          onMove?.("down");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          onMove?.("up");
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          onMove?.("right");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          onMove?.("left");
+        }
+      }}
+    >
       {Array.from({ length: max }, (_, i) => i + 1).map((rating) => (
         <button
           key={rating}
@@ -460,6 +558,7 @@ export function CellEditor({
           max={cfg.max ?? 5}
           onSubmit={absorb}
           onCancel={onCancel}
+          onMove={onMove}
         />
       );
 

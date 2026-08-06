@@ -630,4 +630,66 @@ describe("DatabaseTableCanvas", () => {
     );
     expect(container.querySelector("input")).toBeNull();
   });
+
+  it("moves the editor down with ArrowDown", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const textCols = [
+      { ...columns[0], id: 1, name: "Text", column_type: "text" as const, config: "{}" },
+      { ...columns[0], id: 2, name: "Other", column_type: "text" as const, config: "{}" },
+    ];
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    render(
+      <StatefulCanvas
+        {...props}
+        rows={twoRows}
+        columns={textCols}
+        visibleColumns={textCols}
+        cellsMap={
+          new Map([[2, [{ id: 2, row_id: 2, column_id: 1, value: "Beta val" }]]])
+        }
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Text for Alpha" }));
+    await user.type(screen.getByRole("textbox"), "X");
+    await user.keyboard("{ArrowDown}");
+    expect(onSaveCell).toHaveBeenCalledWith(1, 1, "X");
+    expect(await screen.findByDisplayValue("Beta val")).toBeVisible();
+  });
+
+  it("moves the editor right with ArrowRight at the end of the text", async () => {
+    const user = userEvent.setup();
+    const onSaveCell = vi.fn().mockResolvedValue(undefined);
+    const textCols = [
+      { ...columns[0], id: 1, name: "Text", column_type: "text" as const, config: "{}" },
+      { ...columns[0], id: 2, name: "Other", column_type: "text" as const, config: "{}" },
+    ];
+    const twoRows = [
+      { ...rows[0], id: 1, title: "Alpha" },
+      { ...rows[0], id: 2, title: "Beta" },
+    ];
+    render(
+      <StatefulCanvas
+        {...props}
+        rows={twoRows}
+        columns={textCols}
+        visibleColumns={textCols}
+        cellsMap={
+          new Map([
+            [1, [{ id: 1, row_id: 1, column_id: 2, value: "Row1 C2" }]],
+            [2, [{ id: 2, row_id: 2, column_id: 1, value: "Row2 C1" }]],
+          ])
+        }
+        onSaveCell={onSaveCell}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Text for Alpha" }));
+    await user.type(screen.getByRole("textbox"), "A");
+    await user.keyboard("{ArrowRight}");
+    expect(await screen.findByDisplayValue("Row1 C2")).toBeVisible();
+  });
 });
