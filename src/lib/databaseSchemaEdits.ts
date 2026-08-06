@@ -14,3 +14,34 @@ export function typeChangeKeepsValues(from: ColumnType, to: ColumnType): boolean
   if (isNumericColumnType(from) && isNumericColumnType(to)) return true;
   return false;
 }
+
+// ADR-0005: a select/multi_select must always keep at least one option.
+export function canDeleteOption(remainingOptionCount: number): boolean {
+  return remainingOptionCount > 1;
+}
+
+// Returns the cell value after a select option is deleted. Select cells that
+// held the option are cleared; multi_select cells drop just that option and
+// keep the rest (clearing only if nothing remains).
+export function valueAfterOptionDelete(
+  value: string | null,
+  columnType: ColumnType,
+  deletedOptionId: string,
+): string | null {
+  if (value === null || value === "") return value;
+  if (columnType === "select") {
+    return value === deletedOptionId ? null : value;
+  }
+  if (columnType === "multi_select") {
+    try {
+      const parsed = JSON.parse(value);
+      if (!Array.isArray(parsed)) return value;
+      const remaining = parsed.filter((item) => String(item) !== deletedOptionId);
+      if (remaining.length === parsed.length) return value;
+      return remaining.length > 0 ? JSON.stringify(remaining) : null;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
