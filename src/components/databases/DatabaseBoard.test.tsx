@@ -309,4 +309,99 @@ describe("DatabaseBoard", () => {
     );
     expect(screen.getByText("42")).toBeVisible();
   });
+
+  it("renders relation card cells with resolved titles", () => {
+    const relationCol = {
+      id: 2,
+      database_id: 1,
+      name: "Linked",
+      column_type: "relation" as const,
+      config: "{}",
+      sort_order: 1,
+      created_at: "",
+    };
+    render(
+      <DatabaseBoard
+        databaseId={1}
+        columns={[selectCol, relationCol]}
+        visibleColumns={[selectCol, relationCol]}
+        rows={[row(1, "Alpha")]}
+        cellsMap={
+          new Map([
+            [
+              1,
+              [
+                cell(1, 1, "reading"),
+                cell(
+                  1,
+                  2,
+                  JSON.stringify([{ entity_type: "task", entity_id: 4 }]),
+                ),
+              ],
+            ],
+          ])
+        }
+        groupColumnId={1}
+        cardPropertyIds={[2]}
+        relationTitles={new Map([["task:4", "The Great Gatsby"]])}
+        onRefresh={vi.fn()}
+        onAddColumn={vi.fn()}
+        onAddRow={vi.fn()}
+        onOpenRow={vi.fn()}
+        onMoveCell={vi.fn()}
+        onReorderRows={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("The Great Gatsby")).toBeVisible();
+    expect(screen.queryByText("task #4")).not.toBeInTheDocument();
+  });
+
+  it("keeps the card grip draggable but marks it gated when reordering is off", () => {
+    render(
+      <DatabaseBoard
+        databaseId={1}
+        columns={[selectCol]}
+        rows={[row(1, "Alpha")]}
+        cellsMap={new Map([[1, [cell(1, 1, "reading")]]])}
+        groupColumnId={1}
+        canReorderRows={false}
+        onRefresh={vi.fn()}
+        onAddColumn={vi.fn()}
+        onAddRow={vi.fn()}
+        onOpenRow={vi.fn()}
+        onMoveCell={vi.fn()}
+        onReorderRows={vi.fn()}
+      />,
+    );
+    // The grip remains (cross-column moves still work) but signals the gate.
+    const grip = screen.getByRole("button", {
+      name: /clear filters and search to reorder/i,
+    });
+    expect(grip).toBeVisible();
+    expect(grip).toHaveClass("opacity-40");
+  });
+
+  it("shows a plain grip label when reordering is enabled", () => {
+    render(
+      <DatabaseBoard
+        databaseId={1}
+        columns={[selectCol]}
+        rows={[row(1, "Alpha")]}
+        cellsMap={new Map([[1, [cell(1, 1, "reading")]]])}
+        groupColumnId={1}
+        onRefresh={vi.fn()}
+        onAddColumn={vi.fn()}
+        onAddRow={vi.fn()}
+        onOpenRow={vi.fn()}
+        onMoveCell={vi.fn()}
+        onReorderRows={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Move: Alpha" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", {
+        name: /clear filters and search to reorder/i,
+      }),
+    ).not.toBeInTheDocument();
+  });
 });

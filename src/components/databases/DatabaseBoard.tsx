@@ -48,6 +48,7 @@ export interface DatabaseBoardProps {
   cardPropertyIds?: number[];
   // Falls back to `columns` for callers that don't pass visibility.
   visibleColumns?: DatabaseColumn[];
+  relationTitles?: Map<string, string>;
 }
 
 function parseOptions(config: string): SelectOption[] {
@@ -86,6 +87,8 @@ function BoardCard({
   title,
   metadata,
   onOpen,
+  relationTitles,
+  canReorderRows,
 }: {
   row: DatabaseRow;
   title: string;
@@ -96,6 +99,8 @@ function BoardCard({
     config: string;
   }[];
   onOpen: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  relationTitles?: Map<string, string>;
+  canReorderRows: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useSortable({ id: row.id });
@@ -114,8 +119,18 @@ function BoardCard({
         type="button"
         {...attributes}
         {...listeners}
-        aria-label={`Move: ${title}`}
-        className="-m-1 flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary hover:bg-surface hover:text-text active:cursor-grabbing"
+        aria-label={
+          canReorderRows
+            ? `Move: ${title}`
+            : `Move: ${title} — clear filters and search to reorder rows`
+        }
+        title={
+          canReorderRows ? undefined : "Clear filters and search to reorder rows"
+        }
+        className={cn(
+          "-m-1 flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-button text-text-tertiary hover:bg-surface hover:text-text active:cursor-grabbing",
+          !canReorderRows && "opacity-40",
+        )}
       >
         <GripVertical aria-hidden="true" size={14} strokeWidth={1.5} />
       </button>
@@ -134,6 +149,7 @@ function BoardCard({
                   columnType={m.columnType as DatabaseColumn["column_type"]}
                   config={m.config}
                   value={m.value}
+                  relationTitles={relationTitles}
                 />
               </span>
             ))}
@@ -217,6 +233,7 @@ export function DatabaseBoard({
   canReorderRows = true,
   cardPropertyIds,
   visibleColumns,
+  relationTitles,
 }: DatabaseBoardProps) {
   // ADR-0002: the board groups by exactly one single-select column.
   const selectColumns = useMemo(
@@ -395,6 +412,8 @@ export function DatabaseBoard({
                       row={row}
                       title={getRowTitle(row)}
                       metadata={getRowMetadata(row)}
+                      relationTitles={relationTitles}
+                      canReorderRows={canReorderRows}
                       onOpen={(e) => onOpenRow(row.id, e.currentTarget)}
                     />
                   ))}

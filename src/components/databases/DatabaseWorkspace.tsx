@@ -614,14 +614,21 @@ export function DatabaseWorkspace({
     });
   }
 
+  // ADR-0002: manual row order is one shared concept, so every drag gate must
+  // stay in lockstep. The board omits the sort term because board views never
+  // sort (config.sort is always empty for them).
+  const canReorderTableRows =
+    config.sort.length === 0 &&
+    config.filters.length === 0 &&
+    query.trim() === "";
+  const canReorderBoardRows =
+    config.filters.length === 0 && query.trim() === "";
   async function handleReorderRows(orderedIds: number[]) {
     // ADR-0002: manual order is one shared concept. Dragging a filtered or
     // searched subset would write 0..n-1 only for the visible rows and leave
     // hidden rows with stale positions, corrupting the order once the filter
     // clears — so hand-arranging only happens on the full set.
-    if (config.sort.length > 0 || config.filters.length > 0 || query.trim() !== "") {
-      return;
-    }
+    if (!canReorderTableRows) return;
     await wrapMutation(async () => {
       await repo.reorderRows(databaseId, orderedIds);
       await loadData({ silent: true });
@@ -931,10 +938,7 @@ export function DatabaseWorkspace({
               onMoveColumn: handleMoveColumn,
               onReorderColumns: handleReorderColumns,
               onReorderRows: handleReorderRows,
-              canReorderRows:
-                config.sort.length === 0 &&
-                config.filters.length === 0 &&
-                query.trim() === "",
+              canReorderRows: canReorderTableRows,
               onDeleteColumn: setDeletingColumn,
               onResizeColumn: async (key, width) => {
                 await handleUpdateViewConfig({
@@ -949,6 +953,7 @@ export function DatabaseWorkspace({
               visibleColumns,
               rows: boardRows,
               cellsMap,
+              relationTitles,
               cardPropertyIds: config.cardPropertyIds,
               onRefresh: () => void loadData({ silent: true }),
               groupColumnId: config.groupByColumnId,
@@ -957,8 +962,7 @@ export function DatabaseWorkspace({
               onOpenRow: handleOpenRow,
               onMoveCell: handleUpdateCell,
               onReorderRows: handleReorderRows,
-              canReorderRows:
-                config.filters.length === 0 && query.trim() === "",
+              canReorderRows: canReorderBoardRows,
             }}
           />
         ) : null}
