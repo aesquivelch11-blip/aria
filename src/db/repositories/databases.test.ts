@@ -31,6 +31,8 @@ import {
   deleteCellsForColumn,
   getViews,
   deleteView,
+  getLastActiveViewId,
+  setLastActiveViewId,
 } from "./databases";
 
 // Prime getDb
@@ -382,6 +384,32 @@ describe("databases repository", () => {
       mockSelect.mockResolvedValue([{ is_system: 1 }]);
       await expect(deleteView(1)).rejects.toThrow("system view");
       expect(mockExecute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("last active view memory", () => {
+    it("returns the stored view id as a number", async () => {
+      mockSelect.mockResolvedValue([{ value: "5" }]);
+      expect(await getLastActiveViewId(1)).toBe(5);
+    });
+
+    it("returns null when no view is remembered", async () => {
+      mockSelect.mockResolvedValue([]);
+      expect(await getLastActiveViewId(1)).toBeNull();
+    });
+
+    it("returns null when the stored value is not an integer", async () => {
+      mockSelect.mockResolvedValue([{ value: "abc" }]);
+      expect(await getLastActiveViewId(1)).toBeNull();
+    });
+
+    it("writes the view id under the per-database meta key", async () => {
+      mockExecute.mockResolvedValue({});
+      await setLastActiveViewId(3, 9);
+      expect(mockExecute).toHaveBeenCalledWith(
+        expect.stringContaining("INTO _meta"),
+        ["db:3:lastView", "9"],
+      );
     });
   });
 });

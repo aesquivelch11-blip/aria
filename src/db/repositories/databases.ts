@@ -1,4 +1,5 @@
 import { getDb, withTransaction } from "../index";
+import { getMeta, setMeta } from "./meta";
 import type {
   Database,
   DatabaseCell,
@@ -464,4 +465,26 @@ export async function setDefaultView(databaseId: number, viewId: number): Promis
       [viewId],
     );
   });
+}
+
+// ── Last active view memory ───────────────────────────────────────────────
+
+function lastViewKey(databaseId: number): string {
+  return `db:${databaseId}:lastView`;
+}
+
+export async function getLastActiveViewId(
+  databaseId: number,
+): Promise<number | null> {
+  const raw = await getMeta(lastViewKey(databaseId));
+  if (raw === null) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) ? value : null;
+}
+
+export async function setLastActiveViewId(
+  databaseId: number,
+  viewId: number,
+): Promise<void> {
+  await setMeta(lastViewKey(databaseId), String(viewId));
 }
