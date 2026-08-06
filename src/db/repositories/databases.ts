@@ -84,8 +84,62 @@ export async function deleteDatabase(id: number): Promise<void> {
   await db.execute("DELETE FROM databases WHERE id = $1", [id]);
 }
 
+// Remap column-id references inside a view's config JSON to new column ids.
+// String references (like "title") and unknown ids are left unchanged.
+function remapViewConfigColumnIds(
+  configJson: string,
+  idMap: Map<number, number>,
+): string {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(configJson);
+  } catch {
+    return configJson;
+  }
+  const mapId = (id: unknown): unknown =>
+    typeof id === "number" && idMap.has(id) ? idMap.get(id) : id;
+  const result: Record<string, unknown> = { ...parsed };
+  if (Array.isArray(parsed.visibleColumnIds)) {
+    result.visibleColumnIds = parsed.visibleColumnIds.map(mapId);
+  }
+  if (Array.isArray(parsed.cardPropertyIds)) {
+    result.cardPropertyIds = parsed.cardPropertyIds.map(mapId);
+  }
+  if (Array.isArray(parsed.sort)) {
+    result.sort = parsed.sort.map((rule) =>
+      rule && typeof rule === "object"
+        ? { ...rule, columnId: mapId((rule as { columnId: unknown }).columnId) }
+        : rule,
+    );
+  }
+  if (Array.isArray(parsed.filters)) {
+    result.filters = parsed.filters.map((rule) =>
+      rule && typeof rule === "object"
+        ? { ...rule, columnId: mapId((rule as { columnId: unknown }).columnId) }
+        : rule,
+    );
+  }
+  if (parsed.groupByColumnId != null) {
+    result.groupByColumnId = mapId(parsed.groupByColumnId);
+  }
+  if (parsed.columnWidths && typeof parsed.columnWidths === "object") {
+    const widths: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(
+      parsed.columnWidths as Record<string, unknown>,
+    )) {
+      const numKey = Number(key);
+      const newKey =
+        Number.isInteger(numKey) && idMap.has(numKey)
+          ? String(idMap.get(numKey))
+          : key;
+      widths[newKey] = value;
+    }
+    result.columnWidths = widths;
+  }
+  return JSON.stringify(result);
+}
+
 export async function duplicateDatabase(id: number): Promise<number> {
-  const db = await getDb();
   const source = await getDatabase(id);
   if (!source) throw new Error(`Database ${id} not found`);
 
@@ -94,14 +148,58 @@ export async function duplicateDatabase(id: number): Promise<number> {
     icon: source.icon,
   });
 
+  // Columns — build an old-id -> new-id map for cells and view configs.
   const columns = await getColumns(id);
+  const columnIdMap = new Map<number, number>();
   for (const col of columns) {
-    await createColumn({
+    const newColId = await createColumn({
       database_id: newId,
       name: col.name,
       column_type: col.column_type,
       config: col.config,
     });
+    columnIdMap.set(col.id, newColId);
+    await updateColumn(newColId, { sort_order: col.sort_order });
+  }
+
+  // Rows + cells.
+  const rows = await getRows(id);
+  const cellsByRow = await getCellsForRows(rows.map((r) => r.id));
+  for (const row of rows) {
+    const newRowId = await createRow(newId);
+    await updateRow(newRowId, {
+      title: row.title,
+      body: row.body,
+      sort_order: row.sort_order,
+    });
+    for (const cell of cellsByRow.get(row.id) ?? []) {
+      const newColId = columnIdMap.get(cell.column_id);
+      if (newColId !== undefined) {
+        await upsertCell(newRowId, newColId, cell.value);
+      }
+    }
+  }
+
+  // Views — replace the auto-created "All items" with copies of the source
+  // views, remapping column-id references inside each config.
+  const db = await getDb();
+  await db.execute("DELETE FROM database_views WHERE database_id = $1", [newId]);
+  const sourceViews = await getViews(id);
+  for (const view of sourceViews) {
+    await db.execute(
+      `INSERT INTO database_views
+        (database_id, name, view_type, config, is_system, is_default, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        newId,
+        view.name,
+        view.view_type,
+        remapViewConfigColumnIds(view.config, columnIdMap),
+        view.is_system,
+        view.is_default,
+        view.sort_order,
+      ],
+    );
   }
 
   return newId;

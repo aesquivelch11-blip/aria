@@ -126,14 +126,68 @@ describe("databases repository", () => {
       );
     });
 
-    it("duplicates a database with columns but no rows", async () => {
+    it("duplicates a database with its columns, rows, cells, and views", async () => {
+      const srcDb = {
+        id: 1,
+        name: "Books",
+        icon: "Book",
+        sort_order: 0,
+        created_at: "2026-08-06T00:00:00Z",
+        updated_at: "2026-08-06T00:00:00Z",
+      };
+      const srcColumn = {
+        id: 10,
+        database_id: 1,
+        name: "Status",
+        column_type: "select",
+        config: "{}",
+        sort_order: 0,
+        created_at: "2026-08-06T00:00:00Z",
+      };
+      const srcRow = {
+        id: 20,
+        database_id: 1,
+        title: "Dune",
+        body: "notes",
+        sort_order: 0,
+        created_at: "2026-08-06T00:00:00Z",
+        updated_at: "2026-08-06T00:00:00Z",
+      };
+      const srcCell = { id: 30, row_id: 20, column_id: 10, value: "reading" };
+      const srcView = {
+        id: 40,
+        database_id: 1,
+        name: "All items",
+        view_type: "table",
+        config: JSON.stringify({ visibleColumnIds: [10], sort: [], filters: [], groupByColumnId: null }),
+        is_system: 1,
+        is_default: 1,
+        sort_order: 0,
+        created_at: "2026-08-06T00:00:00Z",
+        updated_at: "2026-08-06T00:00:00Z",
+      };
+
+      mockSelect.mockImplementation((sql: string) => {
+        if (sql.includes("FROM databases WHERE id")) return Promise.resolve([srcDb]);
+        if (sql.includes("FROM database_columns")) return Promise.resolve([srcColumn]);
+        if (sql.includes("FROM database_rows WHERE database_id")) return Promise.resolve([srcRow]);
+        if (sql.includes("FROM database_cells WHERE row_id IN")) return Promise.resolve([srcCell]);
+        if (sql.includes("FROM database_views")) return Promise.resolve([srcView]);
+        return Promise.resolve([]);
+      });
       mockExecute.mockResolvedValue({ lastInsertId: 2 });
-      mockSelect
-        .mockResolvedValueOnce([sampleDb]) // getDatabase
-        .mockResolvedValueOnce([sampleColumn]); // getColumns
 
       const newId = await duplicateDatabase(1);
       expect(newId).toBe(2);
+
+      const executedSql = mockExecute.mock.calls.map((call) => call[0] as string);
+      expect(executedSql.some((s) => s.includes("INSERT INTO database_rows"))).toBe(true);
+      expect(executedSql.some((s) => s.includes("INSERT INTO database_cells"))).toBe(true);
+      // The auto "All items" view (from createDatabase) is wiped, then source views inserted.
+      expect(executedSql.some((s) => s.includes("DELETE FROM database_views WHERE database_id"))).toBe(true);
+      expect(
+        executedSql.filter((s) => s.includes("INSERT INTO database_views")).length,
+      ).toBeGreaterThanOrEqual(2);
     });
 
     it("reorders databases in one transaction", async () => {
