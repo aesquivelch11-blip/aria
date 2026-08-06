@@ -63,8 +63,13 @@ vi.mock("../../db/repositories/databases", () => ({
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
   deleteColumn: vi.fn(),
+  deleteCellsForColumn: vi.fn(),
   reorderColumns: vi.fn(),
   reorderRows: vi.fn(),
+}));
+
+vi.mock("../../db/repositories/search", () => ({
+  getSearchResultsForRefs: vi.fn(),
 }));
 
 const {
@@ -76,6 +81,9 @@ const {
   createView,
   updateView,
 } = vi.mocked(await import("../../db/repositories/databases"));
+const { getSearchResultsForRefs } = vi.mocked(
+  await import("../../db/repositories/search"),
+);
 
 const db = { id: 1, name: "Books", icon: "Book", sort_order: 0, created_at: "2026-07-30T00:00:00Z", updated_at: "2026-07-30T00:00:00Z" };
 const columns = [{ id: 1, database_id: 1, name: "Status", column_type: "select" as const, config: JSON.stringify({ options: [{ id: "reading", label: "Reading", color: "sage" }] }), sort_order: 0, created_at: "2026-07-30T00:00:00Z" }];
@@ -149,6 +157,7 @@ describe("DatabaseWorkspace", () => {
         sort: [],
         filters: [],
         groupByColumnId: null,
+        columnWidths: {},
       }),
     });
   });
@@ -182,6 +191,267 @@ describe("DatabaseWorkspace", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("renders relation cells with human titles from the search index", async () => {
+    const relationColumn = {
+      ...columns[0],
+      name: "Related",
+      column_type: "relation" as const,
+      config: "{}",
+    };
+    getColumns.mockResolvedValue([relationColumn]);
+    getCellsForRows.mockResolvedValue(
+      new Map([
+        [
+          1,
+          [
+            {
+              id: 1,
+              row_id: 1,
+              column_id: 1,
+              value: JSON.stringify([{ entity_type: "task", entity_id: 4 }]),
+            },
+          ],
+        ],
+      ]),
+    );
+    getSearchResultsForRefs.mockResolvedValue([
+      { entity_type: "task", entity_id: 4, title: "The Great Gatsby", snippet: "" },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    expect(await screen.findByText("The Great Gatsby")).toBeVisible();
+  });
+
+  it("surfaces a mutation error when adding a row fails and clears it on success", async () => {
+    const user = userEvent.setup();
+    const { createRow } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    createRow.mockRejectedValueOnce(new Error("disk full"));
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "New row" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+
+    createRow.mockResolvedValueOnce(2);
+    await user.click(screen.getByRole("button", { name: "New row" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("undoes the last cell edit from the toolbar", async () => {
+    const user = userEvent.setup();
+    const { upsertCell } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    upsertCell.mockResolvedValue(undefined);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Status for Alpha" }),
+    );
+    await user.selectOptions(screen.getByRole("combobox"), "reading");
+
+    const undo = await screen.findByRole("button", { name: "Undo cell edit" });
+    expect(undo).toBeVisible();
+    await user.click(undo);
+    await waitFor(() =>
+      expect(upsertCell).toHaveBeenCalledWith(1, 1, null),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Undo cell edit" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the search query after a row mutation reloads the data", async () => {
+    const user = userEvent.setup();
+    const { createRow } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    createRow.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    const search = await screen.findByLabelText("Search this database");
+    await user.type(search, "Alpha");
+    expect(screen.getByRole("button", { name: "Open Alpha" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "New row" }));
+    expect(screen.getByLabelText("Search this database")).toHaveValue("Alpha");
+    expect(screen.getByRole("button", { name: "Open Alpha" })).toBeVisible();
+  });
+
+  it("clears a stale per-cell error after undo restores the value", async () => {
+    const user = userEvent.setup();
+    const { upsertCell, getCellsForRows } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    upsertCell.mockResolvedValueOnce(undefined);
+    upsertCell.mockRejectedValueOnce(new Error("offline"));
+    upsertCell.mockResolvedValue(undefined);
+    getCellsForRows
+      .mockResolvedValueOnce(new Map())
+      .mockResolvedValueOnce(
+        new Map([[1, [{ id: 2, row_id: 1, column_id: 1, value: "reading" }]]]),
+      )
+      .mockResolvedValue(new Map());
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    // 1. Successful save seeds lastCellEdit (undo becomes available).
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Status for Alpha" }),
+    );
+    await user.selectOptions(screen.getByRole("combobox"), "reading");
+    expect(
+      await screen.findByRole("button", { name: "Undo cell edit" }),
+    ).toBeVisible();
+
+    // 2. A failed save shows the per-cell error (plus the banner).
+    await user.click(
+      screen.getByRole("button", { name: "Edit Status for Alpha" }),
+    );
+    await user.selectOptions(screen.getByRole("combobox"), "reading");
+    expect(
+      await screen.findByText("Could not save this value. Try again."),
+    ).toBeVisible();
+
+    // 3. Undo restores the value; both the banner and the stale per-cell
+    // error must clear.
+    await user.click(screen.getByRole("button", { name: "Undo cell edit" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("shows the type description and collects select options into the column config", async () => {
+    const user = userEvent.setup();
+    const { createColumn } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    createColumn.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Add property" }));
+    expect(
+      screen.getByText("Free-form text or a URL."),
+    ).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Type"), "select");
+    expect(
+      screen.getByText("One choice from a list you define."),
+    ).toBeVisible();
+
+    await user.type(screen.getByLabelText("Name"), "Status");
+    await user.type(
+      screen.getByLabelText("Options (one per line)"),
+      "Reading\nIn Progress",
+    );
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(createColumn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          database_id: 1,
+          name: "Status",
+          column_type: "select",
+          config: JSON.stringify({
+            options: [
+              { id: "reading", label: "Reading", color: "" },
+              { id: "in-progress", label: "In Progress", color: "" },
+            ],
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("dedupes option ids when two labels slugify to the same id", async () => {
+    const user = userEvent.setup();
+    const { createColumn } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    createColumn.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.selectOptions(screen.getByLabelText("Type"), "select");
+
+    await user.type(screen.getByLabelText("Name"), "Status");
+    await user.type(
+      screen.getByLabelText("Options (one per line)"),
+      "In Progress\nIn-Progress",
+    );
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(createColumn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          config: JSON.stringify({
+            options: [
+              { id: "in-progress", label: "In Progress", color: "" },
+              { id: "in-progress-2", label: "In-Progress", color: "" },
+            ],
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("collects currency symbol and decimals into the column config", async () => {
+    const user = userEvent.setup();
+    const { createColumn } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    createColumn.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.selectOptions(screen.getByLabelText("Type"), "currency");
+    expect(screen.getByLabelText("Symbol")).toHaveValue("$");
+    expect(screen.getByLabelText("Decimals")).toHaveValue(2);
+
+    await user.type(screen.getByLabelText("Name"), "Price");
+    await user.clear(screen.getByLabelText("Symbol"));
+    await user.type(screen.getByLabelText("Symbol"), "€");
+    await user.clear(screen.getByLabelText("Decimals"));
+    await user.type(screen.getByLabelText("Decimals"), "0");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(createColumn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Price",
+          column_type: "currency",
+          config: JSON.stringify({ symbol: "€", decimals: 0 }),
+        }),
+      ),
+    );
+  });
+
+  it("submits an empty config for plain text columns", async () => {
+    const user = userEvent.setup();
+    const { createColumn } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    createColumn.mockResolvedValue(2);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Properties" }));
+    await user.click(screen.getByRole("button", { name: "Add property" }));
+    await user.type(screen.getByLabelText("Name"), "Notes");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() =>
+      expect(createColumn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Notes",
+          column_type: "text",
+          config: "{}",
+        }),
+      ),
+    );
   });
 
   it("renames a row from the table title cell", async () => {
@@ -248,5 +518,74 @@ describe("DatabaseWorkspace", () => {
       name: /^Open: /,
     });
     expect(openButtons.map((b) => b.textContent)).toEqual(["Alpha", "Zeta"]);
+  });
+
+  it("confirms and clears cells before a lossy type change", async () => {
+    const user = userEvent.setup();
+    const { updateColumn, deleteCellsForColumn } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateColumn.mockResolvedValue(undefined);
+    deleteCellsForColumn.mockResolvedValue(undefined);
+    getCellsForRows.mockResolvedValue(
+      new Map([
+        [1, [{ id: 9, row_id: 1, column_id: 1, value: "reading" }]],
+      ]),
+    );
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Change type" }));
+    await user.selectOptions(screen.getByLabelText("New type"), "number");
+    await user.click(screen.getByRole("button", { name: "Change type" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Clear values" });
+    expect(dialog).toHaveTextContent("1 cell");
+    await user.click(screen.getByRole("button", { name: "Clear and change" }));
+
+    await waitFor(() =>
+      expect(updateColumn).toHaveBeenCalledWith(1, {
+        column_type: "number",
+      }),
+    );
+    expect(deleteCellsForColumn).toHaveBeenCalledWith(1);
+  });
+
+  it("changes type to text without clearing values", async () => {
+    const user = userEvent.setup();
+    const { updateColumn, deleteCellsForColumn } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateColumn.mockResolvedValue(undefined);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Change type" }));
+    await user.selectOptions(screen.getByLabelText("New type"), "text");
+    await user.click(screen.getByRole("button", { name: "Change type" }));
+
+    await waitFor(() =>
+      expect(updateColumn).toHaveBeenCalledWith(1, { column_type: "text" }),
+    );
+    expect(deleteCellsForColumn).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("dialog", { name: "Clear values" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers relation as a change-type target", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Change type" }));
+    expect(
+      screen.getByRole("option", { name: "Relation" }),
+    ).toBeInTheDocument();
   });
 });

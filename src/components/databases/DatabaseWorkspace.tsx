@@ -5,6 +5,7 @@ import {
   decodeRelationRefs,
   parseDatabaseViewConfig,
 } from "../../lib/databaseViews";
+import { typeChangeKeepsValues } from "../../lib/databaseSchemaEdits";
 import * as repo from "../../db/repositories/databases";
 import { getSearchResultsForRefs } from "../../db/repositories/search";
 import type {
@@ -130,6 +131,11 @@ export function DatabaseWorkspace({
   );
   const [changingTypeCol, setChangingTypeCol] =
     useState<DatabaseColumn | null>(null);
+  // Non-null while the lossy-change confirm is open: the number of
+  // non-empty cells the change will clear (ADR-0005).
+  const [typeChangeClearCount, setTypeChangeClearCount] = useState<
+    number | null
+  >(null);
   const [renamingView, setRenamingView] = useState<DatabaseView | null>(null);
   const [dbMenuOpen, setDbMenuOpen] = useState(false);
   const [deletingDb, setDeletingDb] = useState(false);
@@ -559,43 +565,41 @@ export function DatabaseWorkspace({
     });
   }
 
-  async function handleTypeChange(columnId: number, newType: string) {
-    const col = columns.find((c) => c.id === columnId);
-    if (!col) return;
+  // ADR-0005: a type change keeps values that still fit (→text, numeric↔
+  // numeric) and clears the rest behind a confirm that names the count.
+  function countNonEmptyCells(columnId: number): number {
+    let count = 0;
+    for (const rowCells of cellsMap.values()) {
+      const cell = rowCells.find((c) => c.column_id === columnId);
+      if (cell && cell.value !== null && cell.value !== "") count += 1;
+    }
+    return count;
+  }
 
-    const lossyConversions = new Set([
-      "text->checkbox", "text->number", "text->date",
-      "number->checkbox", "number->date",
-      "date->checkbox", "date->number",
-      "select->checkbox", "select->number",
-      "multi_select->checkbox", "multi_select->number",
-      "url->checkbox", "url->number",
-      "currency->checkbox", "rating->checkbox",
-    ]);
-
-    const conversionKey = `${col.column_type}->${newType}`;
-    if (lossyConversions.has(conversionKey)) {
-      setChangingTypeCol({
-        ...col,
-        column_type: newType as DatabaseColumn["column_type"],
-      });
+  function requestTypeChange() {
+    if (!changingTypeCol) return;
+    const from = columns.find((c) => c.id === changingTypeCol.id);
+    if (!from) return;
+    if (typeChangeKeepsValues(from.column_type, changingTypeCol.column_type)) {
+      setTypeChangeClearCount(null);
+      void confirmTypeChange();
     } else {
-      await wrapMutation(async () => {
-        await repo.updateColumn(columnId, {
-          column_type: newType as DatabaseColumn["column_type"],
-        });
-        await loadData({ silent: true });
-      });
+      setTypeChangeClearCount(countNonEmptyCells(from.id));
     }
   }
 
   async function confirmTypeChange() {
     if (!changingTypeCol) return;
+    const clearCells = typeChangeClearCount !== null;
     await wrapMutation(async () => {
       await repo.updateColumn(changingTypeCol.id, {
         column_type: changingTypeCol.column_type,
       });
+      if (clearCells) {
+        await repo.deleteCellsForColumn(changingTypeCol.id);
+      }
       setChangingTypeCol(null);
+      setTypeChangeClearCount(null);
       await loadData({ silent: true });
     });
   }
@@ -878,9 +882,7 @@ export function DatabaseWorkspace({
           onClose={() => setChangingTypeCol(null)}
           closeLabel="Cancel type change"
           headerAction={
-            <Button onClick={() => void confirmTypeChange()}>
-              Change type
-            </Button>
+            <Button onClick={requestTypeChange}>Change type</Button>
           }
         >
           <div className="space-y-3">
@@ -910,10 +912,22 @@ export function DatabaseWorkspace({
                 <option value="url">URL</option>
                 <option value="currency">Currency</option>
                 <option value="rating">Rating</option>
+                <option value="relation">Relation</option>
               </SelectInput>
             </InputField>
           </div>
         </InlineForm>
+      )}
+
+      {changingTypeCol && typeChangeClearCount !== null && (
+        <ConfirmDialog
+          open={true}
+          title="Clear values"
+          message={`Changing this column's type clears ${typeChangeClearCount} ${typeChangeClearCount === 1 ? "cell" : "cells"} that can't convert.`}
+          confirmLabel="Clear and change"
+          onConfirm={() => void confirmTypeChange()}
+          onCancel={() => setTypeChangeClearCount(null)}
+        />
       )}
 
       {renamingView && (
