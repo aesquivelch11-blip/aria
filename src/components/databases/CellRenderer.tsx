@@ -8,6 +8,7 @@ interface CellRendererProps {
   config: string; // JSON
   value: string | null;
   showEmpty?: boolean;
+  relationTitles?: Map<string, string>;
 }
 
 function parseConfig(config: string): DatabaseColumnConfig {
@@ -33,8 +34,15 @@ function SelectPills({
         return (
           <span
             key={id}
-            className="rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent"
+            className="inline-flex items-center gap-1 rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent"
           >
+            {opt.color && (
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full"
+                style={{ backgroundColor: opt.color }}
+              />
+            )}
             {opt.label}
           </span>
         );
@@ -46,12 +54,12 @@ function SelectPills({
 function RatingDots({ value, max }: { value: number; max: number }) {
   return (
     <div className="flex gap-0.5">
-      {Array.from({ length: max }, (_, i) => (
+      {Array.from({ length: max }, (_, i) => i + 1).map((rating) => (
         <span
-          key={i}
+          key={rating}
           className={cn(
             "h-2 w-2 rounded-full",
-            i < value ? "bg-accent" : "border border-border",
+            rating <= value ? "bg-accent" : "border border-border",
           )}
         />
       ))}
@@ -64,6 +72,7 @@ export function CellRenderer({
   config,
   value,
   showEmpty = true,
+  relationTitles,
 }: CellRendererProps) {
   if (value === null || value === "") {
     return showEmpty ? (
@@ -84,14 +93,14 @@ export function CellRenderer({
 
     case "date": {
       const d = new Date(`${value}T00:00:00`);
-      if (isNaN(d.getTime())) return <span className="text-sm text-text">{value}</span>;
+      if (Number.isNaN(d.getTime())) return <span className="text-sm text-text">{value}</span>;
       return (
         <span className="text-sm text-text">
-          {d.toLocaleDateString("en-US", {
+          {new Intl.DateTimeFormat(undefined, {
             month: "short",
             day: "numeric",
             year: "numeric",
-          })}
+          }).format(d)}
         </span>
       );
     }
@@ -100,7 +109,14 @@ export function CellRenderer({
       const opt = cfg.options?.find((o) => o.id === value);
       if (!opt) return <span className="text-xs text-text-tertiary">—</span>;
       return (
-        <span className="rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent">
+        <span className="inline-flex items-center gap-1 rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent">
+          {opt.color && (
+            <span
+              aria-hidden="true"
+              className="size-2 rounded-full"
+              style={{ backgroundColor: opt.color }}
+            />
+          )}
           {opt.label}
         </span>
       );
@@ -148,11 +164,16 @@ export function CellRenderer({
 
     case "currency": {
       const num = Number(value);
-      if (isNaN(num)) return <span className="text-sm text-text">{value}</span>;
+      if (Number.isNaN(num))
+        return <span className="text-sm text-text">{value}</span>;
+      const decimals = cfg.decimals ?? 2;
       return (
         <span className="text-sm tabular-nums text-text">
           {cfg.symbol ?? "$"}
-          {num.toFixed(cfg.decimals ?? 2)}
+          {num.toLocaleString("en-US", {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+          })}
         </span>
       );
     }
@@ -160,7 +181,7 @@ export function CellRenderer({
     case "rating": {
       const num = Number(value);
       const max = cfg.max ?? 5;
-      if (isNaN(num)) return <RatingDots value={0} max={max} />;
+      if (Number.isNaN(num)) return <RatingDots value={0} max={max} />;
       return <RatingDots value={num} max={max} />;
     }
 
@@ -177,7 +198,8 @@ export function CellRenderer({
               key={`${ref.entity_type}:${ref.entity_id}`}
               className="rounded-full bg-accent-surface-selected px-2 py-0.5 text-xs text-accent"
             >
-              {ref.entity_type} #{ref.entity_id}
+              {relationTitles?.get(`${ref.entity_type}:${ref.entity_id}`) ??
+                `${ref.entity_type} #${ref.entity_id}`}
             </span>
           ))}
           {refs.length > 2 && (
