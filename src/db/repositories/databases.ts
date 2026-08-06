@@ -106,6 +106,17 @@ export async function duplicateDatabase(id: number): Promise<number> {
   return newId;
 }
 
+export async function reorderDatabases(orderedIds: number[]): Promise<void> {
+  await withTransaction(async (db) => {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await db.execute(
+        "UPDATE databases SET sort_order = $1 WHERE id = $2",
+        [i, orderedIds[i]],
+      );
+    }
+  });
+}
+
 // ── Columns ──────────────────────────────────────────────────────────────
 
 export async function getColumns(databaseId: number): Promise<DatabaseColumn[]> {

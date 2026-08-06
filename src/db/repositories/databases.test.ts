@@ -10,6 +10,7 @@ import {
   updateDatabase,
   deleteDatabase,
   duplicateDatabase,
+  reorderDatabases,
   getColumns,
   createColumn,
   updateColumn,
@@ -131,6 +132,23 @@ describe("databases repository", () => {
 
       const newId = await duplicateDatabase(1);
       expect(newId).toBe(2);
+    });
+
+    it("reorders databases in one transaction", async () => {
+      mockExecute.mockResolvedValue({ changes: 1 });
+
+      await reorderDatabases([3, 1, 2]);
+
+      // BEGIN + 3 UPDATEs + COMMIT = 5
+      expect(mockExecute).toHaveBeenCalledTimes(5);
+      expect(mockExecute).toHaveBeenCalledWith(
+        "UPDATE databases SET sort_order = $1 WHERE id = $2",
+        [0, 3],
+      );
+      expect(mockExecute).toHaveBeenCalledWith(
+        "UPDATE databases SET sort_order = $1 WHERE id = $2",
+        [2, 2],
+      );
     });
   });
 
