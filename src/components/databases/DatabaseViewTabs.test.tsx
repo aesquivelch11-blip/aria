@@ -13,6 +13,17 @@ describe("DatabaseViewTabs", () => {
     expect(screen.getByRole("tab", { name: "Reading" })).toBeVisible();
   });
 
+  it("marks the default view's tab with a badge", () => {
+    render(<DatabaseViewTabs views={[systemView, userView]} activeViewId={1} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} onSetDefault={vi.fn()} />);
+    const badge = screen.getByLabelText("Default view");
+    expect(badge).toBeVisible();
+    expect(screen.getAllByLabelText("Default view")).toHaveLength(1);
+    // The badge sits in the same tab wrapper as the default ("All items") tab.
+    expect(badge.parentElement).toContainElement(
+      screen.getByRole("tab", { name: "All items" }),
+    );
+  });
+
   it("calls onSelect when clicking a tab", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

@@ -106,6 +106,14 @@ export function DatabaseViewTabs({
                 data-view-menu
                 className="relative flex shrink-0 items-center"
               >
+                {view.is_default === 1 && (
+                  <span
+                    role="img"
+                    aria-label="Default view"
+                    title="Default view"
+                    className="absolute -top-0.5 right-0 h-1.5 w-1.5 rounded-full bg-accent"
+                  />
+                )}
                 <button
                   type="button"
                   role="tab"
