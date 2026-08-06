@@ -775,6 +775,7 @@ export function DatabaseWorkspace({
             viewType={activeView.view_type}
             tableProps={{
               databaseId,
+              viewId: activeView.id,
               tableLabel: activeView?.name ?? database?.name ?? "Database rows",
               relationTitles,
               columns,
