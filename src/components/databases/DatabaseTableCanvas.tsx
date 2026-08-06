@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, MoreHorizontal, Pencil } from "lucide-react";
 import {
   DndContext,
   type DragEndEvent,
@@ -101,6 +101,7 @@ export interface DatabaseTableCanvasProps {
   onCancelCellEdit: () => void;
   onSaveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
   onDuplicateRow: (rowId: number) => Promise<void>;
+  onUpdateRowTitle: (rowId: number, title: string) => Promise<void>;
   onRequestDeleteRow?: (row: DatabaseRow) => void;
   onRenameColumn: (columnId: number, name: string) => Promise<void>;
   onChangeType: (column: DatabaseColumn) => void;
@@ -127,6 +128,7 @@ export function DatabaseTableCanvas({
   onCancelCellEdit,
   onSaveCell,
   onDuplicateRow,
+  onUpdateRowTitle,
   onRequestDeleteRow,
   onRenameColumn,
   onChangeType,
@@ -327,6 +329,7 @@ export function DatabaseTableCanvas({
                 onCancelCellEdit={onCancelCellEdit}
                 onSaveCell={onSaveCell}
                 onDuplicateRow={onDuplicateRow}
+                onUpdateRowTitle={onUpdateRowTitle}
                 onRequestDeleteRow={onRequestDeleteRow}
               />
             );
@@ -360,6 +363,7 @@ function FragmentRow({
   onCancelCellEdit,
   onSaveCell,
   onDuplicateRow,
+  onUpdateRowTitle,
   onRequestDeleteRow,
 }: {
   row: DatabaseRow;
@@ -375,6 +379,7 @@ function FragmentRow({
   onCancelCellEdit: () => void;
   onSaveCell: (rowId: number, columnId: number, value: string | null) => Promise<void>;
   onDuplicateRow: (rowId: number) => Promise<void>;
+  onUpdateRowTitle: (rowId: number, title: string) => Promise<void>;
   onRequestDeleteRow?: (row: DatabaseRow) => void;
 }) {
   // ponytail: row-local so a failed save keeps the owning CellEditor open
@@ -423,17 +428,71 @@ function FragmentRow({
     setCellSaveError(null);
   }, [rowCellSignature]);
 
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(row.title);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editingTitle) {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }
+  }, [editingTitle]);
+
+  async function commitTitle() {
+    const trimmed = titleDraft.trim();
+    setEditingTitle(false);
+    if (!trimmed || trimmed === row.title) return;
+    try {
+      await onUpdateRowTitle(row.id, trimmed);
+    } catch {
+      // workspace surfaces the error banner; the row keeps its old title
+    }
+  }
+
   return (
     <tr className="group border-b border-border transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated">
       <td className="sticky left-0 z-10 bg-surface-elevated px-3 py-2">
-        <button
-          type="button"
-          aria-label={`Open ${row.title}`}
-          onClick={(event) => onOpenRow(row.id, event.currentTarget)}
-          className="block w-full truncate text-left font-medium text-text hover:text-accent"
-        >
-          {row.title || "Untitled"}
-        </button>
+        {editingTitle ? (
+          <input
+            ref={titleInputRef}
+            type="text"
+            aria-label={`Title of ${row.title || "Untitled row"}`}
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={() => void commitTitle()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void commitTitle();
+              else if (e.key === "Escape") {
+                setTitleDraft(row.title);
+                setEditingTitle(false);
+              }
+            }}
+            className="w-full rounded-sm border border-accent bg-surface-elevated px-1 py-0.5 text-sm font-medium text-text outline-none"
+          />
+        ) : (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={`Open ${row.title}`}
+              onClick={(event) => onOpenRow(row.id, event.currentTarget)}
+              className="block w-full truncate text-left font-medium text-text hover:text-accent"
+            >
+              {row.title || "Untitled"}
+            </button>
+            <button
+              type="button"
+              aria-label={`Rename row: ${row.title || "Untitled"}`}
+              onClick={() => {
+                setTitleDraft(row.title);
+                setEditingTitle(true);
+              }}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-button text-text-tertiary opacity-0 transition-opacity hover:bg-surface hover:text-text group-hover:opacity-100 group-focus-within:opacity-100"
+            >
+              <Pencil size={12} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </td>
       {visibleColumns.map((col) => {
         const value = getCellVal(row.id, col.id);

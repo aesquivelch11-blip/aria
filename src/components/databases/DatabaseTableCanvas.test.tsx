@@ -90,6 +90,7 @@ const props = {
   onCancelCellEdit: vi.fn(),
   onSaveCell: vi.fn(),
   onDuplicateRow: vi.fn(),
+  onUpdateRowTitle: vi.fn(),
   onRequestDeleteRow: vi.fn(),
   onRenameColumn: vi.fn(),
   onChangeType: vi.fn(),
@@ -136,7 +137,7 @@ describe("DatabaseTableCanvas", () => {
     const user = userEvent.setup();
     const textColumn = { ...columns[0], column_type: "text" as const, config: "{}" };
     const onSaveCell = vi.fn().mockRejectedValue(new Error("offline"));
-    const { container } = render(
+    render(
       <StatefulCanvas
         {...props}
         columns={[textColumn]}
@@ -145,7 +146,9 @@ describe("DatabaseTableCanvas", () => {
       />,
     );
 
-    await user.click(container.querySelectorAll("td button")[1]);
+    await user.click(
+      screen.getByRole("button", { name: "Edit Status for Alpha" }),
+    );
     await user.type(screen.getByRole("textbox"), "Done");
     await user.keyboard("{Enter}");
 
@@ -691,5 +694,32 @@ describe("DatabaseTableCanvas", () => {
     await user.type(screen.getByRole("textbox"), "A");
     await user.keyboard("{ArrowRight}");
     expect(await screen.findByDisplayValue("Row1 C2")).toBeVisible();
+  });
+
+  it("renames a row title inline and saves via onUpdateRowTitle", async () => {
+    const user = userEvent.setup();
+    const onUpdateRowTitle = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DatabaseTableCanvas {...props} onUpdateRowTitle={onUpdateRowTitle} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Rename row: Alpha" }));
+    const input = screen.getByLabelText("Title of Alpha");
+    await user.clear(input);
+    await user.type(input, "Beta");
+    await user.keyboard("{Enter}");
+    expect(onUpdateRowTitle).toHaveBeenCalledWith(1, "Beta");
+  });
+
+  it("cancels inline title editing on Escape", async () => {
+    const user = userEvent.setup();
+    const onUpdateRowTitle = vi.fn();
+    render(
+      <DatabaseTableCanvas {...props} onUpdateRowTitle={onUpdateRowTitle} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Rename row: Alpha" }));
+    await user.type(screen.getByLabelText("Title of Alpha"), "Beta");
+    await user.keyboard("{Escape}");
+    expect(onUpdateRowTitle).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Open Alpha" })).toBeVisible();
   });
 });
