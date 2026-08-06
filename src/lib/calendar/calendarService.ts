@@ -3,7 +3,6 @@ import { getEventsForRange, createGoogleCalendarEvent, updateGoogleCalendarEvent
 import * as calendarEntriesRepo from "../../db/repositories/calendar_entries";
 import type { CalendarEntry, CalendarEntryInput, CalendarSyncStatus } from "../../db/types";
 import { localDateBoundsToUtcIso, localDateTimeToUtcIso, utcIsoToLocalFields, addLocalDays, formatLocalDateKey } from "../dateTime";
-import { getDb } from "../../db";
 
 // ---- Public contract ----
 
@@ -96,15 +95,6 @@ function entryToCalendarEvent(entry: CalendarEntry): CalendarEvent {
     syncStatus: entry.sync_status,
     syncError: entry.sync_error,
   };
-}
-
-async function getEntryById(id: number): Promise<CalendarEntry | null> {
-  const db = await getDb();
-  const rows = await db.select<CalendarEntry[]>(
-    "SELECT * FROM calendar_entries WHERE id = $1",
-    [id],
-  );
-  return rows[0] ?? null;
 }
 
 function formDataToEventInput(data: CalendarEntryFormData, googleEventId: string): { entryInput: CalendarEntryInput; googleInput: GoogleCalendarEventInput } {
@@ -287,7 +277,7 @@ export async function updateCalendarEntry(event: CalendarEvent, input: CalendarE
 
   if (event.syncStatus) {
     // Has a local entry — id is the numeric entry id as string
-    entry = await getEntryById(Number(event.id));
+    entry = await calendarEntriesRepo.getCalendarEntryById(Number(event.id));
   }
 
   if (!entry && event.id) {
@@ -358,7 +348,7 @@ export async function updateCalendarEntry(event: CalendarEvent, input: CalendarE
   }
 
   // No google_event_id (local-only) — just return updated entry
-  const updated = await getEntryById(entry.id);
+  const updated = await calendarEntriesRepo.getCalendarEntryById(entry.id);
   return entryToCalendarEvent(updated ?? entry);
 }
 
@@ -370,7 +360,7 @@ export async function deleteCalendarEntry(event: CalendarEvent): Promise<void> {
 
   if (event.syncStatus) {
     // Local entry — id is numeric
-    entry = await getEntryById(Number(event.id));
+    entry = await calendarEntriesRepo.getCalendarEntryById(Number(event.id));
   }
 
   if (!entry && event.id) {
@@ -467,7 +457,7 @@ export async function retryCalendarEntry(event: CalendarEvent): Promise<Calendar
   const status = event.syncStatus;
   if (!status) return;
 
-  const entry = await getEntryById(Number(event.id));
+  const entry = await calendarEntriesRepo.getCalendarEntryById(Number(event.id));
   if (!entry) return undefined;
 
   if (status === "pending" || status === "failed") {

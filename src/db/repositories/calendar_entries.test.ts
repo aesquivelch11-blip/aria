@@ -129,6 +129,20 @@ describe("calendar_entries repository", () => {
     expect(sql).not.toContain("deleted_at IS NULL");
   });
 
+  it("reads an entry by id", async () => {
+    const { getCalendarEntryById } = await import("./calendar_entries");
+    const row = { id: 7, title: "By id" };
+    mockDb.select.mockResolvedValue([row]);
+
+    const result = await getCalendarEntryById(7);
+
+    expect(mockDb.select).toHaveBeenCalledWith(
+      "SELECT * FROM calendar_entries WHERE id = $1",
+      [7],
+    );
+    expect(result).toBe(row);
+  });
+
   it("updates entry fields with a patch", async () => {
     const { updateCalendarEntry } = await import("./calendar_entries");
     mockDb.select.mockResolvedValue([{

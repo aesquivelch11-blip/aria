@@ -52,6 +52,17 @@ export async function getCalendarEntryByGoogleId(
   return rows[0] ?? null;
 }
 
+export async function getCalendarEntryById(
+  id: number,
+): Promise<CalendarEntry | null> {
+  const db = await getDb();
+  const rows = await db.select<CalendarEntry[]>(
+    "SELECT * FROM calendar_entries WHERE id = $1",
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
 export async function insertCalendarEntry(
   input: CalendarEntryInput,
 ): Promise<CalendarEntry> {

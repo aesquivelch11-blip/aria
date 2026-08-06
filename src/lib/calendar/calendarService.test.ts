@@ -26,6 +26,7 @@ const mockRepo = vi.hoisted(() => ({
   markCalendarEntryFailed: vi.fn(),
   getCalendarOverlaysForRange: vi.fn(),
   getCalendarEntryByGoogleId: vi.fn(),
+  getCalendarEntryById: vi.fn(),
 }));
 
 const mockDateTime = vi.hoisted(() => ({
@@ -109,6 +110,7 @@ beforeEach(() => {
   mockDbSelect.mockReset();
   mockDbExecute.mockReset();
   mockDbSelect.mockResolvedValue([]);
+  mockRepo.getCalendarEntryById.mockImplementation(async () => (await mockDbSelect())[0] ?? null);
   mockDateTime.localDateBoundsToUtcIso.mockReturnValue({
     timeMin: "2026-07-16T00:00:00.000Z",
     timeMax: "2026-07-17T00:00:00.000Z",
@@ -492,7 +494,7 @@ describe("updateCalendarEntry", () => {
   it("updates a local entry that already has an overlay", async () => {
     const { updateCalendarEntry } = await import("./calendarService");
 
-    // Mock getEntryById to return the existing overlay
+    // Mock the repository ID lookup to return the existing overlay
     mockDbSelect.mockResolvedValueOnce([{
       id: 1,
       google_event_id: "google-id-1",
@@ -631,7 +633,7 @@ describe("deleteCalendarEntry", () => {
   it("locally-only entry just calls deleteCalendarEntry with no Google call", async () => {
     const { deleteCalendarEntry } = await import("./calendarService");
 
-    // Mock getEntryById to return the local entry (no google_event_id)
+    // Mock the repository ID lookup to return the local entry (no google_event_id)
     mockDbSelect.mockResolvedValueOnce([{
       id: 1,
       google_event_id: null,
@@ -663,6 +665,7 @@ describe("deleteCalendarEntry", () => {
 
     await deleteCalendarEntry(localEvent);
 
+    expect(mockRepo.getCalendarEntryById).toHaveBeenCalledWith(1);
     expect(mockRepo.deleteCalendarEntry).toHaveBeenCalledWith(1);
     expect(mockGoogle.deleteGoogleCalendarEvent).not.toHaveBeenCalled();
   });
