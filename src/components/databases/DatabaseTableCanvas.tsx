@@ -383,6 +383,36 @@ function FragmentRow({
     message: string;
   } | null>(null);
 
+  const [cellSaveStatus, setCellSaveStatus] = useState<{
+    columnId: number;
+    state: "saving" | "saved";
+  } | null>(null);
+  const savedTimer = useRef<number | null>(null);
+
+  function beginSaving(columnId: number) {
+    if (savedTimer.current !== null) {
+      window.clearTimeout(savedTimer.current);
+    }
+    setCellSaveStatus({ columnId, state: "saving" });
+  }
+
+  function flashSaved(columnId: number) {
+    setCellSaveStatus({ columnId, state: "saved" });
+    if (savedTimer.current !== null) {
+      window.clearTimeout(savedTimer.current);
+    }
+    savedTimer.current = window.setTimeout(() => setCellSaveStatus(null), 1500);
+  }
+
+  useEffect(
+    () => () => {
+      if (savedTimer.current !== null) {
+        window.clearTimeout(savedTimer.current);
+      }
+    },
+    [],
+  );
+
   // Clear stale per-cell errors when the underlying value changes externally
   // (e.g. an undo restores a cell) so an error never sits next to restored data.
   const rowCellSignature = visibleColumns
@@ -420,9 +450,12 @@ function FragmentRow({
                 value={value}
                 onSubmit={async (v) => {
                   setCellSaveError(null);
+                  beginSaving(col.id);
                   try {
                     await onSaveCell(row.id, col.id, v);
+                    flashSaved(col.id);
                   } catch (err) {
+                    setCellSaveStatus(null);
                     setCellSaveError({
                       columnId: col.id,
                       message: "Could not save this value. Try again.",
@@ -485,13 +518,16 @@ function FragmentRow({
                   if (col.column_type === "checkbox") {
                     void (async () => {
                       setCellSaveError(null);
+                      beginSaving(col.id);
                       try {
                         await onSaveCell(
                           row.id,
                           col.id,
                           value === "1" ? "0" : "1",
                         );
+                        flashSaved(col.id);
                       } catch {
+                        setCellSaveStatus(null);
                         setCellSaveError({
                           columnId: col.id,
                           message: "Could not save this value. Try again.",
@@ -518,6 +554,11 @@ function FragmentRow({
                   />
                 )}
               </button>
+            )}
+            {cellSaveStatus?.columnId === col.id && (
+              <p className="mt-1 text-xs text-text-tertiary" aria-live="polite">
+                {cellSaveStatus.state === "saving" ? "Saving…" : "Saved"}
+              </p>
             )}
             {cellSaveError?.columnId === col.id && (
               <p role="alert" className="mt-1 text-xs text-danger">

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   DatabaseTableCanvas,
@@ -475,5 +475,112 @@ describe("DatabaseTableCanvas", () => {
   it("shows an 'Empty' affordance hint in blank non-checkbox cells", () => {
     render(<DatabaseTableCanvas {...props} />);
     expect(screen.getByText("Empty")).toBeInTheDocument();
+  });
+
+  // ponytail: userEvent.click deadlocks under vi.useFakeTimers in this
+  // environment (bare-button probe reproduced it), so follow the repo's
+  // fake-timer pattern: fireEvent + act + advanceTimersByTime.
+  it("shows Saving… then Saved after a checkbox toggle persists", async () => {
+    vi.useFakeTimers();
+
+    const checkboxCol = {
+      id: 9,
+      database_id: 1,
+      name: "Done",
+      column_type: "checkbox" as const,
+      config: "{}",
+      sort_order: 0,
+      created_at: "2026-07-30T00:00:00Z",
+    };
+    let resolveSave: () => void = () => {};
+    const onSaveCell = vi.fn(
+      () => new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={[checkboxCol]}
+        visibleColumns={[checkboxCol]}
+        onSaveCell={onSaveCell}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Toggle Done/ }));
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+
+    // Resolve the save and flush the awaited promise + flashSaved state update.
+    await act(async () => {
+      resolveSave();
+    });
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+
+    // The "Saved" flash auto-clears after 1500 ms.
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+
+  it("keeps Saving… visible when a new save starts before the Saved flash clears", async () => {
+    vi.useFakeTimers();
+
+    const checkboxCol = {
+      id: 9,
+      database_id: 1,
+      name: "Done",
+      column_type: "checkbox" as const,
+      config: "{}",
+      sort_order: 0,
+      created_at: "2026-07-30T00:00:00Z",
+    };
+    let resolveSave: () => void = () => {};
+    const onSaveCell = vi.fn(
+      () => new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+
+    render(
+      <DatabaseTableCanvas
+        {...props}
+        columns={[checkboxCol]}
+        visibleColumns={[checkboxCol]}
+        onSaveCell={onSaveCell}
+      />,
+    );
+
+    // First toggle resolves: "Saved" flash schedules its 1500 ms clear timer.
+    fireEvent.click(screen.getByRole("checkbox", { name: /Toggle Done/ }));
+    await act(async () => {
+      resolveSave();
+    });
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+
+    // Second toggle starts while the first flash timer is still pending.
+    fireEvent.click(screen.getByRole("checkbox", { name: /Toggle Done/ }));
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+
+    // The stale flash timer must not wipe the in-flight "Saving…".
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByText("Saving…")).toBeInTheDocument();
+
+    await act(async () => {
+      resolveSave();
+    });
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+
+    vi.useRealTimers();
   });
 });
