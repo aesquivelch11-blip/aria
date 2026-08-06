@@ -588,4 +588,185 @@ describe("DatabaseWorkspace", () => {
       screen.getByRole("option", { name: "Relation" }),
     ).toBeInTheDocument();
   });
+
+  it("renames a select option without touching cells", async () => {
+    const user = userEvent.setup();
+    const { updateColumn, upsertCell } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateColumn.mockResolvedValue(undefined);
+    upsertCell.mockResolvedValue(undefined);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit config" }));
+    const labelInput = screen.getByLabelText("Option label: Reading");
+    await user.clear(labelInput);
+    await user.type(labelInput, "Currently Reading");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateColumn).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          config: JSON.stringify({
+            options: [{ id: "reading", label: "Currently Reading", color: "" }],
+          }),
+        }),
+      ),
+    );
+    expect(upsertCell).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("dialog", { name: "Update column" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("deleting an in-use option clears the cell behind a confirm", async () => {
+    const user = userEvent.setup();
+    const { updateColumn, upsertCell } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateColumn.mockResolvedValue(undefined);
+    upsertCell.mockResolvedValue(undefined);
+    const twoOptionColumn = {
+      ...columns[0],
+      config: JSON.stringify({
+        options: [
+          { id: "reading", label: "Reading", color: "" },
+          { id: "done", label: "Done", color: "" },
+        ],
+      }),
+    };
+    getColumns.mockResolvedValue([twoOptionColumn]);
+    getCellsForRows.mockResolvedValue(
+      new Map([
+        [1, [{ id: 9, row_id: 1, column_id: 1, value: "reading" }]],
+      ]),
+    );
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit config" }));
+    await user.click(
+      screen.getByRole("button", { name: "Delete option: Reading" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Update column",
+    });
+    expect(dialog).toHaveTextContent("1 cell");
+    await user.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(() =>
+      expect(updateColumn).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          config: JSON.stringify({
+            options: [{ id: "done", label: "Done", color: "" }],
+          }),
+        }),
+      ),
+    );
+    expect(upsertCell).toHaveBeenCalledWith(1, 1, null);
+  });
+
+  it("keeps a multi_select cell's remaining options when one is deleted", async () => {
+    const user = userEvent.setup();
+    const { updateColumn, upsertCell } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateColumn.mockResolvedValue(undefined);
+    upsertCell.mockResolvedValue(undefined);
+    const multiColumn = {
+      ...columns[0],
+      column_type: "multi_select" as const,
+      config: JSON.stringify({
+        options: [
+          { id: "a", label: "A", color: "" },
+          { id: "b", label: "B", color: "" },
+        ],
+      }),
+    };
+    getColumns.mockResolvedValue([multiColumn]);
+    getCellsForRows.mockResolvedValue(
+      new Map([
+        [1, [{ id: 9, row_id: 1, column_id: 1, value: JSON.stringify(["a", "b"]) }]],
+      ]),
+    );
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit config" }));
+    await user.click(screen.getByRole("button", { name: "Delete option: A" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("dialog", { name: "Update column" });
+    await user.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(() =>
+      expect(upsertCell).toHaveBeenCalledWith(
+        1,
+        1,
+        JSON.stringify(["b"]),
+      ),
+    );
+  });
+
+  it("blocks deleting the last select option", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit config" }));
+    expect(
+      screen.getByRole("button", { name: "Delete option: Reading" }),
+    ).toBeDisabled();
+  });
+
+  it("shrinking the rating max clears over-max cells behind a confirm", async () => {
+    const user = userEvent.setup();
+    const { updateColumn, upsertCell } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    updateColumn.mockResolvedValue(undefined);
+    upsertCell.mockResolvedValue(undefined);
+    const ratingColumn = {
+      ...columns[0],
+      column_type: "rating" as const,
+      config: JSON.stringify({ max: 5 }),
+    };
+    getColumns.mockResolvedValue([ratingColumn]);
+    getCellsForRows.mockResolvedValue(
+      new Map([
+        [1, [{ id: 9, row_id: 1, column_id: 1, value: "5" }]],
+      ]),
+    );
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Column menu: Status" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Edit config" }));
+    await user.clear(screen.getByLabelText("Maximum"));
+    await user.type(screen.getByLabelText("Maximum"), "3");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await screen.findByRole("dialog", { name: "Update column" });
+    await user.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(() =>
+      expect(updateColumn).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ config: JSON.stringify({ max: 3 }) }),
+      ),
+    );
+    expect(upsertCell).toHaveBeenCalledWith(1, 1, null);
+  });
 });

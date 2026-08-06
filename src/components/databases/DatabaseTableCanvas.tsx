@@ -109,6 +109,7 @@ export interface DatabaseTableCanvasProps {
   onRequestDeleteRow?: (row: DatabaseRow) => void;
   onRenameColumn: (columnId: number, name: string) => Promise<void>;
   onChangeType: (column: DatabaseColumn) => void;
+  onEditColumnConfig: (column: DatabaseColumn) => void;
   onMoveColumn: (columnId: number, direction: -1 | 1) => Promise<void>;
   onDeleteColumn: (column: DatabaseColumn) => void;
   onResizeColumn: (key: string, width: number) => Promise<void>;
@@ -138,6 +139,7 @@ export function DatabaseTableCanvas({
   onRequestDeleteRow,
   onRenameColumn,
   onChangeType,
+  onEditColumnConfig,
   onMoveColumn,
   onDeleteColumn,
   onResizeColumn,
@@ -328,6 +330,7 @@ export function DatabaseTableCanvas({
                     onSort={(dir) => void handleHeaderSort(col.id, dir)}
                     onRename={(name) => void onRenameColumn(col.id, name)}
                     onChangeType={() => onChangeType(col)}
+                    onEditConfig={() => onEditColumnConfig(col)}
                     canMoveLeft={index > 0}
                     canMoveRight={index < visibleColumns.length - 1}
                     onMoveLeft={() => void onMoveColumn(col.id, -1)}

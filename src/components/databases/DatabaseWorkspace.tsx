@@ -1,11 +1,16 @@
-import { MoreHorizontal, Plus, Table2 } from "lucide-react";
+import { MoreHorizontal, Plus, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyDatabaseView,
   decodeRelationRefs,
   parseDatabaseViewConfig,
 } from "../../lib/databaseViews";
-import { typeChangeKeepsValues } from "../../lib/databaseSchemaEdits";
+import {
+  canDeleteOption,
+  typeChangeKeepsValues,
+  valueAfterOptionDelete,
+  valueAfterRatingMaxShrink,
+} from "../../lib/databaseSchemaEdits";
 import * as repo from "../../db/repositories/databases";
 import { getSearchResultsForRefs } from "../../db/repositories/search";
 import type {
@@ -13,6 +18,7 @@ import type {
   Database,
   DatabaseCell,
   DatabaseColumn,
+  DatabaseColumnConfig,
   DatabaseRow,
   DatabaseRowPatch,
   DatabaseView,
@@ -136,6 +142,14 @@ export function DatabaseWorkspace({
   const [typeChangeClearCount, setTypeChangeClearCount] = useState<
     number | null
   >(null);
+  const [editingColumn, setEditingColumn] = useState<DatabaseColumn | null>(
+    null,
+  );
+  const [columnConfigPending, setColumnConfigPending] = useState<{
+    columnId: number;
+    config: string;
+    affected: { rowId: number; value: string | null }[];
+  } | null>(null);
   const [renamingView, setRenamingView] = useState<DatabaseView | null>(null);
   const [dbMenuOpen, setDbMenuOpen] = useState(false);
   const [deletingDb, setDeletingDb] = useState(false);
@@ -565,6 +579,56 @@ export function DatabaseWorkspace({
     });
   }
 
+  // ADR-0005: editing a column's config keeps cells that still fit; cells
+  // that stop fitting (deleted option, over-max rating) are rewritten or
+  // cleared behind a confirm that names the count.
+  async function handleSaveColumnConfig(
+    columnId: number,
+    config: string,
+    meta: { deletedOptionIds: string[]; newRatingMax: number | null },
+  ) {
+    const column = columns.find((c) => c.id === columnId);
+    if (!column) return;
+
+    const affected: { rowId: number; value: string | null }[] = [];
+    for (const [rowId, rowCells] of cellsMap) {
+      const cell = rowCells.find((c) => c.column_id === columnId);
+      if (!cell || cell.value === null || cell.value === "") continue;
+      let next: string | null = cell.value;
+      for (const optionId of meta.deletedOptionIds) {
+        next = valueAfterOptionDelete(next, column.column_type, optionId);
+      }
+      if (meta.newRatingMax !== null) {
+        next = valueAfterRatingMaxShrink(next, meta.newRatingMax);
+      }
+      if (next !== cell.value) affected.push({ rowId, value: next });
+    }
+
+    if (affected.length === 0) {
+      await wrapMutation(async () => {
+        await repo.updateColumn(columnId, { config });
+        setEditingColumn(null);
+        await loadData({ silent: true });
+      });
+      return;
+    }
+    setColumnConfigPending({ columnId, config, affected });
+  }
+
+  async function confirmColumnConfig() {
+    if (!columnConfigPending) return;
+    const { columnId, config, affected } = columnConfigPending;
+    await wrapMutation(async () => {
+      await repo.updateColumn(columnId, { config });
+      for (const change of affected) {
+        await repo.upsertCell(change.rowId, columnId, change.value);
+      }
+      setColumnConfigPending(null);
+      setEditingColumn(null);
+      await loadData({ silent: true });
+    });
+  }
+
   // ADR-0005: a type change keeps values that still fit (→text, numeric↔
   // numeric) and clears the rest behind a confirm that names the count.
   function countNonEmptyCells(columnId: number): number {
@@ -813,6 +877,7 @@ export function DatabaseWorkspace({
               onRequestDeleteRow: handleRequestDeleteRow,
               onRenameColumn: handleRenameColumn,
               onChangeType: setChangingTypeCol,
+              onEditColumnConfig: setEditingColumn,
               onMoveColumn: handleMoveColumn,
               onReorderColumns: handleReorderColumns,
               onReorderRows: handleReorderRows,
@@ -927,6 +992,27 @@ export function DatabaseWorkspace({
           confirmLabel="Clear and change"
           onConfirm={() => void confirmTypeChange()}
           onCancel={() => setTypeChangeClearCount(null)}
+        />
+      )}
+
+      {editingColumn && (
+        <EditColumnForm
+          column={editingColumn}
+          onSave={(config, meta) =>
+            handleSaveColumnConfig(editingColumn.id, config, meta)
+          }
+          onCancel={() => setEditingColumn(null)}
+        />
+      )}
+
+      {columnConfigPending && (
+        <ConfirmDialog
+          open={true}
+          title="Update column"
+          message={`Saving will update ${columnConfigPending.affected.length} ${columnConfigPending.affected.length === 1 ? "cell" : "cells"} that reference removed options or exceed the new maximum.`}
+          confirmLabel="Update"
+          onConfirm={() => void confirmColumnConfig()}
+          onCancel={() => setColumnConfigPending(null)}
         />
       )}
 
@@ -1136,6 +1222,202 @@ function AddColumnForm({
           </div>
         )}
       </form>
+    </InlineForm>
+  );
+}
+
+function EditColumnForm({
+  column,
+  onSave,
+  onCancel,
+}: {
+  column: DatabaseColumn;
+  onSave: (
+    config: string,
+    meta: { deletedOptionIds: string[]; newRatingMax: number | null },
+  ) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const cfg = useMemo(() => {
+    try {
+      return JSON.parse(column.config) as DatabaseColumnConfig;
+    } catch {
+      return {};
+    }
+  }, [column.config]);
+  const [options, setOptions] = useState<SelectOption[]>(cfg.options ?? []);
+  const [symbol, setSymbol] = useState(cfg.symbol ?? "$");
+  const [decimals, setDecimals] = useState(String(cfg.decimals ?? 2));
+  const [max, setMax] = useState(String(cfg.max ?? 5));
+  const [newOptionLabel, setNewOptionLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function renameOption(id: string, label: string) {
+    setOptions((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, label } : o)),
+    );
+  }
+
+  function removeOption(id: string) {
+    setOptions((prev) => prev.filter((o) => o.id !== id));
+  }
+
+  function addOption() {
+    const label = newOptionLabel.trim();
+    if (!label) return;
+    setOptions((prev) => {
+      const baseId = slugify(label);
+      let id = baseId;
+      let suffix = 2;
+      while (prev.some((o) => o.id === id)) {
+        id = `${baseId}-${suffix}`;
+        suffix += 1;
+      }
+      return [...prev, { id, label, color: "" }];
+    });
+    setNewOptionLabel("");
+  }
+
+  async function handleSave() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (
+        column.column_type === "select" ||
+        column.column_type === "multi_select"
+      ) {
+        const deletedOptionIds = (cfg.options ?? [])
+          .filter((o) => !options.some((n) => n.id === o.id))
+          .map((o) => o.id);
+        // ponytail: nothing writes option colors today (parseOptions always
+        // creates color: ""), so normalize on save to keep configs stable.
+        await onSave(
+          JSON.stringify({
+            options: options.map(({ id, label }) => ({ id, label, color: "" })),
+          }),
+          {
+            deletedOptionIds,
+            newRatingMax: null,
+          },
+        );
+      } else if (column.column_type === "rating") {
+        const clamped = Math.min(10, Math.max(1, Number(max) || 5));
+        await onSave(JSON.stringify({ max: clamped }), {
+          deletedOptionIds: [],
+          newRatingMax: clamped,
+        });
+      } else {
+        const clampedDecimals = Math.min(2, Math.max(0, Number(decimals) || 0));
+        await onSave(JSON.stringify({ symbol, decimals: clampedDecimals }), {
+          deletedOptionIds: [],
+          newRatingMax: null,
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const isSelect =
+    column.column_type === "select" || column.column_type === "multi_select";
+
+  return (
+    <InlineForm
+      title={`Edit column: ${column.name}`}
+      onClose={onCancel}
+      closeLabel="Cancel edit column"
+      headerAction={
+        <Button onClick={() => void handleSave()} disabled={busy}>
+          Save
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        {isSelect && (
+          <div className="space-y-2">
+            <p className="text-xs text-text-tertiary">
+              Renaming an option is safe; deleting one clears the cells that
+              use it.
+            </p>
+            {options.map((opt) => (
+              <div key={opt.id} className="flex items-center gap-1">
+                <TextInput
+                  aria-label={`Option label: ${opt.label}`}
+                  value={opt.label}
+                  onChange={(e) => renameOption(opt.id, e.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label={`Delete option: ${opt.label}`}
+                  disabled={!canDeleteOption(options.length)}
+                  onClick={() => removeOption(opt.id)}
+                  className="shrink-0 rounded-button p-1 text-text-tertiary hover:text-danger disabled:opacity-40"
+                >
+                  <X size={14} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+            <div className="flex items-center gap-1">
+              <TextInput
+                aria-label="New option label"
+                placeholder="New option"
+                value={newOptionLabel}
+                onChange={(e) => setNewOptionLabel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addOption();
+                  }
+                }}
+              />
+              <Button
+                variant="secondary"
+                onClick={addOption}
+                disabled={!newOptionLabel.trim()}
+              >
+                Add
+              </Button>
+            </div>
+          </div>
+        )}
+        {column.column_type === "rating" && (
+          <InputField id="edit-col-max" label="Maximum">
+            <TextInput
+              id="edit-col-max"
+              type="number"
+              min={1}
+              max={10}
+              value={max}
+              onChange={(e) => setMax(e.target.value)}
+            />
+          </InputField>
+        )}
+        {column.column_type === "currency" && (
+          <div className="flex gap-3">
+            <InputField id="edit-col-symbol" label="Symbol" className="flex-1">
+              <TextInput
+                id="edit-col-symbol"
+                value={symbol}
+                onChange={(e) => setSymbol(e.target.value)}
+              />
+            </InputField>
+            <InputField
+              id="edit-col-decimals"
+              label="Decimals"
+              className="flex-1"
+            >
+              <TextInput
+                id="edit-col-decimals"
+                type="number"
+                min={0}
+                max={2}
+                value={decimals}
+                onChange={(e) => setDecimals(e.target.value)}
+              />
+            </InputField>
+          </div>
+        )}
+      </div>
     </InlineForm>
   );
 }

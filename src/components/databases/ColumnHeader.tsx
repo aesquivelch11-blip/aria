@@ -41,6 +41,7 @@ interface ColumnHeaderProps {
   onSort: (dir: SortDir) => void;
   onRename: (name: string) => void;
   onChangeType: () => void;
+  onEditConfig: () => void;
   canMoveLeft: boolean;
   canMoveRight: boolean;
   onMoveLeft: () => void;
@@ -57,6 +58,7 @@ export function ColumnHeader({
   onSort,
   onRename,
   onChangeType,
+  onEditConfig,
   canMoveLeft,
   canMoveRight,
   onMoveLeft,
@@ -218,6 +220,16 @@ export function ColumnHeader({
               }}
             >
               Change type
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
+              onClick={() => {
+                setMenuOpen(false);
+                onEditConfig();
+              }}
+            >
+              Edit config
             </button>
             <button
               type="button"
