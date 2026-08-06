@@ -61,6 +61,27 @@ describe("database view helpers", () => {
     expect(decodeRelationRefs(encodeRelationRefs(refs))).toEqual(refs);
     expect(decodeRelationRefs("bad json")).toEqual([]);
   });
+
+  it("keeps empty cells last even when sorting descending", () => {
+    const threeRows: DatabaseRow[] = [
+      { id: 1, database_id: 1, title: "A", body: "", sort_order: 0, created_at: "", updated_at: "" },
+      { id: 2, database_id: 1, title: "B", body: "", sort_order: 1, created_at: "", updated_at: "" },
+      { id: 3, database_id: 1, title: "C", body: "", sort_order: 2, created_at: "", updated_at: "" },
+    ];
+    const threeCells = new Map<number, DatabaseCell[]>([
+      [1, [{ id: 1, row_id: 1, column_id: 2, value: "5" }]],
+      [2, []], // empty priority
+      [3, [{ id: 3, row_id: 3, column_id: 2, value: "9" }]],
+    ]);
+    const result = applyDatabaseView(threeRows, columns, threeCells, {
+      visibleColumnIds: [1, 2],
+      sort: [{ columnId: 2, dir: "DESC" }],
+      filters: [],
+      groupByColumnId: null,
+    }, "");
+    // 9, then 5, then the empty row — empty never floats to the top.
+    expect(result.rows.map((r) => r.id)).toEqual([3, 1, 2]);
+  });
 });
 
 describe("mergeReorderedColumnIds", () => {

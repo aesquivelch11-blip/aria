@@ -141,13 +141,18 @@ export function applyDatabaseView(
     });
   }
 
-  // Apply sorting
+  // Apply sorting. Empty values always sort last, regardless of direction.
   if (config.sort.length > 0) {
     const sorted = [...filtered];
     sorted.sort((a, b) => {
       for (const rule of config.sort) {
         const aVal = getSortValue(a, rule.columnId, cells);
         const bVal = getSortValue(b, rule.columnId, cells);
+        const aEmpty = aVal === null || aVal === "";
+        const bEmpty = bVal === null || bVal === "";
+        if (aEmpty && bEmpty) continue;
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
         const cmp = compareValues(aVal, bVal);
         if (cmp !== 0) return rule.dir === "DESC" ? -cmp : cmp;
       }
@@ -166,11 +171,12 @@ function getSortValue(row: DatabaseRow, columnId: number | "title", cells: Map<n
   return cell?.value ?? null;
 }
 
+// Compares two non-empty values. Emptiness is handled by the caller so that
+// empty cells always sort last regardless of direction.
 function compareValues(a: string | null, b: string | null): number {
-  if (a === b) return 0;
-  if (a === null || a === "") return 1;
-  if (b === null || b === "") return -1;
-  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  const av = a ?? "";
+  const bv = b ?? "";
+  return av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
 }
 
 function isCellEmpty(value: string | null, columnType?: ColumnType): boolean {
