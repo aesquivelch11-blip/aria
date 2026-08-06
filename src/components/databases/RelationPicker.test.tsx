@@ -90,4 +90,33 @@ describe("RelationPicker", () => {
       { entity_type: "note", entity_id: 12 },
     ]);
   });
+
+  it("selects a result with ArrowDown and Enter", async () => {
+    const user = userEvent.setup();
+    search.mockResolvedValue([
+      { entity_type: "task", entity_id: 7, title: "Run", snippet: "" },
+      { entity_type: "note", entity_id: 8, title: "Notes", snippet: "" },
+    ]);
+    const onSubmit = vi.fn();
+    render(
+      <RelationPicker
+        value="[]"
+        targets={["task", "note"]}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search linked items" }),
+      "r",
+    );
+    const options = await screen.findAllByRole("option");
+    expect(options).toHaveLength(2);
+    await user.keyboard("{ArrowDown}");
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      '[{"entity_type":"task","entity_id":7}]',
+    );
+  });
 });

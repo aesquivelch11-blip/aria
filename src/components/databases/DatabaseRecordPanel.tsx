@@ -19,6 +19,7 @@ export interface DatabaseRecordPanelProps {
   row: DatabaseRow;
   columns: DatabaseColumn[];
   cells: DatabaseCell[];
+  relationTitles?: Map<string, string>;
   onUpdateRow: (patch: DatabaseRowPatch) => Promise<void>;
   onUpdateCell?: (
     columnId: number,
@@ -42,17 +43,18 @@ const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function formatRecordDate(value: string): string {
-  return new Date(value).toLocaleDateString("en-US", {
+  return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
-  });
+  }).format(new Date(value));
 }
 
 export function DatabaseRecordPanel({
   row,
   columns,
   cells,
+  relationTitles,
   onUpdateRow,
   onUpdateCell,
   onDuplicate,
@@ -65,7 +67,7 @@ export function DatabaseRecordPanel({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [editingColumnId, setEditingColumnId] = useState<number | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const savedTimerRef = useRef<number | null>(null);
 
   const onUpdateRowRef = useRef(onUpdateRow);
@@ -100,13 +102,17 @@ export function DatabaseRecordPanel({
   }
 
   // Refresh local draft when the panel switches to another row
+  // ponytail: title/body are listed as deps for the linter, but the row-id
+  // guard keeps the original behavior: parent-driven autosave round-trips
+  // must not clobber an in-flight draft or the Saved indicator.
+  const prevRowIdRef = useRef(row.id);
   useEffect(() => {
+    if (prevRowIdRef.current === row.id) return;
+    prevRowIdRef.current = row.id;
     setTitle(row.title);
     setBody(row.body);
     setSaveStatus("idle");
-    // ponytail: keyed on row identity only; parent-driven updates land via autosave
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [row.id]);
+  }, [row.id, row.title, row.body]);
 
   useEffect(() => {
     titleRef.current?.focus();
@@ -168,8 +174,9 @@ export function DatabaseRecordPanel({
   return (
     <div className="fixed inset-0 z-40">
       <DialogBackdrop onMouseDown={() => void handleEscape()} />
-      <aside
+      <div
         ref={panelRef}
+        // biome-ignore lint/a11y/useSemanticElements: native <dialog> changes the focus-trap behavior; the DialogBackdrop pattern is intentional.
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -250,6 +257,7 @@ export function DatabaseRecordPanel({
                           columnType={col.column_type}
                           config={col.config}
                           value={value}
+                          relationTitles={relationTitles}
                         />
                       </button>
                     ) : isEditing ? (
@@ -273,6 +281,7 @@ export function DatabaseRecordPanel({
                           columnType={col.column_type}
                           config={col.config}
                           value={value}
+                          relationTitles={relationTitles}
                         />
                       </button>
                     )}
@@ -308,7 +317,7 @@ export function DatabaseRecordPanel({
           Delete row
         </Button>
       </footer>
-      </aside>
+      </div>
     </div>
   );
 }

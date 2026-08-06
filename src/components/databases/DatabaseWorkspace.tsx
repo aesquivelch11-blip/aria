@@ -922,6 +922,7 @@ export function DatabaseWorkspace({
           row={activeRow}
           columns={columns}
           cells={cellsMap.get(activeRow.id) ?? []}
+          relationTitles={relationTitles}
           onUpdateRow={(patch) => handleUpdateRow(activeRow.id, patch)}
           onUpdateCell={(columnId, value) =>
             handleUpdateCell(activeRow.id, columnId, value)

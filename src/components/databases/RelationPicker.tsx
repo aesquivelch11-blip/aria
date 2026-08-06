@@ -52,6 +52,8 @@ export function RelationPicker({
   const [titles, setTitles] = useState<Map<string, string>>(new Map());
   const generation = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   // Resolve titles for selected refs that don't have one yet
   useEffect(() => {
@@ -75,6 +77,19 @@ export function RelationPicker({
     inputRef.current?.focus();
   }, []);
 
+  // Additions and removals already commit immediately, so an outside click
+  // only needs to close the picker; every add/select/relation editor in
+  // this table follows the same close-on-outside-click contract.
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        onCancel();
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [onCancel]);
+
   // Debounced search with stale-response protection
   useEffect(() => {
     if (!query.trim()) {
@@ -88,6 +103,7 @@ export function RelationPicker({
         setResults(
           all.filter(isTarget).filter((r) => targets.includes(r.entity_type)),
         );
+        setActiveIndex(-1);
       });
     }, 200);
     return () => clearTimeout(timer);
@@ -103,6 +119,7 @@ export function RelationPicker({
     onSubmit(encodeRelationRefs(next));
     setQuery("");
     setResults([]);
+    setActiveIndex(-1);
     generation.current++;
     inputRef.current?.focus();
   }
@@ -116,7 +133,10 @@ export function RelationPicker({
   const visibleResults = results.filter((r) => !selectedKeys.has(refKey(r)));
 
   return (
-    <div className="space-y-2 rounded-sm border border-accent bg-surface-elevated p-2">
+    <div
+      ref={rootRef}
+      className="space-y-2 rounded-sm border border-accent bg-surface-elevated p-2"
+    >
       <div className="flex flex-wrap gap-1">
         {selected.map((ref) => {
           const title = titles.get(refKey(ref));
@@ -142,13 +162,32 @@ export function RelationPicker({
         ref={inputRef}
         type="search"
         aria-label="Search linked items"
+        aria-expanded={visibleResults.length > 0}
+        aria-controls="relation-results"
+        aria-activedescendant={
+          activeIndex >= 0 ? `relation-result-${activeIndex}` : undefined
+        }
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") {
+          if (e.key === "ArrowDown" && visibleResults.length > 0) {
+            e.preventDefault();
+            setActiveIndex(
+              (i) => (i + 1) % visibleResults.length,
+            );
+          } else if (e.key === "ArrowUp" && visibleResults.length > 0) {
+            e.preventDefault();
+            setActiveIndex(
+              (i) => (i - 1 + visibleResults.length) % visibleResults.length,
+            );
+          } else if (e.key === "Enter" && activeIndex >= 0) {
+            e.preventDefault();
+            addRef(visibleResults[activeIndex]);
+          } else if (e.key === "Escape") {
             if (query) {
               setQuery("");
               setResults([]);
+              setActiveIndex(-1);
             } else {
               onCancel();
             }
@@ -158,14 +197,26 @@ export function RelationPicker({
         className="w-full rounded-sm border border-border bg-surface px-2 py-1 text-sm text-text outline-none focus:border-accent"
       />
       {visibleResults.length > 0 && (
-        <ul className="max-h-40 space-y-1 overflow-y-auto">
-          {visibleResults.map((result) => (
-            <li key={refKey(result)}>
+        <ul
+          id="relation-results"
+          role="listbox"
+          aria-label="Search results"
+          className="max-h-40 space-y-1 overflow-y-auto"
+        >
+          {visibleResults.map((result, i) => (
+            <li
+              key={refKey(result)}
+              id={`relation-result-${i}`}
+              role="option"
+              aria-selected={i === activeIndex}
+            >
               <button
                 type="button"
                 onClick={() => addRef(result)}
+                onMouseEnter={() => setActiveIndex(i)}
                 className={cn(
                   "w-full rounded-sm px-2 py-1 text-left text-sm text-text hover:bg-surface",
+                  i === activeIndex && "bg-surface",
                 )}
               >
                 {result.title}

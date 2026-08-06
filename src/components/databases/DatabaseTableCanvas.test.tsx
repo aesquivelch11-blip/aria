@@ -96,7 +96,6 @@ const props = {
   onRequestDeleteRow: vi.fn(),
   onRenameColumn: vi.fn(),
   onChangeType: vi.fn(),
-  onEditColumnConfig: vi.fn(),
   onMoveColumn: vi.fn(),
   onDeleteColumn: vi.fn(),
   onResizeColumn: vi.fn(),

@@ -156,4 +156,37 @@ describe("DatabaseRecordPanel", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
   });
+
+  it("renders relation chips with resolved titles", () => {
+    const relationColumn = {
+      id: 2,
+      database_id: 1,
+      name: "Linked",
+      column_type: "relation" as const,
+      config: "{}",
+      sort_order: 1,
+      created_at: "",
+    };
+    const relationCells = [
+      {
+        id: 2,
+        row_id: 1,
+        column_id: 2,
+        value: JSON.stringify([{ entity_type: "task", entity_id: 4 }]),
+      },
+    ];
+    render(
+      <DatabaseRecordPanel
+        row={row}
+        columns={[columns[0], relationColumn]}
+        cells={relationCells}
+        relationTitles={new Map([["task:4", "The Great Gatsby"]])}
+        onUpdateRow={vi.fn()}
+        onDuplicate={vi.fn()}
+        onDelete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("The Great Gatsby")).toBeVisible();
+  });
 });
