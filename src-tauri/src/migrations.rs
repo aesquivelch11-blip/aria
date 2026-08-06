@@ -782,5 +782,27 @@ pub fn get_migrations() -> Vec<Migration> {
                 FROM database_rows r;
             "#,
         },
+        Migration {
+            version: 20,
+            description: "index_database_names_in_search",
+            kind: MigrationKind::Up,
+            sql: "
+                CREATE TRIGGER IF NOT EXISTS databases_ai AFTER INSERT ON databases BEGIN
+                    INSERT INTO search_index(entity_type, entity_id, title, content)
+                    VALUES ('database', new.id, new.name, new.name);
+                END;
+                CREATE TRIGGER IF NOT EXISTS databases_ad AFTER DELETE ON databases BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'database' AND entity_id = old.id;
+                END;
+                CREATE TRIGGER IF NOT EXISTS databases_au AFTER UPDATE ON databases BEGIN
+                    DELETE FROM search_index WHERE entity_type = 'database' AND entity_id = old.id;
+                    INSERT INTO search_index(entity_type, entity_id, title, content)
+                    VALUES ('database', new.id, new.name, new.name);
+                END;
+
+                INSERT INTO search_index(entity_type, entity_id, title, content)
+                  SELECT 'database', id, name, name FROM databases;
+            ",
+        },
     ]
 }
