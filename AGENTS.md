@@ -40,3 +40,28 @@ rtk pip list            rtk pnpm install        rtk npm run <script>
 - For debugging, use raw command without rtk prefix
 - `rtk proxy <cmd>` runs command without filtering but tracks usage
 <!-- /headroom:rtk-instructions -->
+
+## Launching the Aria app (agent workflow)
+
+`hub start` spawns processes via raw `CreateProcessW`, not a shell — it
+cannot execute `npm`/`npm.cmd` directly on Windows (`.cmd` files aren't
+valid Win32 executables, error 193 "%1 is not a valid Win32 application").
+`cmd.exe /c npm run tauri dev` works but adds a shell hop and its readiness
+log lands too early (`Running BeforeDevCommand` fires before the Rust build
+even starts).
+
+**Use this instead** — invokes the Tauri CLI's real JS entry point with
+`node.exe` (a genuine binary), skipping npm/cmd entirely, cross-platform:
+
+```
+hub start name=aria-tauri application=node \
+  args=["node_modules/@tauri-apps/cli/tauri.js", "dev"] \
+  ready.log="Running `target" ready.timeout=240
+```
+
+- `ready.timeout=240`: cold Rust build can take 30–60s+; warm rebuilds are
+  near-instant.
+- The log line `Running \`target\debug\aria.exe\`` is the only reliable
+  signal the window actually opened — `VITE ... ready` and
+  `Running BeforeDevCommand` both fire before the app exists.
+- Stop with `hub stop name=aria-tauri`.
