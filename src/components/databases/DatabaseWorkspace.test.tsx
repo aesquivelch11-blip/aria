@@ -123,6 +123,25 @@ describe("DatabaseWorkspace", () => {
     expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("deletes a view only after explicit confirmation", async () => {
+    const user = userEvent.setup();
+    const { deleteView } = vi.mocked(
+      await import("../../db/repositories/databases"),
+    );
+    getViews.mockResolvedValue([
+      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+    ]);
+    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "View menu: Reading" }));
+    await user.click(screen.getByRole("menuitem", { name: /delete/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Delete view" }),
+    ).toBeVisible();
+    expect(deleteView).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteView).toHaveBeenCalledWith(2));
+  });
+
   it("shows an error and keeps the previous view when saving fails", async () => {
     const user = userEvent.setup();
     updateView.mockRejectedValue(new Error("write failed"));

@@ -43,16 +43,30 @@ describe("DatabaseViewTabs", () => {
     expect(screen.queryByRole("menuitem", { name: /delete/i })).not.toBeInTheDocument();
   });
 
-  it("user view menu exposes Delete", async () => {
+  it("confirms before deleting a user view", async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
     render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} />);
-    // User view should have delete option in its menu
-    // ponytail: the menu trigger is per-tab; test the presence of delete via role
     await user.click(screen.getByRole("button", { name: "View menu: Reading" }));
-    const deleteItem = screen.getByRole("menuitem", { name: /delete/i });
-    await user.click(deleteItem);
+    await user.click(screen.getByRole("menuitem", { name: /delete/i }));
+    // The dialog appears first; onDelete stays uncalled.
+    expect(await screen.findByRole("heading", { name: "Delete view" })).toBeVisible();
+    expect(onDelete).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith(userView);
+  });
+
+  it("cancels view deletion without calling onDelete", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    render(<DatabaseViewTabs views={[userView]} activeViewId={2} onSelect={vi.fn()} onCreate={vi.fn()} onRename={vi.fn()} onDuplicate={vi.fn()} onDelete={onDelete} onSetDefault={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "View menu: Reading" }));
+    await user.click(screen.getByRole("menuitem", { name: /delete/i }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("heading", { name: "Delete view" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows create form when New view is clicked", async () => {

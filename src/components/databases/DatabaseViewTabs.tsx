@@ -6,6 +6,7 @@ import type {
 } from "../../db/types";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { IconButton } from "../ui/IconButton";
 import { InlineForm } from "../ui/InlineForm";
 import { InputField, SelectInput, TextInput } from "../ui/InputField";
@@ -37,6 +38,7 @@ export function DatabaseViewTabs({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DatabaseView | null>(null);
   const tabRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
   // Close view menu on outside click or Escape
@@ -216,7 +218,7 @@ export function DatabaseViewTabs({
                           className="w-full px-3 py-1.5 text-left text-sm text-danger hover:bg-surface"
                           onClick={() => {
                             setMenuOpenId(null);
-                            void onDelete(view);
+                            setDeleteTarget(view);
                           }}
                         >
                           Delete
@@ -286,6 +288,20 @@ export function DatabaseViewTabs({
             )}
           </form>
         </InlineForm>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          open={true}
+          title="Delete view"
+          message={`Delete "${deleteTarget.name}"? This can't be undone.`}
+          confirmLabel="Delete"
+          onConfirm={() => {
+            void onDelete(deleteTarget);
+            setDeleteTarget(null);
+          }}
+          onCancel={() => setDeleteTarget(null)}
+        />
       )}
     </div>
   );
