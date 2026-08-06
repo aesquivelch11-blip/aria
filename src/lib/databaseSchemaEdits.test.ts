@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDeleteOption, isNumericColumnType, typeChangeKeepsValues, valueAfterOptionDelete } from "./databaseSchemaEdits";
+import { canDeleteOption, isNumericColumnType, typeChangeKeepsValues, valueAfterOptionDelete, valueAfterRatingMaxShrink } from "./databaseSchemaEdits";
 
 describe("typeChangeKeepsValues", () => {
   it("keeps values when the type is unchanged", () => {
@@ -59,5 +59,22 @@ describe("valueAfterOptionDelete", () => {
       JSON.stringify(["opt_b"]),
     );
     expect(valueAfterOptionDelete(null, "select", "opt_a")).toBeNull();
+  });
+});
+
+describe("valueAfterRatingMaxShrink", () => {
+  it("clears values above the new max", () => {
+    expect(valueAfterRatingMaxShrink("5", 3)).toBeNull();
+  });
+
+  it("keeps values at or below the new max", () => {
+    expect(valueAfterRatingMaxShrink("3", 3)).toBe("3");
+    expect(valueAfterRatingMaxShrink("1", 3)).toBe("1");
+  });
+
+  it("leaves empty or non-numeric values unchanged", () => {
+    expect(valueAfterRatingMaxShrink(null, 3)).toBeNull();
+    expect(valueAfterRatingMaxShrink("", 3)).toBe("");
+    expect(valueAfterRatingMaxShrink("abc", 3)).toBe("abc");
   });
 });

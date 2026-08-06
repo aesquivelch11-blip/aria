@@ -45,3 +45,14 @@ export function valueAfterOptionDelete(
   }
   return value;
 }
+
+// ADR-0005: shrinking rating max clears over-max values (never clamps).
+export function valueAfterRatingMaxShrink(
+  value: string | null,
+  newMax: number,
+): string | null {
+  if (value === null || value === "") return value;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value;
+  return n > newMax ? null : value;
+}
