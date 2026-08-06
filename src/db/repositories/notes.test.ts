@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { DatabaseClient } from "../index";
 
 vi.mock("../index", () => ({
   getDb: vi.fn(),
@@ -18,7 +19,10 @@ import {
 function mockDb() {
   const execute = vi.fn();
   const select = vi.fn();
-  vi.mocked(getDb).mockResolvedValue({ execute, select } as any);
+  vi.mocked(getDb).mockResolvedValue({
+    execute,
+    select,
+  } as unknown as DatabaseClient);
   return { execute, select };
 }
 

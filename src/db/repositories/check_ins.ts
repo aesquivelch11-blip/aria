@@ -7,7 +7,7 @@ export async function createCheckIn(input: CheckInInput): Promise<number> {
     "INSERT INTO check_ins (type, date, content_markdown) VALUES ($1, $2, $3)",
     [input.type, input.date, input.content_markdown],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getCheckInsByType(type: string): Promise<CheckIn[]> {

@@ -53,7 +53,7 @@ export async function createDailySystem(
       input.level_c,
     ],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getDailySystemById(

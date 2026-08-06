@@ -9,7 +9,7 @@ export async function createCheckpoint(
     "INSERT INTO checkpoint_goals (big_goal_id, title, description, sort_order) VALUES ($1, $2, $3, $4)",
     [input.big_goal_id, input.title, input.description, input.sort_order ?? 0],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getCheckpointById(

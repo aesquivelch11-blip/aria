@@ -37,7 +37,7 @@ export async function createBigGoal(input: BigGoalInput): Promise<number> {
       input.who_does_this_serve,
     ],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getBigGoalById(id: number): Promise<BigGoal | null> {

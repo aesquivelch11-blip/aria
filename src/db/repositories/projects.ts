@@ -7,7 +7,7 @@ export async function createProject(input: ProjectInput): Promise<number> {
     "INSERT INTO projects (name, description, goal_id) VALUES ($1, $2, $3)",
     [input.name, input.description, input.goal_id],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getProjectById(id: number): Promise<Project | null> {

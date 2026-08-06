@@ -7,7 +7,7 @@ export async function createMission(input: MissionInput): Promise<number> {
     "INSERT INTO missions (title, description, category) VALUES ($1, $2, $3)",
     [input.title, input.description, input.category],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getAllMissions(): Promise<Mission[]> {

@@ -7,7 +7,7 @@ export async function createAntiGoal(input: AntiGoalInput): Promise<number> {
     "INSERT INTO anti_goals (big_goal_id, title) VALUES ($1, $2)",
     [input.big_goal_id, input.title],
   );
-  return (result as any).lastInsertId;
+  return (result as { lastInsertId: number }).lastInsertId;
 }
 
 export async function getAntiGoalsByBigGoal(

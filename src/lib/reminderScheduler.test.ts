@@ -1,3 +1,4 @@
+import type { Task } from "../db/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../db/repositories/tasks", () => ({
@@ -24,7 +25,7 @@ describe("reminderScheduler", () => {
         id: 1,
         title: "No permission",
         reminder_at: "2026-07-13T10:00:00",
-      } as any,
+      } as unknown as Task,
     ]);
     vi.mocked(tasksRepo.claimDueReminder).mockResolvedValue(true);
     vi.mocked(notif.sendTaskReminder).mockResolvedValue("permission-denied");
@@ -43,8 +44,8 @@ describe("reminderScheduler", () => {
       {
         id: 1,
         title: "Call mom",
-        reminder_at: "2026-07-13T10:00:00" as any,
-      } as any,
+        reminder_at: "2026-07-13T10:00:00",
+      } as unknown as Task,
     ]);
     vi.mocked(tasksRepo.claimDueReminder).mockResolvedValue(true);
     vi.mocked(notif.sendTaskReminder).mockResolvedValue("sent");
@@ -64,8 +65,8 @@ describe("reminderScheduler", () => {
     const tasksRepo = await import("../db/repositories/tasks");
     const notif = await import("./notifications");
     vi.mocked(tasksRepo.getDueReminders).mockResolvedValue([
-      { id: 1, title: "Fails", reminder_at: "2026-07-13T10:00:00" } as any,
-      { id: 2, title: "Succeeds", reminder_at: "2026-07-13T11:00:00" } as any,
+      { id: 1, title: "Fails", reminder_at: "2026-07-13T10:00:00" } as unknown as Task,
+      { id: 2, title: "Succeeds", reminder_at: "2026-07-13T11:00:00" } as unknown as Task,
     ]);
     vi.mocked(tasksRepo.claimDueReminder).mockResolvedValue(true);
     vi.mocked(notif.sendTaskReminder)
@@ -95,7 +96,7 @@ describe("reminderScheduler", () => {
     const tasksRepo = await import("../db/repositories/tasks");
     const notif = await import("./notifications");
     vi.mocked(tasksRepo.getDueReminders).mockResolvedValue([
-      { id: 1, title: "Reminder", reminder_at: "2026-07-13T10:00:00" } as any,
+      { id: 1, title: "Reminder", reminder_at: "2026-07-13T10:00:00" } as unknown as Task,
     ]);
     vi.mocked(tasksRepo.claimDueReminder)
       .mockResolvedValueOnce(true)
