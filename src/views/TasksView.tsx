@@ -3,10 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { type FilterStatus, TaskFilter } from "../components/tasks/TaskFilter";
 import { TaskForm, type TaskFormData } from "../components/tasks/TaskForm";
-import { TaskList } from "../components/tasks/TaskList";
+import { TaskTable } from "../components/tasks/TaskTable";
 import { mergeReorderedTaskGroup } from "../components/tasks/taskOrdering";
 import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { InlineForm } from "../components/ui/InlineForm";
@@ -317,28 +316,15 @@ export function TasksView({
       )}
 
       <div key="data">
-        {groups.map((group) => (
-        <div
-          key={group.label}
-          className={group.label === "Overdue" ? "border-l-2 border-l-warning pl-3" : ""}
-        >
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h3 className="text-sm font-semibold text-text">{group.label}</h3>
-            <span className="text-xs text-text-tertiary">
-              {group.tasks.length} {group.tasks.length === 1 ? "task" : "tasks"}
-            </span>
-          </div>
-          <Card>
-            <TaskList
-              tasks={group.tasks}
-              onToggleComplete={handleToggleComplete}
-              onClick={handleTaskClick}
-              onReorder={handleReorder}
-              pendingTaskIds={pendingTaskIds}
-            />
-          </Card>
-        </div>
-      ))}
+        <TaskTable
+          groups={groups}
+          projects={projects}
+          goals={goals}
+          onToggleComplete={handleToggleComplete}
+          onClick={handleTaskClick}
+          onReorder={handleReorder}
+          pendingTaskIds={pendingTaskIds}
+        />
       </div>
     </PageContainer>
   );

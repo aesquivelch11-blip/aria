@@ -27,25 +27,29 @@ vi.mock("../db/repositories/big_goals", () => ({
   getAllBigGoals: vi.fn().mockResolvedValue([]),
 }));
 import { TaskItem } from "../components/tasks/TaskItem";
-import type { TaskListProps } from "../components/tasks/TaskList";
+import type { TaskTableProps } from "../components/tasks/TaskTable";
 
-vi.mock("../components/tasks/TaskList", () => ({
-  TaskList: ({ tasks, onToggleComplete, onClick, onReorder }: TaskListProps) => (
+vi.mock("../components/tasks/TaskTable", () => ({
+  TaskTable: ({ groups, onToggleComplete, onClick, onReorder }: TaskTableProps) => (
     <div>
-      <button
-        type="button"
-        aria-label={`Reverse group: ${tasks.map((task) => task.title).join(", ")}`}
-        onClick={() => onReorder([...tasks].reverse())}
-      >
-        Reverse group
-      </button>
-      {tasks.map((task) => (
-        <TaskItem
-          key={task.id}
-          task={task}
-          onToggleComplete={onToggleComplete}
-          onClick={onClick}
-        />
+      {groups.map((group) => (
+        <div key={group.label}>
+          <button
+            type="button"
+            aria-label={`Reverse group: ${group.tasks.map((task) => task.title).join(", ")}`}
+            onClick={() => onReorder([...group.tasks].reverse())}
+          >
+            Reverse group
+          </button>
+          {group.tasks.map((task) => (
+            <TaskItem
+              key={task.id}
+              task={task}
+              onToggleComplete={onToggleComplete}
+              onClick={onClick}
+            />
+          ))}
+        </div>
       ))}
     </div>
   ),
@@ -413,17 +417,5 @@ describe("TasksView grouped reordering", () => {
       "Task order couldn't be saved. Reload and try again.",
     );
     await waitFor(() => expect(tasksRepo.getAllTasks).toHaveBeenCalledTimes(2));
-  });
-
-  it("renders task groups as sentence-case headings with a useful count", async () => {
-    vi.mocked(tasksRepo.getAllTasks).mockResolvedValue([
-      orderedTask(1, "Someday task", null, 0),
-    ]);
-    render(<TasksView />);
-
-    const heading = await screen.findByRole("heading", { name: "Someday" });
-    expect(heading).toHaveClass("text-sm", "font-semibold", "text-text");
-    expect(heading).not.toHaveClass("uppercase", "tracking-wide");
-    expect(screen.getByText("1 task")).toBeInTheDocument();
   });
 });
