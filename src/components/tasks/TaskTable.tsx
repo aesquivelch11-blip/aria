@@ -225,6 +225,25 @@ export function TaskTable({
     };
   }, []);
 
+  // Market convention: hover cards dismiss on scroll/resize instead of
+  // floating over stale coordinates. Capture-phase scroll catches any nested
+  // scroller (scroll does not bubble).
+  useEffect(() => {
+    if (!preview) return;
+    const dismiss = () => {
+      if (openTimerRef.current !== null) window.clearTimeout(openTimerRef.current);
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      previewIdRef.current = null;
+      setPreview(null);
+    };
+    window.addEventListener("scroll", dismiss, { capture: true, passive: true });
+    window.addEventListener("resize", dismiss);
+    return () => {
+      window.removeEventListener("scroll", dismiss, { capture: true });
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [preview]);
+
   const handlePreviewIntent = (task: Task, row: HTMLTableRowElement) => {
     if (dragging) return;
     if (previewIdRef.current === task.id) return;

@@ -179,6 +179,19 @@ describe("TaskTable", () => {
     expect(preview).not.toHaveTextContent("Write accessibility plan");
   });
 
+  it("dismisses the preview on scroll instead of floating over stale coordinates", () => {
+    renderTable();
+
+    fireEvent.pointerOver(screen.getByTestId("task-row-7"));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByTestId("task-row-preview")).toBeInTheDocument();
+
+    fireEvent.scroll(window);
+    expect(screen.queryByTestId("task-row-preview")).not.toBeInTheDocument();
+  });
+
   it("renders preview metadata for project, goal, recurrence and tags", () => {
     renderTable([
       {
