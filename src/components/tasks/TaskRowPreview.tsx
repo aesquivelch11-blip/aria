@@ -87,13 +87,21 @@ export function TaskRowPreview({
     ? Math.max(8, anchorRect.top - ESTIMATED_PREVIEW_HEIGHT - 6)
     : anchorRect.bottom + 6;
 
+  const popoverStyle: React.CSSProperties & { "--popover-shift": string } = {
+    left,
+    top,
+    width: PREVIEW_WIDTH,
+    transformOrigin: openUp ? "bottom center" : "top center",
+    "--popover-shift": openUp ? "4px" : "-4px",
+  };
+
   return createPortal(
     <div
       role="tooltip"
       aria-hidden="true"
       data-testid="task-row-preview"
-      className="motion-fade-in pointer-events-none fixed z-50 overflow-hidden rounded-card border border-border bg-surface-elevated shadow-lift"
-      style={{ left, top, width: PREVIEW_WIDTH }}
+      className="motion-popover-enter pointer-events-none fixed z-50 overflow-hidden rounded-card border border-border bg-surface-elevated shadow-lift"
+      style={popoverStyle}
     >
       <div className="flex items-start justify-between gap-3 p-3 pb-2">
         <span className="text-sm font-semibold text-text">{task.title}</span>

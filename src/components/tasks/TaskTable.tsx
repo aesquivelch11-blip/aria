@@ -92,6 +92,11 @@ function SortableTaskRow({
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useSortable({ id: task.id });
   const done = task.completed === 1;
+  const wasCompletedRef = useRef(done);
+  const justCompleted = done && !wasCompletedRef.current;
+  useEffect(() => {
+    wasCompletedRef.current = done;
+  });
   const due = dueLabel(task);
   const tags = parseTags(task.tags);
 
@@ -145,10 +150,16 @@ function SortableTaskRow({
               done
                 ? "border-accent bg-accent text-accent-foreground"
                 : "border-border hover:border-accent",
+              justCompleted && "motion-task-check-ripple",
             )}
           >
             {done && (
-              <Check aria-hidden="true" size={12} strokeWidth={3} />
+              <Check
+                aria-hidden="true"
+                size={12}
+                strokeWidth={3}
+                className="motion-task-check-enter"
+              />
             )}
           </span>
         </button>

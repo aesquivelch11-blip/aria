@@ -445,6 +445,21 @@ textarea:focus-visible,
     var(--motion-ease-emphasized) both;
 }
 
+/* Hover previews materialize from their trigger edge (origin + shift are set
+   inline by the preview, which flips above/below the row). No exit animation:
+   hover dismissal is high-frequency and should feel instant. */
+.motion-popover-enter {
+  animation: aria-popover-enter var(--motion-duration-fast)
+    var(--motion-ease-standard) backwards;
+}
+
+@keyframes aria-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--popover-shift, -4px));
+  }
+}
+
 /* Retained for scripts/check-motion-contract.mjs. No longer applied to any
    live element — rituals/onboarding now inherit the route wrapper's
    .motion-route-enter (180ms) entrance. Do not delete. */
@@ -528,6 +543,7 @@ textarea:focus-visible,
   .motion-note-editor-enter,
   .motion-disclosure-enter,
   .motion-task-check-enter,
+  .motion-popover-enter,
   .motion-view-enter,
   .motion-route-enter,
   .motion-icon-swap {

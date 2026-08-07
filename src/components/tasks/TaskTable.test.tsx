@@ -125,6 +125,38 @@ describe("TaskTable", () => {
     expect(onToggleComplete).toHaveBeenCalledWith(7);
   });
 
+  it("ripples only when a task transitions to completed", () => {
+    const { rerender } = render(
+      <TaskTable
+        groups={[{ label: "Today", tasks: [baseTask] }]}
+        projects={[]}
+        goals={[]}
+        onToggleComplete={vi.fn()}
+        onClick={vi.fn()}
+        onReorder={vi.fn()}
+      />,
+    );
+
+    const pending = screen.getByRole("button", { name: "Mark as done" });
+    expect(pending.querySelector("span")).not.toHaveClass(
+      "motion-task-check-ripple",
+    );
+
+    rerender(
+      <TaskTable
+        groups={[{ label: "Today", tasks: [{ ...baseTask, completed: 1 }] }]}
+        projects={[]}
+        goals={[]}
+        onToggleComplete={vi.fn()}
+        onClick={vi.fn()}
+        onReorder={vi.fn()}
+      />,
+    );
+
+    const done = screen.getByRole("button", { name: "Mark as not done" });
+    expect(done.querySelector("span")).toHaveClass("motion-task-check-ripple");
+  });
+
   it("shows a preview after hovering a row and closes it on leave", () => {
     renderTable();
 
