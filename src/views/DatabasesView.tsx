@@ -17,6 +17,17 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Database, MoreHorizontal, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { DatabaseForm } from "../components/databases/DatabaseForm";
+import { DatabaseWorkspace } from "../components/databases/DatabaseWorkspace";
+import { getIconComponent } from "../components/databases/IconPicker";
+import { PageContainer } from "../components/layout/PageContainer";
+import { PageHeader } from "../components/layout/PageContainer";
+import { Button } from "../components/ui/Button";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { EmptyState } from "../components/ui/EmptyState";
+import { IconButton } from "../components/ui/IconButton";
+import { InteractiveCard } from "../components/ui/InteractiveCard";
+import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import {
   createDatabase,
   deleteDatabase,
@@ -27,17 +38,6 @@ import {
   updateDatabase,
 } from "../db/repositories/databases";
 import type { Database as DatabaseType } from "../db/types";
-import { DatabaseForm } from "../components/databases/DatabaseForm";
-import { getIconComponent } from "../components/databases/IconPicker";
-import { DatabaseWorkspace } from "../components/databases/DatabaseWorkspace";
-import { PageContainer } from "../components/layout/PageContainer";
-import { PageHeader } from "../components/layout/PageContainer";
-import { Button } from "../components/ui/Button";
-import { ConfirmDialog } from "../components/ui/ConfirmDialog";
-import { EmptyState } from "../components/ui/EmptyState";
-import { IconButton } from "../components/ui/IconButton";
-import { InteractiveCard } from "../components/ui/InteractiveCard";
-import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { cn } from "../lib/utils";
 
 type DatabaseListItem = DatabaseType & {
@@ -114,10 +114,8 @@ function SortableDatabaseCard({
             {db.name}
           </h3>
           <p className="mt-1 text-sm text-text-secondary">
-            {db.row_count}{" "}
-            {db.row_count === 1 ? "row" : "rows"} ·{" "}
-            {db.column_count}{" "}
-            {db.column_count === 1 ? "column" : "columns"}
+            {db.row_count} {db.row_count === 1 ? "row" : "rows"} ·{" "}
+            {db.column_count} {db.column_count === 1 ? "column" : "columns"}
           </p>
         </div>
         <time
@@ -131,11 +129,7 @@ function SortableDatabaseCard({
         <IconButton
           label={`Actions for ${db.name}`}
           icon={
-            <MoreHorizontal
-              size={16}
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
+            <MoreHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
           }
           size="sm"
           variant="ghost"
@@ -147,7 +141,11 @@ function SortableDatabaseCard({
           }}
         />
         {menuOpen && (
-          <div role="menu" data-menu className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+          <div
+            role="menu"
+            data-menu
+            className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift"
+          >
             <button
               type="button"
               className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
@@ -196,7 +194,9 @@ export function DatabasesView({
   const [editingDb, setEditingDb] = useState<DatabaseListItem | null>(null);
   const [deletingDb, setDeletingDb] = useState<DatabaseListItem | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
-  const [selectedDatabaseId, setSelectedDatabaseId] = useState<number | null>(null);
+  const [selectedDatabaseId, setSelectedDatabaseId] = useState<number | null>(
+    null,
+  );
   const [rowLinkError, setRowLinkError] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -256,7 +256,9 @@ export function DatabasesView({
       setShowCreate(false);
       await loadDatabases();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create database");
+      setError(
+        err instanceof Error ? err.message : "Failed to create database",
+      );
       setShowCreate(false);
     }
   }
@@ -269,7 +271,9 @@ export function DatabasesView({
       setEditingDb(null);
       await loadDatabases();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update database");
+      setError(
+        err instanceof Error ? err.message : "Failed to update database",
+      );
       setEditingDb(null);
     } finally {
       setBusy(false);
@@ -284,7 +288,9 @@ export function DatabasesView({
       setDeletingDb(null);
       await loadDatabases();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete database");
+      setError(
+        err instanceof Error ? err.message : "Failed to delete database",
+      );
       setDeletingDb(null);
     } finally {
       setBusy(false);
@@ -297,7 +303,9 @@ export function DatabasesView({
       await duplicateDatabase(id);
       await loadDatabases();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to duplicate database");
+      setError(
+        err instanceof Error ? err.message : "Failed to duplicate database",
+      );
     }
   }
 
@@ -344,7 +352,7 @@ export function DatabasesView({
 
   if (selectedDatabaseId !== null) {
     return (
-      <PageContainer width="wide">
+      <PageContainer width="wide" className="flex h-full min-h-0 flex-col">
         <DatabaseWorkspace
           databaseId={selectedDatabaseId}
           onBack={() => setSelectedDatabaseId(null)}

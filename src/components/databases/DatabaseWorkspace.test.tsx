@@ -1,24 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { DatabaseViewConfig } from "../../db/types";
-import type { Active, DragEndEvent, Over } from "@dnd-kit/core";
 import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DatabaseViewConfig } from "../../db/types";
 import { DatabaseWorkspace } from "./DatabaseWorkspace";
-
-let capturedOnDragEnd: ((event: DragEndEvent) => void) | null = null;
 
 vi.mock("@dnd-kit/core", () => ({
   closestCenter: vi.fn(),
-  useSensor: vi.fn((sensor: unknown, options: unknown) => ({ sensor, options })),
+  useSensor: vi.fn((sensor: unknown, options: unknown) => ({
+    sensor,
+    options,
+  })),
   useSensors: vi.fn((...sensors: unknown[]) => sensors),
   PointerSensor: vi.fn(),
   KeyboardSensor: vi.fn(),
   useDroppable: vi.fn(() => ({ isOver: false, setNodeRef: vi.fn() })),
-  DndContext: (props: { children: ReactNode; onDragEnd?: (e: DragEndEvent) => void }) => {
-    capturedOnDragEnd = props.onDragEnd ?? null;
-    return <>{props.children}</>;
-  },
+  DndContext: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock("@dnd-kit/sortable", () => ({
   SortableContext: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -42,6 +39,42 @@ vi.mock("@dnd-kit/sortable", () => ({
 }));
 vi.mock("@dnd-kit/utilities", () => ({
   CSS: { Transform: { toString: vi.fn(() => "") } },
+}));
+
+// The table canvas is an AG Grid wrapper; jsdom cannot drive AG Grid's own
+// interactions (single-click editing, drag), so the workspace tests stub the
+// grid component and fire its seam events through the captured props. The
+// canvas's own rendering and behaviors are covered in
+// DatabaseTableCanvas.test.tsx with the real grid.
+interface FakeGridEvent {
+  data: { row: { id: number } };
+  column: { getColId: () => string };
+  newValue: string | null;
+}
+interface FakeRowDragEndEvent {
+  api: {
+    forEachNode: (
+      callback: (node: { data: { row: { id: number } } }) => void,
+    ) => void;
+  };
+}
+interface GridProps {
+  onCellValueChanged?: (event: FakeGridEvent) => void;
+  onRowDragEnd?: (event: FakeRowDragEndEvent) => void;
+  context?: {
+    onUpdateRowTitle?: (rowId: number, title: string) => void;
+    relationTitles?: Map<string, string>;
+    onChangeType?: (column: unknown) => void;
+    onEditColumnConfig?: (column: unknown) => void;
+  };
+}
+let capturedGridProps: GridProps | null = null;
+
+vi.mock("@ag-grid-community/react", () => ({
+  AgGridReact: (props: GridProps) => {
+    capturedGridProps = props;
+    return <div data-testid="grid-stub" />;
+  },
 }));
 
 vi.mock("../../db/repositories/databases", () => ({
@@ -89,14 +122,62 @@ const { getSearchResultsForRefs } = vi.mocked(
   await import("../../db/repositories/search"),
 );
 
-const db = { id: 1, name: "Books", icon: "Book", sort_order: 0, created_at: "2026-07-30T00:00:00Z", updated_at: "2026-07-30T00:00:00Z" };
-const columns = [{ id: 1, database_id: 1, name: "Status", column_type: "select" as const, config: JSON.stringify({ options: [{ id: "reading", label: "Reading", color: "sage" }] }), sort_order: 0, created_at: "2026-07-30T00:00:00Z" }];
-const views = [{ id: 1, database_id: 1, name: "All items", view_type: "table" as const, config: JSON.stringify({ visibleColumnIds: [1], sort: [], filters: [], groupByColumnId: null }), is_system: 1 as const, is_default: 1 as const, sort_order: 0, created_at: "2026-07-30T00:00:00Z", updated_at: "2026-07-30T00:00:00Z" }];
-const rows = [{ id: 1, database_id: 1, title: "Alpha", body: "", sort_order: 0, created_at: "2026-07-30T00:00:00Z", updated_at: "2026-07-30T00:00:00Z" }];
+const db = {
+  id: 1,
+  name: "Books",
+  icon: "Book",
+  sort_order: 0,
+  created_at: "2026-07-30T00:00:00Z",
+  updated_at: "2026-07-30T00:00:00Z",
+};
+const columns = [
+  {
+    id: 1,
+    database_id: 1,
+    name: "Status",
+    column_type: "select" as const,
+    config: JSON.stringify({
+      options: [{ id: "reading", label: "Reading", color: "sage" }],
+    }),
+    sort_order: 0,
+    created_at: "2026-07-30T00:00:00Z",
+  },
+];
+const views = [
+  {
+    id: 1,
+    database_id: 1,
+    name: "All items",
+    view_type: "table" as const,
+    config: JSON.stringify({
+      visibleColumnIds: [1],
+      sort: [],
+      filters: [],
+      groupByColumnId: null,
+    }),
+    is_system: 1 as const,
+    is_default: 1 as const,
+    sort_order: 0,
+    created_at: "2026-07-30T00:00:00Z",
+    updated_at: "2026-07-30T00:00:00Z",
+  },
+];
+const rows = [
+  {
+    id: 1,
+    database_id: 1,
+    title: "Alpha",
+    body: "",
+    sort_order: 0,
+    created_at: "2026-07-30T00:00:00Z",
+    updated_at: "2026-07-30T00:00:00Z",
+  },
+];
 const cellsMap = new Map();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  capturedGridProps = null;
   getDatabase.mockResolvedValue(db);
   getColumns.mockResolvedValue(columns);
   getViews.mockResolvedValue(views);
@@ -119,28 +200,53 @@ describe("DatabaseWorkspace", () => {
     createView.mockResolvedValue(2);
     getViews.mockResolvedValueOnce(views).mockResolvedValueOnce([
       ...views,
-      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Reading",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: "New view" }));
     await user.type(screen.getByLabelText("View name"), "Reading");
     await user.click(screen.getByRole("button", { name: "Create view" }));
-    expect(createView).toHaveBeenCalledWith(expect.objectContaining({ database_id: 1, name: "Reading" }));
-    expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute("aria-selected", "true");
-    await waitFor(() =>
-      expect(setLastActiveViewId).toHaveBeenCalledWith(1, 2),
+    expect(createView).toHaveBeenCalledWith(
+      expect.objectContaining({ database_id: 1, name: "Reading" }),
     );
+    expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await waitFor(() => expect(setLastActiveViewId).toHaveBeenCalledWith(1, 2));
   });
 
   it("creates a board view without a group when only multi_select columns exist", async () => {
     const user = userEvent.setup();
     createView.mockResolvedValue(2);
     getColumns.mockResolvedValue([
-      { id: 2, database_id: 1, name: "Tags", column_type: "multi_select" as const, config: "{}", sort_order: 1, created_at: "2026-07-30T00:00:00Z" },
+      {
+        id: 2,
+        database_id: 1,
+        name: "Tags",
+        column_type: "multi_select" as const,
+        config: "{}",
+        sort_order: 1,
+        created_at: "2026-07-30T00:00:00Z",
+      },
     ]);
     getViews.mockResolvedValueOnce(views).mockResolvedValueOnce([
       ...views,
-      { ...views[0], id: 2, name: "Board", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Board",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: "New view" }));
@@ -170,10 +276,19 @@ describe("DatabaseWorkspace", () => {
       await import("../../db/repositories/databases"),
     );
     getViews.mockResolvedValue([
-      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Reading",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "View menu: Reading" }));
+    await user.click(
+      await screen.findByRole("button", { name: "View menu: Reading" }),
+    );
     await user.click(screen.getByRole("menuitem", { name: /delete/i }));
     expect(
       await screen.findByRole("heading", { name: "Delete view" }),
@@ -187,7 +302,15 @@ describe("DatabaseWorkspace", () => {
     const user = userEvent.setup();
     getColumns.mockResolvedValue([
       ...columns,
-      { id: 2, database_id: 1, name: "Tags", column_type: "multi_select" as const, config: "{}", sort_order: 1, created_at: "2026-07-30T00:00:00Z" },
+      {
+        id: 2,
+        database_id: 1,
+        name: "Tags",
+        column_type: "multi_select" as const,
+        config: "{}",
+        sort_order: 1,
+        created_at: "2026-07-30T00:00:00Z",
+      },
     ]);
     getViews.mockResolvedValue([
       {
@@ -201,7 +324,9 @@ describe("DatabaseWorkspace", () => {
       },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "View menu: All items" }));
+    await user.click(
+      await screen.findByRole("button", { name: "View menu: All items" }),
+    );
     await user.click(screen.getByRole("menuitem", { name: "Change to board" }));
     await waitFor(() =>
       expect(updateView).toHaveBeenCalledWith(1, {
@@ -231,7 +356,9 @@ describe("DatabaseWorkspace", () => {
       },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    await user.click(await screen.findByRole("button", { name: "View menu: All items" }));
+    await user.click(
+      await screen.findByRole("button", { name: "View menu: All items" }),
+    );
     await user.click(screen.getByRole("menuitem", { name: "Change to board" }));
     await waitFor(() =>
       expect(updateView).toHaveBeenCalledWith(1, {
@@ -250,7 +377,14 @@ describe("DatabaseWorkspace", () => {
   it("restores the remembered view on load", async () => {
     getViews.mockResolvedValue([
       views[0],
-      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Reading",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     getLastActiveViewId.mockResolvedValue(2);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
@@ -263,17 +397,23 @@ describe("DatabaseWorkspace", () => {
   it("falls back to the default view when the remembered view is gone", async () => {
     getLastActiveViewId.mockResolvedValue(99);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    expect(await screen.findByRole("tab", { name: "All items" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      await screen.findByRole("tab", { name: "All items" }),
+    ).toHaveAttribute("aria-selected", "true");
   });
 
   it("remembers the active view when the user switches", async () => {
     const user = userEvent.setup();
     getViews.mockResolvedValue([
       views[0],
-      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Reading",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
     await user.click(await screen.findByRole("tab", { name: "Reading" }));
@@ -284,7 +424,14 @@ describe("DatabaseWorkspace", () => {
     const user = userEvent.setup();
     getViews.mockResolvedValue([
       views[0],
-      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Reading",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
     const search = await screen.findByLabelText("Search this database");
@@ -297,10 +444,19 @@ describe("DatabaseWorkspace", () => {
   it("opens a deep-linked row while the remembered view stays active", async () => {
     getViews.mockResolvedValue([
       views[0],
-      { ...views[0], id: 2, name: "Reading", is_system: 0, is_default: 0, sort_order: 1 },
+      {
+        ...views[0],
+        id: 2,
+        name: "Reading",
+        is_system: 0,
+        is_default: 0,
+        sort_order: 1,
+      },
     ]);
     getLastActiveViewId.mockResolvedValue(2);
-    render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} initialRowId={1} />);
+    render(
+      <DatabaseWorkspace databaseId={1} onBack={vi.fn()} initialRowId={1} />,
+    );
     expect(await screen.findByRole("tab", { name: "Reading" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -317,7 +473,9 @@ describe("DatabaseWorkspace", () => {
     // The Sort popover should be visible; find a sort property select and change it
     const sortSelect = screen.getByLabelText("Sort column");
     await user.selectOptions(sortSelect, "1");
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("write failed"));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("write failed"),
+    );
   });
 
   it("shows a no-results state and clears saved filters", async () => {
@@ -334,9 +492,9 @@ describe("DatabaseWorkspace", () => {
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
     expect(await screen.findByText("No rows match this view")).toBeVisible();
-    await userEvent.setup().click(
-      screen.getByRole("button", { name: "Clear filters" }),
-    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Clear filters" }));
     expect(updateView).toHaveBeenCalledWith(1, {
       config: JSON.stringify({
         visibleColumnIds: [1],
@@ -379,7 +537,7 @@ describe("DatabaseWorkspace", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("renders relation cells with human titles from the search index", async () => {
+  it("passes relation titles from the search index into the canvas", async () => {
     const relationColumn = {
       ...columns[0],
       name: "Related",
@@ -403,10 +561,22 @@ describe("DatabaseWorkspace", () => {
       ]),
     );
     getSearchResultsForRefs.mockResolvedValue([
-      { entity_type: "task", entity_id: 4, title: "The Great Gatsby", snippet: "" },
+      {
+        entity_type: "task",
+        entity_id: 4,
+        title: "The Great Gatsby",
+        snippet: "",
+      },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    expect(await screen.findByText("The Great Gatsby")).toBeVisible();
+    await screen.findByRole("button", { name: "New row" });
+    // The canvas receives the resolved titles through its context; the cell
+    // rendering of those titles is covered in DatabaseTableCanvas.test.tsx.
+    await waitFor(() =>
+      expect(capturedGridProps?.context?.relationTitles?.get("task:4")).toBe(
+        "The Great Gatsby",
+      ),
+    );
   });
 
   it("surfaces a mutation error when adding a row fails and clears it on success", async () => {
@@ -434,17 +604,19 @@ describe("DatabaseWorkspace", () => {
     upsertCell.mockResolvedValue(undefined);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Edit Status for Alpha" }),
-    );
-    await user.selectOptions(screen.getByRole("combobox"), "reading");
+    // Commit a cell value through the grid seam (the canvas translates the
+    // grid event; the workspace runs the optimistic save path).
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.onCellValueChanged?.({
+      data: { row: { id: 1 } },
+      column: { getColId: () => "1" },
+      newValue: "reading",
+    });
 
     const undo = await screen.findByRole("button", { name: "Undo cell edit" });
     expect(undo).toBeVisible();
     await user.click(undo);
-    await waitFor(() =>
-      expect(upsertCell).toHaveBeenCalledWith(1, 1, null),
-    );
+    await waitFor(() => expect(upsertCell).toHaveBeenCalledWith(1, 1, null));
     expect(
       screen.queryByRole("button", { name: "Undo cell edit" }),
     ).not.toBeInTheDocument();
@@ -460,14 +632,14 @@ describe("DatabaseWorkspace", () => {
 
     const search = await screen.findByLabelText("Search this database");
     await user.type(search, "Alpha");
-    expect(screen.getByRole("button", { name: "Open Alpha" })).toBeVisible();
+    expect(search).toHaveValue("Alpha");
 
     await user.click(screen.getByRole("button", { name: "New row" }));
     expect(screen.getByLabelText("Search this database")).toHaveValue("Alpha");
-    expect(screen.getByRole("button", { name: "Open Alpha" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "New row" })).toBeVisible();
   });
 
-  it("clears a stale per-cell error after undo restores the value", async () => {
+  it("clears the save-error banner after undo restores the value", async () => {
     const user = userEvent.setup();
     const { upsertCell, getCellsForRows } = vi.mocked(
       await import("../../db/repositories/databases"),
@@ -483,26 +655,26 @@ describe("DatabaseWorkspace", () => {
       .mockResolvedValue(new Map());
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
+    const commit = () =>
+      capturedGridProps?.onCellValueChanged?.({
+        data: { row: { id: 1 } },
+        column: { getColId: () => "1" },
+        newValue: "reading",
+      });
+
     // 1. Successful save seeds lastCellEdit (undo becomes available).
-    await user.click(
-      await screen.findByRole("button", { name: "Edit Status for Alpha" }),
-    );
-    await user.selectOptions(screen.getByRole("combobox"), "reading");
+    await screen.findByRole("button", { name: "New row" });
+    commit();
     expect(
       await screen.findByRole("button", { name: "Undo cell edit" }),
     ).toBeVisible();
 
-    // 2. A failed save shows the per-cell error (plus the banner).
-    await user.click(
-      screen.getByRole("button", { name: "Edit Status for Alpha" }),
-    );
-    await user.selectOptions(screen.getByRole("combobox"), "reading");
-    expect(
-      await screen.findByText("Could not save this value. Try again."),
-    ).toBeVisible();
+    // 2. A failed save shows the banner.
+    commit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
 
-    // 3. Undo restores the value; both the banner and the stale per-cell
-    // error must clear.
+    // 3. Undo restores the value; the banner clears. (Per-Cell save errors
+    // land with the canvas editors and are covered in their ticket.)
     await user.click(screen.getByRole("button", { name: "Undo cell edit" }));
     await waitFor(() =>
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
@@ -519,9 +691,7 @@ describe("DatabaseWorkspace", () => {
 
     await user.click(await screen.findByRole("button", { name: "Columns" }));
     await user.click(screen.getByRole("button", { name: "Add column" }));
-    expect(
-      screen.getByText("Free-form text or a URL."),
-    ).toBeVisible();
+    expect(screen.getByText("Free-form text or a URL.")).toBeVisible();
     await user.selectOptions(screen.getByLabelText("Type"), "select");
     expect(
       screen.getByText("One choice from a list you define."),
@@ -641,18 +811,16 @@ describe("DatabaseWorkspace", () => {
   });
 
   it("renames a row from the table title cell", async () => {
-    const user = userEvent.setup();
     const { updateRow } = vi.mocked(
       await import("../../db/repositories/databases"),
     );
     updateRow.mockResolvedValue(undefined);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    await user.click(
-      await screen.findByRole("button", { name: "Rename row: Alpha" }),
-    );
-    await user.clear(screen.getByLabelText("Title of Alpha"));
-    await user.type(screen.getByLabelText("Title of Alpha"), "Beta");
-    await user.keyboard("{Enter}");
+    // The title cell's rename control lives in the canvas (covered by its
+    // own suite); here the workspace contract is that the canvas's context
+    // callback commits through the Row update path.
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onUpdateRowTitle?.(1, "Beta");
     await waitFor(() =>
       expect(updateRow).toHaveBeenCalledWith(1, { title: "Beta" }),
     );
@@ -669,14 +837,18 @@ describe("DatabaseWorkspace", () => {
     ];
     getRows.mockResolvedValue(twoRows);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeVisible();
-    capturedOnDragEnd?.({
-      active: { id: "row-1" },
-      over: { id: "row-2" },
-    } as DragEndEvent);
-    await waitFor(() =>
-      expect(reorderRows).toHaveBeenCalledWith(1, [2, 1]),
-    );
+    await screen.findByRole("button", { name: "New row" });
+    // A row drag ended with the grid's new Row order (canvas translates the
+    // grid event into ordered ids; the workspace persists Manual row order).
+    capturedGridProps?.onRowDragEnd?.({
+      api: {
+        forEachNode: (cb) => {
+          cb({ data: { row: { id: 2 } } });
+          cb({ data: { row: { id: 1 } } });
+        },
+      },
+    });
+    await waitFor(() => expect(reorderRows).toHaveBeenCalledWith(1, [2, 1]));
   });
 
   it("does not persist a row drag while a filter is active", async () => {
@@ -697,17 +869,23 @@ describe("DatabaseWorkspace", () => {
         config: JSON.stringify({
           visibleColumnIds: [1],
           sort: [],
-          filters: [{ columnId: "title", operator: "is_not_empty", value: null }],
+          filters: [
+            { columnId: "title", operator: "is_not_empty", value: null },
+          ],
           groupByColumnId: null,
         }),
       },
     ]);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeVisible();
-    capturedOnDragEnd?.({
-      active: { id: "row-1" },
-      over: { id: "row-2" },
-    } as DragEndEvent);
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.onRowDragEnd?.({
+      api: {
+        forEachNode: (cb) => {
+          cb({ data: { row: { id: 2 } } });
+          cb({ data: { row: { id: 1 } } });
+        },
+      },
+    });
     await waitFor(() => expect(reorderRows).not.toHaveBeenCalled());
   });
 
@@ -723,14 +901,18 @@ describe("DatabaseWorkspace", () => {
     ];
     getRows.mockResolvedValue(twoRows);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    expect(await screen.findByRole("button", { name: "Open Alpha" })).toBeVisible();
+    await screen.findByRole("button", { name: "New row" });
     // "A" keeps both rows visible so the drag would succeed without the gate.
     await user.type(screen.getByLabelText("Search this database"), "A");
-    expect(screen.getByRole("button", { name: "Open Beta" })).toBeVisible();
-    capturedOnDragEnd?.({
-      active: { id: "row-1" },
-      over: { id: "row-2" },
-    } as DragEndEvent);
+    expect(screen.getByLabelText("Search this database")).toHaveValue("A");
+    capturedGridProps?.onRowDragEnd?.({
+      api: {
+        forEachNode: (cb) => {
+          cb({ data: { row: { id: 2 } } });
+          cb({ data: { row: { id: 1 } } });
+        },
+      },
+    });
     await waitFor(() => expect(reorderRows).not.toHaveBeenCalled());
   });
 
@@ -769,17 +951,16 @@ describe("DatabaseWorkspace", () => {
     updateColumn.mockResolvedValue(undefined);
     deleteCellsForColumn.mockResolvedValue(undefined);
     getCellsForRows.mockResolvedValue(
-      new Map([
-        [1, [{ id: 9, row_id: 1, column_id: 1, value: "reading" }]],
-      ]),
+      new Map([[1, [{ id: 9, row_id: 1, column_id: 1, value: "reading" }]]]),
     );
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onChangeType?.(columns[0]);
+    await user.selectOptions(
+      await screen.findByLabelText("New type"),
+      "number",
     );
-    await user.click(screen.getByRole("button", { name: "Change type" }));
-    await user.selectOptions(screen.getByLabelText("New type"), "number");
     await user.click(screen.getByRole("button", { name: "Change type" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Clear values" });
@@ -802,11 +983,9 @@ describe("DatabaseWorkspace", () => {
     updateColumn.mockResolvedValue(undefined);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Change type" }));
-    await user.selectOptions(screen.getByLabelText("New type"), "text");
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onChangeType?.(columns[0]);
+    await user.selectOptions(await screen.findByLabelText("New type"), "text");
     await user.click(screen.getByRole("button", { name: "Change type" }));
 
     await waitFor(() =>
@@ -821,12 +1000,10 @@ describe("DatabaseWorkspace", () => {
   it("offers relation as a change-type target", async () => {
     const user = userEvent.setup();
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Change type" }));
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onChangeType?.(columns[0]);
     expect(
-      screen.getByRole("option", { name: "Relation" }),
+      await screen.findByRole("option", { name: "Relation" }),
     ).toBeInTheDocument();
   });
 
@@ -839,11 +1016,9 @@ describe("DatabaseWorkspace", () => {
     upsertCell.mockResolvedValue(undefined);
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Edit config" }));
-    const labelInput = screen.getByLabelText("Option label: Reading");
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onEditColumnConfig?.(columns[0]);
+    const labelInput = await screen.findByLabelText("Option label: Reading");
     await user.clear(labelInput);
     await user.type(labelInput, "Currently Reading");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -882,18 +1057,14 @@ describe("DatabaseWorkspace", () => {
     };
     getColumns.mockResolvedValue([twoOptionColumn]);
     getCellsForRows.mockResolvedValue(
-      new Map([
-        [1, [{ id: 9, row_id: 1, column_id: 1, value: "reading" }]],
-      ]),
+      new Map([[1, [{ id: 9, row_id: 1, column_id: 1, value: "reading" }]]]),
     );
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onEditColumnConfig?.(twoOptionColumn);
     await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Edit config" }));
-    await user.click(
-      screen.getByRole("button", { name: "Delete option: Reading" }),
+      await screen.findByRole("button", { name: "Delete option: Reading" }),
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -936,38 +1107,42 @@ describe("DatabaseWorkspace", () => {
     getColumns.mockResolvedValue([multiColumn]);
     getCellsForRows.mockResolvedValue(
       new Map([
-        [1, [{ id: 9, row_id: 1, column_id: 1, value: JSON.stringify(["a", "b"]) }]],
+        [
+          1,
+          [
+            {
+              id: 9,
+              row_id: 1,
+              column_id: 1,
+              value: JSON.stringify(["a", "b"]),
+            },
+          ],
+        ],
       ]),
     );
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onEditColumnConfig?.(multiColumn);
     await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
+      await screen.findByRole("button", { name: "Delete option: A" }),
     );
-    await user.click(screen.getByRole("button", { name: "Edit config" }));
-    await user.click(screen.getByRole("button", { name: "Delete option: A" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByRole("dialog", { name: "Update column" });
     await user.click(screen.getByRole("button", { name: "Update" }));
 
     await waitFor(() =>
-      expect(upsertCell).toHaveBeenCalledWith(
-        1,
-        1,
-        JSON.stringify(["b"]),
-      ),
+      expect(upsertCell).toHaveBeenCalledWith(1, 1, JSON.stringify(["b"])),
     );
   });
 
   it("blocks deleting the last select option", async () => {
     const user = userEvent.setup();
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
-    await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Edit config" }));
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onEditColumnConfig?.(columns[0]);
     expect(
-      screen.getByRole("button", { name: "Delete option: Reading" }),
+      await screen.findByRole("button", { name: "Delete option: Reading" }),
     ).toBeDisabled();
   });
 
@@ -985,17 +1160,13 @@ describe("DatabaseWorkspace", () => {
     };
     getColumns.mockResolvedValue([ratingColumn]);
     getCellsForRows.mockResolvedValue(
-      new Map([
-        [1, [{ id: 9, row_id: 1, column_id: 1, value: "5" }]],
-      ]),
+      new Map([[1, [{ id: 9, row_id: 1, column_id: 1, value: "5" }]]]),
     );
     render(<DatabaseWorkspace databaseId={1} onBack={vi.fn()} />);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Column menu: Status" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Edit config" }));
-    await user.clear(screen.getByLabelText("Maximum"));
+    await screen.findByRole("button", { name: "New row" });
+    capturedGridProps?.context?.onEditColumnConfig?.(ratingColumn);
+    await user.clear(await screen.findByLabelText("Maximum"));
     await user.type(screen.getByLabelText("Maximum"), "3");
     await user.click(screen.getByRole("button", { name: "Save" }));
 

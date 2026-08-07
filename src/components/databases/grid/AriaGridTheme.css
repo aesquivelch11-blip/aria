@@ -1,0 +1,251 @@
+/* Aria skin for AG Grid — the token seam (spec decision 9).
+ *
+ * Every visual here maps to an Aria token from src/index.css; there are no
+ * raw colors (check-token-contract enforces this), so the grid re-skins
+ * automatically when [data-theme] flips between light and dark.
+ *
+ * The Quartz theme class (ag-theme-quartz / ag-theme-quartz-dark) supplies
+ * AG Grid's layout and structural defaults; these overrides pin the palette
+ * to Aria's. The font follows the app via --font-sans.
+ */
+
+.aria-grid {
+  --ag-font-family: var(--font-sans);
+  --ag-font-size: 13px;
+  --ag-background-color: var(--surface);
+  --ag-odd-row-background-color: var(--surface);
+  --ag-foreground-color: var(--text);
+  --ag-secondary-foreground-color: var(--text-secondary);
+  --ag-header-background-color: var(--surface);
+  --ag-header-foreground-color: var(--text-secondary);
+  --ag-header-column-separator-display: none;
+  --ag-border-color: var(--border);
+  --ag-secondary-border-color: color-mix(
+    in srgb,
+    var(--border) 60%,
+    transparent
+  );
+  --ag-row-border-color: color-mix(in srgb, var(--border) 45%, transparent);
+  --ag-cell-horizontal-border: none;
+  --ag-row-hover-color: color-mix(in srgb, var(--accent) 10%, transparent);
+  --ag-selected-row-background-color: color-mix(
+    in srgb,
+    var(--accent) 14%,
+    transparent
+  );
+  --ag-active-color: var(--accent);
+  --ag-accent-color: var(--accent);
+  --ag-input-focus-border-color: var(--accent);
+  --ag-input-focus-box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--accent) 25%, transparent);
+  --ag-range-selection-border-color: var(--accent);
+  --ag-range-selection-background-color: color-mix(
+    in srgb,
+    var(--accent) 12%,
+    transparent
+  );
+  --ag-cell-horizontal-padding: 12px;
+  --ag-control-padding: 8px;
+  --ag-border-radius: 8px;
+  --ag-wrapper-border-radius: var(--radius-md);
+  --ag-card-radius: var(--radius-md);
+  --ag-menu-background-color: var(--surface-elevated);
+  --ag-menu-border-color: var(--border);
+  --ag-panel-background-color: var(--surface-elevated);
+  --ag-modal-overlay-background-color: var(--scrim);
+  --ag-checkbox-checked-color: var(--accent);
+  --ag-checkbox-unchecked-color: color-mix(
+    in srgb,
+    var(--border) 70%,
+    transparent
+  );
+  --ag-icon-font-color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 6px -2px var(--shadow), 0 16px 40px -12px
+    var(--shadow-ambient);
+  overflow: hidden;
+}
+
+.aria-grid .ag-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.aria-grid .ag-row {
+  font-weight: 400;
+}
+
+/* Portal popovers (menus, editors, pickers) live on body; keep them above
+   the app's own floating layers. */
+.ag-popup {
+  z-index: 950;
+}
+
+/* ── cells ────────────────────────────────────────────────────────── */
+
+.ag-cell-text,
+.ag-cell-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cell-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ag-cell-muted {
+  color: var(--text-secondary);
+}
+
+.ag-cell-empty {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.aria-grid .ag-cell:hover .ag-cell-empty,
+.aria-grid .ag-cell:focus-within .ag-cell-empty {
+  opacity: 1;
+}
+
+.ag-cell-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-cell-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 12.5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cell-url:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.ag-cell-url svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  flex: none;
+}
+
+/* chips (select options, multi-select tags) */
+
+.ag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+}
+
+.ag-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.ag-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* star rating */
+
+.ag-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ag-rating-star {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.ag-rating-star-filled {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.ag-rating-star-empty {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+/* checkbox cells: display-only visual until the interactive renderer
+   (ticket 04) replaces it with a real input */
+
+.ag-check-visual {
+  display: flex;
+  height: 16px;
+  width: 16px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  color: var(--accent-foreground);
+}
+
+.ag-check-visual[data-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ag-check-visual svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  fill: none;
+}
+
+/* header */
+
+.aria-grid .ag-header-cell {
+  padding-left: var(--ag-cell-horizontal-padding);
+  padding-right: var(--ag-cell-horizontal-padding);
+}
+
+.ag-header-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  font-weight: 500;
+}
+
+.ag-header-sort-btn:hover {
+  color: var(--text);
+}
+
+.ag-header-sort-btn svg {
+  width: 10px;
+  height: 10px;
+  color: var(--accent);
+}

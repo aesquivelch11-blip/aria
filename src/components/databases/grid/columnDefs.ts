@@ -1,0 +1,134 @@
+// Column definitions for the Databases grid: one ColDef per visible
+// DatabaseColumn, formatted by the per-type display renderers. The view
+// engine (databaseViews.ts) owns sorting and filtering, so the grid's own
+// sort/filter UI is suppressed — the header component cycles the View sort
+// through the workspace seam instead (ADR-0004).
+import type { ColDef } from "@ag-grid-community/core";
+import type {
+  DatabaseColumn,
+  DatabaseColumnConfig,
+  DatabaseSortRule,
+} from "../../../db/types";
+import {
+  DEFAULT_TITLE_WIDTH,
+  MIN_COLUMN_WIDTH,
+  TITLE_COLUMN_KEY,
+  defaultColumnWidth,
+} from "../../../lib/databaseViews";
+import {
+  CheckboxCell,
+  CurrencyCell,
+  DateCell,
+  type GridCellParams,
+  type GridRowData,
+  MultiSelectCell,
+  NumberCell,
+  RatingCell,
+  RelationCell,
+  SelectCell,
+  TextCell,
+  TitleCell,
+  UrlCell,
+} from "./gridCells";
+import { AriaHeader, type AriaHeaderParams, type SortDir } from "./gridHeader";
+
+export const TITLE_COL_ID = TITLE_COLUMN_KEY;
+
+function parseConfig(raw: string): DatabaseColumnConfig {
+  try {
+    return JSON.parse(raw) as DatabaseColumnConfig;
+  } catch {
+    return {};
+  }
+}
+
+function sortDirFor(
+  sort: DatabaseSortRule[],
+  columnId: number | "title",
+): SortDir {
+  return sort.find((rule) => rule.columnId === columnId)?.dir ?? null;
+}
+
+export function buildColumnDefs(
+  visibleColumns: DatabaseColumn[],
+  columnWidths: Record<string, number>,
+  cellParams: GridCellParams,
+  sort: DatabaseSortRule[],
+  onSort: (columnId: number | "title", dir: "ASC" | "DESC" | null) => void,
+): ColDef<GridRowData>[] {
+  const titleWidth = columnWidths[TITLE_COLUMN_KEY] ?? DEFAULT_TITLE_WIDTH;
+  const titleHeaderParams: AriaHeaderParams = {
+    sortDir: sortDirFor(sort, "title"),
+    onSort: (dir) => onSort("title", dir),
+  };
+  const defs: ColDef<GridRowData>[] = [
+    {
+      colId: TITLE_COL_ID,
+      headerName: "Title",
+      width: titleWidth,
+      minWidth: MIN_COLUMN_WIDTH,
+      valueGetter: (p) => p.data?.row.title ?? "",
+      cellRenderer: TitleCell,
+      headerComponent: AriaHeader,
+      headerComponentParams: titleHeaderParams,
+    },
+  ];
+
+  for (const column of visibleColumns) {
+    const columnId = String(column.id);
+    const config = parseConfig(column.config);
+    const params: GridCellParams = { ...cellParams, config };
+    const headerParams: AriaHeaderParams = {
+      sortDir: sortDirFor(sort, column.id),
+      onSort: (dir) => onSort(column.id, dir),
+    };
+    let cellRenderer: ColDef<GridRowData>["cellRenderer"];
+    switch (column.column_type) {
+      case "text":
+        cellRenderer = TextCell;
+        break;
+      case "number":
+        cellRenderer = NumberCell;
+        break;
+      case "date":
+        cellRenderer = DateCell;
+        break;
+      case "select":
+        cellRenderer = SelectCell;
+        break;
+      case "multi_select":
+        cellRenderer = MultiSelectCell;
+        break;
+      case "checkbox":
+        cellRenderer = CheckboxCell;
+        break;
+      case "rating":
+        cellRenderer = RatingCell;
+        break;
+      case "url":
+        cellRenderer = UrlCell;
+        break;
+      case "currency":
+        cellRenderer = CurrencyCell;
+        break;
+      case "relation":
+        cellRenderer = RelationCell;
+        break;
+      default:
+        cellRenderer = TextCell;
+    }
+    defs.push({
+      colId: columnId,
+      headerName: column.name,
+      width: columnWidths[columnId] ?? defaultColumnWidth(column.column_type),
+      minWidth: MIN_COLUMN_WIDTH,
+      valueGetter: (p) => p.data?.cellValues.get(column.id) ?? null,
+      cellRenderer,
+      cellRendererParams: params,
+      headerComponent: AriaHeader,
+      headerComponentParams: headerParams,
+    });
+  }
+
+  return defs;
+}

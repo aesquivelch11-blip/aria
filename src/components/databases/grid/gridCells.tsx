@@ -1,0 +1,314 @@
+import type { CustomCellRendererProps } from "@ag-grid-community/react";
+import { ExternalLink } from "lucide-react";
+// Display cell renderers for the Databases grid (ticket 01: basic display).
+// Each renderer formats the raw stored string for one Column type; editors
+// and interactive behaviors land with their tickets. Renderers read the
+// column's config and relation titles from cellRendererParams, and the
+// workspace seam callbacks from the grid context — never from the store.
+import { useEffect, useRef, useState } from "react";
+import type {
+  DatabaseColumn,
+  DatabaseColumnConfig,
+  DatabaseRow,
+  SelectOption,
+} from "../../../db/types";
+import { decodeRelationRefs } from "../../../lib/databaseViews";
+
+/** Row shape the grid renders: the Row plus a per-row column→value lookup. */
+export interface GridRowData {
+  row: DatabaseRow;
+  cellValues: Map<number, string | null>;
+}
+
+/** Per-column extras passed through cellRendererParams. */
+export interface GridCellParams {
+  config: DatabaseColumnConfig;
+  relationTitles: Map<string, string>;
+}
+
+/** Workspace seam callbacks passed through the grid context. */
+export interface GridContext {
+  relationTitles: Map<string, string>;
+  onOpenRow: (rowId: number, trigger: HTMLElement) => void;
+  onUpdateRowTitle: (rowId: number, title: string) => void;
+  /** Column menu intents; the menus land with the menus ticket. */
+  onChangeType: (column: DatabaseColumn) => void;
+  onEditColumnConfig: (column: DatabaseColumn) => void;
+}
+
+export type GridCellProps = CustomCellRendererProps<
+  GridRowData,
+  string | null
+> &
+  GridCellParams;
+
+function parseConfig(raw: string | undefined): DatabaseColumnConfig {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as DatabaseColumnConfig;
+  } catch {
+    return {};
+  }
+}
+
+function formatDate(value: string): string {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
+
+function formatCurrency(
+  value: string,
+  symbol: string | undefined,
+  decimals: number | undefined,
+): string {
+  const amount = Number(value);
+  if (Number.isNaN(amount)) return value;
+  return `${symbol ?? "$"}${new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: decimals ?? 2,
+    maximumFractionDigits: decimals ?? 2,
+  }).format(amount)}`;
+}
+
+function Chip({ option }: { option: SelectOption }) {
+  return (
+    <span className="ag-chip">
+      {option.color && (
+        <span
+          aria-hidden="true"
+          className="ag-chip-dot"
+          style={{ backgroundColor: option.color }}
+        />
+      )}
+      {option.label}
+    </span>
+  );
+}
+
+function RatingStars({ value, max }: { value: number; max: number }) {
+  return (
+    <span className="ag-rating" aria-label={`${value} of ${max}`}>
+      {Array.from({ length: max }, (_, i) => i + 1).map((rating) => (
+        <svg
+          key={rating}
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          className={`ag-rating-star ${
+            rating <= value ? "ag-rating-star-filled" : "ag-rating-star-empty"
+          }`}
+        >
+          <path d="M8 1.5l2 4.05 4.47.65-3.23 3.15.76 4.45L8 11.6l-4 2.2.76-4.45L1.53 6.2 6 5.55z" />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+/* ── per-type renderers ───────────────────────────────────────────── */
+
+export function TitleCell({ data, context }: GridCellProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(data?.row.title ?? "");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  if (!data) return null;
+  const { row } = data;
+  const title = row.title;
+
+  function commitTitle() {
+    const trimmed = draft.trim();
+    setEditing(false);
+    if (!trimmed || trimmed === title) return;
+    void context.onUpdateRowTitle(row.id, trimmed);
+  }
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="text"
+        aria-label={`Title of ${title || "Untitled row"}`}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => void commitTitle()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") void commitTitle();
+          else if (e.key === "Escape") {
+            setDraft(title);
+            setEditing(false);
+          }
+        }}
+        className="w-full rounded-sm border border-accent bg-surface-elevated px-1 py-0.5 text-sm font-medium text-text outline-none"
+      />
+    );
+  }
+
+  return (
+    <span className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label={`Open ${title}`}
+        onClick={(event) => context.onOpenRow(data.row.id, event.currentTarget)}
+        className="ag-cell-title block w-full truncate text-left text-text hover:text-accent"
+      >
+        {title || "Untitled"}
+      </button>
+      <button
+        type="button"
+        aria-label={`Rename row: ${title || "Untitled"}`}
+        onClick={() => {
+          setDraft(title);
+          setEditing(true);
+        }}
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-button text-text-tertiary opacity-0 transition-opacity duration-[var(--motion-duration-base)] hover:bg-surface hover:text-text focus-visible:opacity-100"
+      >
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          className="h-3 w-3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        >
+          <path d="M11.5 2.5l2 2L6 12l-3 1 1-3z" />
+        </svg>
+      </button>
+    </span>
+  );
+}
+
+const EMPTY_HINT = <span className="ag-cell-empty">Empty</span>;
+
+export function TextCell({ value }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  return <span className="ag-cell-text text-sm text-text">{value}</span>;
+}
+
+export function NumberCell({ value }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  return <span className="ag-cell-num text-sm text-text">{value}</span>;
+}
+
+export function DateCell({ value }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  return (
+    <span className="ag-cell-num text-sm text-text">{formatDate(value)}</span>
+  );
+}
+
+export function SelectCell({ value, config }: GridCellProps) {
+  const option = config.options?.find((o) => o.id === value);
+  if (!option) return EMPTY_HINT;
+  return <Chip option={option} />;
+}
+
+export function MultiSelectCell({ value, config }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  let ids: string[] = [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    ids = Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return EMPTY_HINT;
+  }
+  const options = config.options ?? [];
+  return (
+    <span className="ag-tags">
+      {ids.map((id) => {
+        const option = options.find((o) => o.id === id);
+        return option ? <Chip key={id} option={option} /> : null;
+      })}
+    </span>
+  );
+}
+
+export function CheckboxCell({ value }: GridCellProps) {
+  return (
+    <span
+      className="ag-check-visual"
+      data-checked={value === "1" ? "true" : "false"}
+      aria-hidden="true"
+    >
+      {value === "1" ? (
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3 8.5l3.2 3.2L13 4.8" />
+        </svg>
+      ) : null}
+    </span>
+  );
+}
+
+export function RatingCell({ value, config }: GridCellProps) {
+  const max = config.max ?? 5;
+  const rating = Number(value);
+  if (value == null || value === "" || Number.isNaN(rating)) {
+    return <RatingStars value={0} max={max} />;
+  }
+  return <RatingStars value={rating} max={max} />;
+}
+
+export function UrlCell({ value }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  let hostname = value;
+  try {
+    hostname = new URL(value).hostname;
+  } catch {
+    // keep the raw string as the link text
+  }
+  return (
+    <a
+      href={value}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="ag-cell-url"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {hostname}
+      <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
+    </a>
+  );
+}
+
+export function CurrencyCell({ value, config }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  return (
+    <span className="ag-cell-num text-sm text-text">
+      {formatCurrency(value, config.symbol, config.decimals)}
+    </span>
+  );
+}
+
+export function RelationCell({ value, relationTitles }: GridCellProps) {
+  if (value == null || value === "") return EMPTY_HINT;
+  const refs = decodeRelationRefs(value);
+  if (refs.length === 0) return EMPTY_HINT;
+  const shown = refs.slice(0, 2);
+  return (
+    <span className="ag-tags">
+      {shown.map((ref) => (
+        <span key={`${ref.entity_type}:${ref.entity_id}`} className="ag-chip">
+          {relationTitles.get(`${ref.entity_type}:${ref.entity_id}`) ??
+            `${ref.entity_type} #${ref.entity_id}`}
+        </span>
+      ))}
+      {refs.length > 2 ? (
+        <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-tertiary">
+          +{refs.length - 2}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export { parseConfig };

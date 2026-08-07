@@ -1,16 +1,5 @@
 import { MoreHorizontal, Plus, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  applyDatabaseView,
-  decodeRelationRefs,
-  parseDatabaseViewConfig,
-} from "../../lib/databaseViews";
-import {
-  canDeleteOption,
-  typeChangeKeepsValues,
-  valueAfterOptionDelete,
-  valueAfterRatingMaxShrink,
-} from "../../lib/databaseSchemaEdits";
 import * as repo from "../../db/repositories/databases";
 import { getSearchResultsForRefs } from "../../db/repositories/search";
 import type {
@@ -27,6 +16,17 @@ import type {
   RelationRef,
   SelectOption,
 } from "../../db/types";
+import {
+  canDeleteOption,
+  typeChangeKeepsValues,
+  valueAfterOptionDelete,
+  valueAfterRatingMaxShrink,
+} from "../../lib/databaseSchemaEdits";
+import {
+  applyDatabaseView,
+  decodeRelationRefs,
+  parseDatabaseViewConfig,
+} from "../../lib/databaseViews";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -36,11 +36,11 @@ import { InlineForm } from "../ui/InlineForm";
 import { InputField, SelectInput, TextArea, TextInput } from "../ui/InputField";
 import { LoadErrorNotice } from "../ui/LoadErrorNotice";
 import { Notice } from "../ui/Notice";
-import { getIconComponent } from "./IconPicker";
 import { DatabaseCanvas } from "./DatabaseCanvas";
 import { DatabaseRowPanel } from "./DatabaseRowPanel";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewToolbar } from "./DatabaseViewToolbar";
+import { getIconComponent } from "./IconPicker";
 
 interface DatabaseWorkspaceProps {
   databaseId: number;
@@ -74,9 +74,7 @@ async function resolveRelationTitles(
     }
   }
   const unique = Array.from(
-    new Map(
-      refs.map((r) => [`${r.entity_type}:${r.entity_id}`, r]),
-    ).values(),
+    new Map(refs.map((r) => [`${r.entity_type}:${r.entity_id}`, r])).values(),
   );
   if (unique.length === 0) return new Map();
   try {
@@ -124,10 +122,6 @@ export function DatabaseWorkspace({
   );
   const [initialRowError, setInitialRowError] = useState(false);
   const initialRowHandledRef = useRef(false);
-  const [editingCell, setEditingCell] = useState<{
-    rowId: number;
-    columnId: number;
-  } | null>(null);
 
   const [showAddColumn, setShowAddColumn] = useState(false);
   const [addColumnType, setAddColumnType] =
@@ -135,8 +129,9 @@ export function DatabaseWorkspace({
   const [deletingColumn, setDeletingColumn] = useState<DatabaseColumn | null>(
     null,
   );
-  const [changingTypeCol, setChangingTypeCol] =
-    useState<DatabaseColumn | null>(null);
+  const [changingTypeCol, setChangingTypeCol] = useState<DatabaseColumn | null>(
+    null,
+  );
   // Non-null while the lossy-change confirm is open: the number of
   // non-empty cells the change will clear (ADR-0005).
   const [typeChangeClearCount, setTypeChangeClearCount] = useState<
@@ -234,7 +229,14 @@ export function DatabaseWorkspace({
   // ADR-0002: the board never sorts — card order is always the manual
   // sort_order order. Filters and search still apply.
   const { rows: boardRows } = useMemo(
-    () => applyDatabaseView(rows, columns, cellsMap, { ...config, sort: [] }, query),
+    () =>
+      applyDatabaseView(
+        rows,
+        columns,
+        cellsMap,
+        { ...config, sort: [] },
+        query,
+      ),
     [rows, columns, cellsMap, config, query],
   );
 
@@ -448,7 +450,9 @@ export function DatabaseWorkspace({
     });
   }
 
-  async function handleBoardAddRow(groupId: string): Promise<number | undefined> {
+  async function handleBoardAddRow(
+    groupId: string,
+  ): Promise<number | undefined> {
     return wrapMutation(async () => {
       const rowId = await repo.createRow(databaseId);
       if (groupId !== "__uncategorized__" && config.groupByColumnId != null) {
@@ -472,12 +476,9 @@ export function DatabaseWorkspace({
     value: string | null,
   ) {
     const previousValue =
-      cellsMap
-        .get(rowId)
-        ?.find((c) => c.column_id === columnId)?.value ?? null;
+      cellsMap.get(rowId)?.find((c) => c.column_id === columnId)?.value ?? null;
     await wrapMutation(async () => {
       await repo.upsertCell(rowId, columnId, value);
-      setEditingCell(null);
       await loadData({ silent: true });
       setLastCellEdit({ rowId, columnId, previousValue });
     }, true);
@@ -768,14 +769,19 @@ export function DatabaseWorkspace({
   const Icon = database ? getIconComponent(database.icon) : null;
 
   return (
-    <div className="space-y-3">
+    <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" onClick={onBack}>
             ← Back to databases
           </Button>
           {Icon && (
-            <Icon size={18} strokeWidth={1.5} className="text-accent" aria-hidden="true" />
+            <Icon
+              size={18}
+              strokeWidth={1.5}
+              className="text-accent"
+              aria-hidden="true"
+            />
           )}
           <h2 className="text-lg font-semibold text-text">{database?.name}</h2>
           <span className="text-xs text-text-tertiary">
@@ -795,7 +801,10 @@ export function DatabaseWorkspace({
             onClick={() => setDbMenuOpen(!dbMenuOpen)}
           />
           {dbMenuOpen && (
-            <div role="menu" className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift">
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-card border border-border bg-surface-elevated py-1 shadow-lift"
+            >
               <button
                 type="button"
                 className="w-full px-3 py-1.5 text-left text-sm text-text hover:bg-surface"
@@ -860,7 +869,7 @@ export function DatabaseWorkspace({
         </div>
       )}
 
-      <div className="min-h-0">
+      <div className="relative min-h-[300px] flex-1">
         {activeView && rows.length === 0 ? (
           <EmptyState
             icon={Table2}
@@ -906,16 +915,12 @@ export function DatabaseWorkspace({
           <DatabaseCanvas
             viewType={activeView.view_type}
             tableProps={{
-              databaseId,
-              viewId: activeView.id,
               tableLabel: activeView?.name ?? database?.name ?? "Database rows",
               relationTitles,
-              columns,
               visibleColumns,
               rows: visibleRows,
               cellsMap,
               sort: config.sort,
-              editingCell,
               columnWidths: config.columnWidths ?? {},
               onSortChange: async (sort) => {
                 // ponytail: handleUpdateViewConfig catches internally and
@@ -924,28 +929,12 @@ export function DatabaseWorkspace({
                 await handleUpdateViewConfig({ ...config, sort });
               },
               onOpenRow: handleOpenRow,
-              onEditCell: (rowId, columnId) =>
-                setEditingCell({ rowId, columnId }),
-              onCancelCellEdit: () => setEditingCell(null),
-              onSaveCell: handleCellSave,
-              onDuplicateRow: handleDuplicateRow,
               onUpdateRowTitle: (rowId, title) =>
                 handleUpdateRow(rowId, { title }),
-              onRequestDeleteRow: handleRequestDeleteRow,
-              onRenameColumn: handleRenameColumn,
+              onCellValueChanged: handleCellSave,
+              onReorderRows: handleReorderRows,
               onChangeType: setChangingTypeCol,
               onEditColumnConfig: setEditingColumn,
-              onMoveColumn: handleMoveColumn,
-              onReorderColumns: handleReorderColumns,
-              onReorderRows: handleReorderRows,
-              canReorderRows: canReorderTableRows,
-              onDeleteColumn: setDeletingColumn,
-              onResizeColumn: async (key, width) => {
-                await handleUpdateViewConfig({
-                  ...config,
-                  columnWidths: { ...(config.columnWidths ?? {}), [key]: width },
-                });
-              },
             }}
             boardProps={{
               databaseId,
@@ -1014,9 +1003,8 @@ export function DatabaseWorkspace({
           <div className="space-y-3">
             <p className="text-sm text-text-tertiary">
               Changing from{" "}
-              {columns.find((c) => c.id === changingTypeCol.id)?.column_type}{" "}
-              to {changingTypeCol.column_type} may clear values that can't
-              convert.
+              {columns.find((c) => c.id === changingTypeCol.id)?.column_type} to{" "}
+              {changingTypeCol.column_type} may clear values that can't convert.
             </p>
             <InputField id="new-type" label="New type">
               <SelectInput
@@ -1025,7 +1013,8 @@ export function DatabaseWorkspace({
                 onChange={(e) =>
                   setChangingTypeCol({
                     ...changingTypeCol,
-                    column_type: e.target.value as DatabaseColumn["column_type"],
+                    column_type: e.target
+                      .value as DatabaseColumn["column_type"],
                   })
                 }
               >
@@ -1234,9 +1223,7 @@ function AddColumnForm({
           </SelectInput>
         </InputField>
         {COLUMN_TYPE_HELP[type] && (
-          <p className="text-xs text-text-tertiary">
-            {COLUMN_TYPE_HELP[type]}
-          </p>
+          <p className="text-xs text-text-tertiary">{COLUMN_TYPE_HELP[type]}</p>
         )}
         {(type === "select" || type === "multi_select") && (
           <InputField id="col-options" label="Options (one per line)">
@@ -1314,9 +1301,7 @@ function EditColumnForm({
   const [busy, setBusy] = useState(false);
 
   function renameOption(id: string, label: string) {
-    setOptions((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, label } : o)),
-    );
+    setOptions((prev) => prev.map((o) => (o.id === id ? { ...o, label } : o)));
   }
 
   function removeOption(id: string) {
@@ -1397,8 +1382,8 @@ function EditColumnForm({
         {isSelect && (
           <div className="space-y-2">
             <p className="text-xs text-text-tertiary">
-              Renaming an option is safe; deleting one clears the cells that
-              use it.
+              Renaming an option is safe; deleting one clears the cells that use
+              it.
             </p>
             {options.map((opt) => (
               <div key={opt.id} className="flex items-center gap-1">
@@ -1507,7 +1492,10 @@ function RenameViewForm({
       onClose={onCancel}
       closeLabel="Cancel rename view"
       headerAction={
-        <Button onClick={() => void handleSave()} disabled={!name.trim() || busy}>
+        <Button
+          onClick={() => void handleSave()}
+          disabled={!name.trim() || busy}
+        >
           Save
         </Button>
       }
