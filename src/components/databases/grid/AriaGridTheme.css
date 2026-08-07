@@ -232,6 +232,92 @@
   padding-right: var(--ag-cell-horizontal-padding);
 }
 
+/* ── popup editors (select, multi_select) ─────────────────────────── */
+
+.ag-select-panel,
+.ag-multi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  outline: none;
+}
+
+.ag-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ag-select-option:hover,
+.ag-select-option-on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.ag-select-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ag-multi-chips {
+  padding: 4px 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ag-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ag-multi-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ag-multi-row:hover,
+.ag-multi-row-on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ag-multi-check {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.ag-multi-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* header */
+
 .ag-header-sort-btn {
   display: inline-flex;
   align-items: center;

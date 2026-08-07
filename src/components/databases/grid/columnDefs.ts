@@ -30,7 +30,13 @@ import {
   TitleCell,
   UrlCell,
 } from "./gridCells";
-import { DateEditor, NumberEditor, TextEditor } from "./gridEditors";
+import {
+  DateEditor,
+  MultiSelectEditor,
+  NumberEditor,
+  SelectEditor,
+  TextEditor,
+} from "./gridEditors";
 import { AriaHeader, type AriaHeaderParams, type SortDir } from "./gridHeader";
 
 export const TITLE_COL_ID = TITLE_COLUMN_KEY;
@@ -104,9 +110,13 @@ export function buildColumnDefs(
         break;
       case "select":
         cellRenderer = SelectCell;
+        cellEditor = SelectEditor;
+        editable = true;
         break;
       case "multi_select":
         cellRenderer = MultiSelectCell;
+        cellEditor = MultiSelectEditor;
+        editable = true;
         break;
       case "checkbox":
         cellRenderer = CheckboxCell;
@@ -136,6 +146,14 @@ export function buildColumnDefs(
       cellRendererParams: params,
       editable,
       cellEditor,
+      cellEditorParams: { config },
+      // Select and multi_select editors are untruncated popup panels
+      // (spec decision 4), so the grid renders them over the cell, never
+      // clipped by the row.
+      cellEditorPopup:
+        editable &&
+        (column.column_type === "select" ||
+          column.column_type === "multi_select"),
       // The workspace owns persistence, so editing needs a valueSetter (not a
       // store write) to give AG Grid a mutable source for its newValue. We
       // write into the row's own cellValues map; a failed save is reverted in

@@ -565,3 +565,97 @@ describe("DatabaseTableCanvas cell editing", () => {
   });
 });
 
+// Ticket 03: select and multi_select popup editors. Clicking a select/multi
+// Cell opens an untruncated popup listing the Column's options by label
+// (never raw ids); multi_select toggles checkboxes with live chips; Enter
+// commits, Escape reverts, click-outside commits.
+describe("DatabaseTableCanvas select editors", () => {
+  beforeEach(() => {
+    installAgGridTestStubs();
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  it("opens a select popup listing option labels and commits the chosen option", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    // Click the Status Cell (select, value "done" → chip "Done").
+    await user.click((await screen.findAllByText("Done"))[0]);
+
+    // Options show labels, not raw ids ("done"/"reading" must not appear).
+    expect(await screen.findByRole("option", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Reading" })).toBeInTheDocument();
+    expect(screen.queryByText("reading")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("option", { name: "Reading" }));
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 4, "reading");
+  });
+
+  it("reverts a select edit on Escape without committing", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    await user.click((await screen.findAllByText("Done"))[0]);
+    const option = await screen.findByRole("option", { name: "Reading" });
+    await user.hover(option);
+    await user.keyboard("{Escape}");
+
+    expect(onCellValueChanged).not.toHaveBeenCalled();
+    expect(screen.queryByRole("option", { name: "Reading" })).not.toBeInTheDocument();
+  });
+
+  it("commits a select edit with Enter on the highlighted option", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    await user.click((await screen.findAllByText("Done"))[0]);
+    const option = await screen.findByRole("option", { name: "Reading" });
+    await user.hover(option);
+    await user.keyboard("{Enter}");
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 4, "reading");
+  });
+
+  it("opens a multi_select popup with checkboxes and toggles chips live", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    // Click the Tags Cell (multi_select, value ["red","green"]).
+    await user.click((await screen.findAllByText("Red"))[0]);
+
+    const red = await screen.findByRole("checkbox", { name: "Red" });
+    const green = screen.getByRole("checkbox", { name: "Green" });
+    expect(red).toBeChecked();
+    expect(green).toBeChecked();
+
+    // Uncheck Red: the chip row updates live.
+    await user.click(red);
+    expect(red).not.toBeChecked();
+
+    await user.keyboard("{Enter}");
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 5, JSON.stringify(["green"]));
+  });
+
+  it("reverts a multi_select toggle on Escape", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    await user.click((await screen.findAllByText("Red"))[0]);
+    const red = await screen.findByRole("checkbox", { name: "Red" });
+    await user.click(red);
+    await user.keyboard("{Escape}");
+
+    expect(onCellValueChanged).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox", { name: "Red" })).not.toBeInTheDocument();
+  });
+});
+
