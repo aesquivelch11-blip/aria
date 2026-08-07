@@ -11,6 +11,7 @@ import type {
 } from "../../../db/types";
 import {
   DEFAULT_TITLE_WIDTH,
+  MAX_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   TITLE_COLUMN_KEY,
   defaultColumnWidth,
@@ -76,10 +77,16 @@ export function buildColumnDefs(
       headerName: "Title",
       width: titleWidth,
       minWidth: MIN_COLUMN_WIDTH,
+      maxWidth: MAX_COLUMN_WIDTH,
       valueGetter: (p) => p.data?.row.title ?? "",
       cellRenderer: TitleCell,
       headerComponent: AriaHeader,
       headerComponentParams: titleHeaderParams,
+      // The Title column is the Row-drag handle and always stays first
+      // (ticket 08); Column drag/reorder applies to the rest.
+      rowDrag: true,
+      lockPosition: true,
+      suppressMovable: true,
     },
   ];
 
@@ -150,6 +157,7 @@ export function buildColumnDefs(
       headerName: column.name,
       width: columnWidths[columnId] ?? defaultColumnWidth(column.column_type),
       minWidth: MIN_COLUMN_WIDTH,
+      maxWidth: MAX_COLUMN_WIDTH,
       valueGetter: (p) => p.data?.cellValues.get(column.id) ?? null,
       cellRenderer,
       cellRendererParams: params,

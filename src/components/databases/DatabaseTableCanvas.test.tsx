@@ -151,6 +151,8 @@ function baseProps(
     onRequestDeleteRow: vi.fn(),
     onAddColumn: vi.fn(),
     onAddRow: vi.fn().mockResolvedValue(1),
+    onReorderColumns: vi.fn(),
+    onColumnWidthsChange: vi.fn(),
     ...overrides,
   };
 }

@@ -623,14 +623,23 @@ export function DatabaseWorkspace({
       reorderedVisible[swapIndex],
       reorderedVisible[index],
     ];
-    const fullOrder = mergeReorderedColumnIds(
-      columns,
-      reorderedVisible.map((c) => c.id),
-    );
+    await handleReorderColumns(reorderedVisible.map((c) => c.id));
+  }
+
+  // Column drag reorder (ticket 08, ADR-0007: order is global). Also backs
+  // the Column menu's Move left/right (ticket 06).
+  async function handleReorderColumns(orderedVisibleIds: number[]) {
+    const fullOrder = mergeReorderedColumnIds(columns, orderedVisibleIds);
     await wrapMutation(async () => {
       await repo.reorderColumns(databaseId, fullOrder);
       await loadData({ silent: true });
     });
+  }
+
+  // Column width-handle drag (ticket 08); persists to the View config like
+  // any other view-config change.
+  async function handleColumnWidthsChange(columnWidths: Record<string, number>) {
+    await handleUpdateViewConfig({ ...config, columnWidths });
   }
 
   // ADR-0002: manual row order is one shared concept, so every drag gate must
@@ -951,6 +960,9 @@ export function DatabaseWorkspace({
                 handleUpdateRow(rowId, { title }),
               onCellValueChanged: handleCellSave,
               onReorderRows: handleReorderRows,
+              canReorderRows: canReorderTableRows,
+              onReorderColumns: handleReorderColumns,
+              onColumnWidthsChange: handleColumnWidthsChange,
               onChangeType: setChangingTypeCol,
               onEditColumnConfig: setEditingColumn,
               onRenameColumn: handleRenameColumn,

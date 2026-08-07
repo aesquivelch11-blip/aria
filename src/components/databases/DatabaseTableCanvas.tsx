@@ -1,6 +1,8 @@
 import { ClientSideRowModelModule } from "@ag-grid-community/client-side-row-model";
 import {
   type CellValueChangedEvent,
+  type ColumnMovedEvent,
+  type ColumnResizedEvent,
   CommunityFeaturesModule,
   type RowDragEndEvent,
 } from "@ag-grid-community/core";
@@ -23,7 +25,7 @@ import type {
   DatabaseRow,
   DatabaseSortRule,
 } from "../../db/types";
-import { TITLE_COLUMN_KEY } from "../../lib/databaseViews";
+import { clampColumnWidth, TITLE_COLUMN_KEY } from "../../lib/databaseViews";
 import { buildColumnDefs } from "./grid/columnDefs";
 import type { GridContext, GridRowData } from "./grid/gridCells";
 import type { GridApi } from "@ag-grid-community/core";
@@ -64,6 +66,15 @@ export interface DatabaseTableCanvasProps {
   ) => void | Promise<void>;
   /** A Row drag ended with the grid's new Row order (Manual row order). */
   onReorderRows: (orderedIds: number[]) => void;
+  /**
+   * Row dragging is disabled (ticket 08, ADR-0002) whenever the View's sort,
+   * filters, or search would make a manual drag misleading. Defaults true.
+   */
+  canReorderRows?: boolean;
+  /** A Column drag finished with the grid's new visible Column order (global; ADR-0007). */
+  onReorderColumns: (orderedVisibleIds: number[]) => void;
+  /** A Column resize handle drag finished; persists to the View config. */
+  onColumnWidthsChange: (widths: Record<string, number>) => void;
   /**
    * Column and Row menu intents (ticket 06). The dialogs onChangeType and
    * onEditColumnConfig open are workspace-owned.
@@ -115,6 +126,9 @@ export function DatabaseTableCanvas({
   onUpdateRowTitle,
   onCellValueChanged,
   onReorderRows,
+  canReorderRows = true,
+  onReorderColumns,
+  onColumnWidthsChange,
   onChangeType,
   onEditColumnConfig,
   onRenameColumn,
@@ -255,6 +269,33 @@ export function DatabaseTableCanvas({
     [onReorderRows],
   );
 
+  const onColumnMovedEvent = useCallback(
+    (event: ColumnMovedEvent<GridRowData>) => {
+      if (!event.finished) return;
+      const orderedVisibleIds = event.api
+        .getAllGridColumns()
+        .map((column) => column.getColId())
+        .filter((colId) => colId !== TITLE_COLUMN_KEY)
+        .map(Number)
+        .filter((id) => Number.isInteger(id));
+      onReorderColumns(orderedVisibleIds);
+    },
+    [onReorderColumns],
+  );
+
+  const onColumnResizedEvent = useCallback(
+    (event: ColumnResizedEvent<GridRowData>) => {
+      if (!event.finished || event.source !== "uiColumnResized") return;
+      if (!event.columns || event.columns.length === 0) return;
+      const next = { ...columnWidths };
+      for (const column of event.columns) {
+        next[column.getColId()] = clampColumnWidth(column.getActualWidth());
+      }
+      onColumnWidthsChange(next);
+    },
+    [columnWidths, onColumnWidthsChange],
+  );
+
   return (
     <section
       aria-label={tableLabel ?? "Database rows"}
@@ -274,16 +315,20 @@ export function DatabaseTableCanvas({
         defaultColDef={{
           sortable: false,
           filter: false,
-          resizable: false,
-          suppressMovable: true,
+          resizable: true,
+          suppressMovable: false,
           editable: false,
         }}
         singleClickEdit
         rowHeight={40}
         headerHeight={44}
         animateRows
+        rowDragManaged
+        suppressRowDrag={!canReorderRows}
         onCellValueChanged={onCellValueChangedEvent}
         onRowDragEnd={onRowDragEndEvent}
+        onColumnMoved={onColumnMovedEvent}
+        onColumnResized={onColumnResizedEvent}
       />
       <EdgePlusButtons
         gridApiRef={gridApiRef}
