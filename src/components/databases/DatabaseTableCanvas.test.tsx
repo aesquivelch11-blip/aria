@@ -20,6 +20,17 @@ import {
 } from "./DatabaseTableCanvas";
 import { installAgGridTestStubs } from "./grid/testUtils";
 
+// The relation cell editor reuses RelationPicker, which resolves titles and
+// search results from the DB search index. Mock it so the grid relation cell
+// can be driven in jsdom (ticket 05). Other cell types never touch it.
+vi.mock("../../db/repositories/search", () => ({
+  search: vi.fn(),
+  getSearchResultsForRefs: vi.fn(),
+}));
+const { getSearchResultsForRefs, search } = vi.mocked(
+  await import("../../db/repositories/search"),
+);
+
 function column(
   id: number,
   name: string,
@@ -745,5 +756,92 @@ describe("DatabaseTableCanvas checkbox/rating/url/currency cells", () => {
       />,
     );
     expect(await screen.findByText("$13")).toBeInTheDocument();
+  });
+});
+
+// Ticket 05: relation Cells. They display the target entity's human title
+// (from the search index) instead of an id, open a picker from the Cell that
+// commits a changed target, and render a calm empty state when unset.
+describe("DatabaseTableCanvas relation cells", () => {
+  beforeEach(() => {
+    installAgGridTestStubs();
+    document.documentElement.removeAttribute("data-theme");
+    search.mockResolvedValue([]);
+    // Resolve the existing task:4 ref's title so the picker's title sync
+    // settles (a `[]` resolve would loop forever re-requesting it).
+    getSearchResultsForRefs.mockResolvedValue([
+      {
+        entity_type: "task",
+        entity_id: 4,
+        title: "The Great Gatsby",
+        snippet: "",
+      },
+    ]);
+  });
+
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-theme");
+    vi.clearAllMocks();
+  });
+
+  it("shows the relation target's human title, never an id", async () => {
+    render(<DatabaseTableCanvas {...baseProps()} />);
+    // "The Great Gatsby" is the title for task:4; the raw id "4" and the
+    // fallback "task #4" must not be rendered in the Cell.
+    expect((await screen.findAllByText("The Great Gatsby")).length).toBe(2);
+    expect(screen.queryByText("task #4")).not.toBeInTheDocument();
+  });
+
+  it("opens a picker from the Cell and commits a chosen target", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    search.mockResolvedValue([
+      {
+        entity_type: "note",
+        entity_id: 99,
+        title: "Meeting notes",
+        snippet: "",
+      },
+    ]);
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const relationCell = (await screen.findAllByText("The Great Gatsby"))[0];
+    await user.click(relationCell);
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search linked items" }),
+      "Meeting",
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Meeting notes" }),
+    );
+
+    // The picker commits the accumulated refs through the seam: the existing
+    // task:4 plus the newly chosen note:99.
+    expect(onCellValueChanged).toHaveBeenCalledWith(
+      1,
+      10,
+      JSON.stringify([
+        { entity_type: "task", entity_id: 4 },
+        { entity_type: "note", entity_id: 99 },
+      ]),
+    );
+  });
+
+  it("renders a calm empty state for an unset relation Cell", async () => {
+    render(
+      <DatabaseTableCanvas
+        {...baseProps({
+          // Only the relation column is unset on row 1; row 2 is fully empty.
+          cellsMap: new Map([[1, [cell(1, 10, "")]]]),
+        })}
+      />,
+    );
+    // The unset relation Cell (col 10) falls back to the shared Empty hint.
+    await screen.findAllByText("Empty");
+    const relationCell = document.querySelector('.ag-cell[col-id="10"]');
+    expect(relationCell).toHaveTextContent("Empty");
+    // And it never shows a raw id or "unavailable #id" fallback.
+    expect(relationCell).not.toHaveTextContent("#");
   });
 });

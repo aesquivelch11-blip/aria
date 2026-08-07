@@ -35,6 +35,7 @@ import {
   MultiSelectEditor,
   NumberEditor,
   RatingEditor,
+  RelationEditor,
   SelectEditor,
   TextEditor,
 } from "./gridEditors";
@@ -135,6 +136,8 @@ export function buildColumnDefs(
         break;
       case "relation":
         cellRenderer = RelationCell;
+        cellEditor = RelationEditor;
+        editable = true;
         break;
       default:
         cellRenderer = TextCell;
@@ -150,13 +153,14 @@ export function buildColumnDefs(
       editable,
       cellEditor,
       cellEditorParams: { config },
-      // Select and multi_select editors are untruncated popup panels
-      // (spec decision 4), so the grid renders them over the cell, never
-      // clipped by the row.
+      // Select, multi_select, and relation editors are untruncated popup
+      // panels (spec decisions 4 & 3), so the grid renders them over the
+      // cell, never clipped by the row.
       cellEditorPopup:
         editable &&
         (column.column_type === "select" ||
-          column.column_type === "multi_select"),
+          column.column_type === "multi_select" ||
+          column.column_type === "relation"),
       // The workspace owns persistence, so editing needs a valueSetter (not a
       // store write) to give AG Grid a mutable source for its newValue. We
       // write into the row's own cellValues map; a failed save is reverted in

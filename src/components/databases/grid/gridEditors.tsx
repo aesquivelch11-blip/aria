@@ -11,7 +11,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // Editors never touch the store; a committed edit reaches the workspace only
 // through the canvas's `onCellValueChanged` seam (spec decision 2).
 import type { DatabaseColumnConfig } from "../../../db/types";
+import type { RelationTargetType } from "../../../db/types";
+import { RelationPicker } from "../RelationPicker";
 import type { GridRowData } from "./gridCells";
+
+const ALL_RELATION_TARGETS: RelationTargetType[] = [
+  "note",
+  "task",
+  "project",
+  "goal",
+  "checkpoint",
+  "mission",
+];
 
 type EditorProps = CustomCellEditorProps<GridRowData, string | null> & {
   /** The Column's config (options), passed via cellEditorParams. */
@@ -88,6 +99,31 @@ export function RatingEditor({ value, config, onValueChange, stopEditing }: Edit
         </button>
       ))}
     </span>
+  );
+}
+
+/* ── relation editor ──────────────────────────────────────────────── */
+
+/** Relation editor: reuses the app's RelationPicker (spec decision 3) to
+ *  search and pick target entities from the DB search index. Each add/remove
+ *  commits through `onValueChange` and closes; Escape/outside-click close
+ *  without a change. Relations stay outward-only (ADR-0003). */
+export function RelationEditor({
+  value,
+  config,
+  onValueChange,
+  stopEditing,
+}: EditorProps) {
+  return (
+    <RelationPicker
+      value={value ?? null}
+      targets={config?.targets ?? ALL_RELATION_TARGETS}
+      onSubmit={(next) => {
+        onValueChange(next);
+        stopEditing();
+      }}
+      onCancel={stopEditing}
+    />
   );
 }
 
