@@ -398,6 +398,17 @@ export function DatabaseWorkspace({
     });
   }
 
+  // Edge "+" row add (ticket 07): unlike handleAddRow, this stays in the
+  // grid — no Row panel — so the new Row's Title Cell can be focused for
+  // immediate typing.
+  async function handleAddRowInline(): Promise<number | undefined> {
+    return wrapMutation(async () => {
+      const id = await repo.createRow(databaseId);
+      await loadData({ silent: true });
+      return id;
+    });
+  }
+
   function handleOpenRow(rowId: number, trigger: HTMLElement) {
     setActiveRowId(rowId);
     setPanelTrigger(trigger);
@@ -539,6 +550,13 @@ export function DatabaseWorkspace({
   function openAddColumn(type: DatabaseColumn["column_type"]) {
     setAddColumnType(type);
     setShowAddColumn(true);
+  }
+
+  // Edge "+" column add (ticket 07): the type picker adds the Column
+  // immediately with a default name, unlike the toolbar's AddColumnForm.
+  // The Column menu's Rename (ticket 06) covers retitling it.
+  function handleAddColumnFromType(type: DatabaseColumn["column_type"]) {
+    void handleAddColumn("New column", type, defaultColumnConfig(type));
   }
 
   async function handleAddColumn(
@@ -940,6 +958,8 @@ export function DatabaseWorkspace({
               onRequestDeleteColumn: setDeletingColumn,
               onDuplicateRow: handleDuplicateActiveRow,
               onRequestDeleteRow: handleRequestDeleteRow,
+              onAddColumn: handleAddColumnFromType,
+              onAddRow: handleAddRowInline,
             }}
             boardProps={{
               databaseId,
@@ -1126,6 +1146,20 @@ const COLUMN_TYPE_HELP: Partial<Record<ColumnType, string>> = {
   rating: "A star rating.",
   relation: "A link to a row in another database.",
 };
+
+// Config for a Column created via the edge "+" picker (ticket 07), which
+// skips AddColumnForm's fields entirely. select/multi_select start with no
+// options and rating/currency start at AddColumnForm's own defaults; the
+// Column menu's Edit config (ticket 06) covers the rest. relation's config
+// is always overridden by handleAddColumn itself.
+function defaultColumnConfig(type: DatabaseColumn["column_type"]): string {
+  if (type === "select" || type === "multi_select") {
+    return JSON.stringify({ options: [] });
+  }
+  if (type === "rating") return JSON.stringify({ max: 5 });
+  if (type === "currency") return JSON.stringify({ symbol: "$", decimals: 2 });
+  return "{}";
+}
 
 function slugify(label: string): string {
   return label

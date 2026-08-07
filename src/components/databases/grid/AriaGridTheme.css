@@ -339,3 +339,96 @@
   height: 10px;
   color: var(--accent);
 }
+
+/* edge "+" affordances (ticket 07): ghost buttons that grow the table from
+ * its edges. Only opacity/pointer-events toggle on reveal (not visibility),
+ * so the buttons stay in the Tab order for keyboard-focus reveal. */
+
+.aria-grid-edge {
+  position: relative;
+}
+
+.ag-edge {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.ag-edge-col {
+  top: 0;
+  right: 6px;
+  height: var(--ag-header-height);
+}
+
+.ag-edge-row-zone {
+  /* Persistent hover hot zone at the bottom-left of the rows area: the
+     last row is often scrolled out of view, so hovering the visible
+     bottom edge is what reveals the row "+". */
+  position: absolute;
+  z-index: 5;
+  left: 6px;
+  bottom: 10px;
+  width: 132px;
+  height: 40px;
+}
+
+.ag-edge-row {
+  bottom: 6px;
+  left: 4px;
+  height: 28px;
+}
+
+.aria-grid-edge:has(.ag-header:hover, .ag-edge-col:hover, .ag-edge-col:focus-within)
+  .ag-edge-col,
+.aria-grid-edge.ag-edge-col-open .ag-edge-col,
+.aria-grid-edge:has(
+    .ag-row-last:hover,
+    .ag-edge-row-zone:hover,
+    .ag-edge-row-zone:focus-within
+  )
+  .ag-edge-row {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.ag-edge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-lift);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.ag-edge-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-elevated));
+}
+
+.ag-edge-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.ag-edge-btn svg {
+  width: 13px;
+  height: 13px;
+}

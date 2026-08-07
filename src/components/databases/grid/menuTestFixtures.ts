@@ -68,6 +68,8 @@ export function menuTestBaseProps(
     onRequestDeleteColumn: vi.fn(),
     onDuplicateRow: vi.fn(),
     onRequestDeleteRow: vi.fn(),
+    onAddColumn: vi.fn(),
+    onAddRow: vi.fn().mockResolvedValue(1),
     ...overrides,
   };
 }

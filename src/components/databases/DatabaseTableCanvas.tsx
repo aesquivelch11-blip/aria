@@ -27,7 +27,9 @@ import { TITLE_COLUMN_KEY } from "../../lib/databaseViews";
 import { buildColumnDefs } from "./grid/columnDefs";
 import type { GridContext, GridRowData } from "./grid/gridCells";
 import type { GridApi } from "@ag-grid-community/core";
+import { EdgePlusButtons } from "./grid/gridEdgeButtons";
 import { nextSortRules } from "./grid/gridHeader";
+import type { ColumnType } from "../../db/types";
 import "./grid/AriaGridTheme.css";
 import "@ag-grid-community/styles/ag-grid.css";
 import "@ag-grid-community/styles/ag-theme-quartz.css";
@@ -73,6 +75,12 @@ export interface DatabaseTableCanvasProps {
   onRequestDeleteColumn: (column: DatabaseColumn) => void;
   onDuplicateRow: (rowId: number) => void;
   onRequestDeleteRow: (row: DatabaseRow) => void;
+  /**
+   * Edge "+" affordances (ticket 07). onAddRow resolves with the new Row's
+   * id so the grid can focus its Title Cell for immediate typing.
+   */
+  onAddColumn: (type: ColumnType) => void;
+  onAddRow: () => Promise<number | undefined>;
 }
 
 /** Quartz theme class follows the app's [data-theme] attribute. */
@@ -114,12 +122,17 @@ export function DatabaseTableCanvas({
   onRequestDeleteColumn,
   onDuplicateRow,
   onRequestDeleteRow,
+  onAddColumn,
+  onAddRow,
 }: DatabaseTableCanvasProps) {
   const themeClass = useGridThemeClass();
   const gridApiRef = useRef<GridApi<GridRowData> | null>(null);
   // Per-Cell save failures, keyed `${rowId}:${columnId}`; rendered by the cell
   // renderers (ticket 02). Cleared whenever a new edit commits for the Cell.
   const [cellErrors, setCellErrors] = useState<Record<string, string>>({});
+  // Keeps the Column "+" ghost button revealed while its type picker is
+  // open, even after the pointer leaves the header (ticket 07).
+  const [columnPickerOpen, setColumnPickerOpen] = useState(false);
 
   const rowData = useMemo<GridRowData[]>(
     () =>
@@ -245,7 +258,9 @@ export function DatabaseTableCanvas({
   return (
     <section
       aria-label={tableLabel ?? "Database rows"}
-      className={`${themeClass} aria-grid absolute inset-0`}
+      className={`${themeClass} aria-grid aria-grid-edge absolute inset-0 ${
+        columnPickerOpen ? "ag-edge-col-open" : ""
+      }`}
     >
       <AgGridReact<GridRowData>
         modules={[CommunityFeaturesModule, ClientSideRowModelModule]}
@@ -269,6 +284,12 @@ export function DatabaseTableCanvas({
         animateRows
         onCellValueChanged={onCellValueChangedEvent}
         onRowDragEnd={onRowDragEndEvent}
+      />
+      <EdgePlusButtons
+        gridApiRef={gridApiRef}
+        onAddColumn={onAddColumn}
+        onAddRow={onAddRow}
+        onPickerOpenChange={setColumnPickerOpen}
       />
     </section>
   );
