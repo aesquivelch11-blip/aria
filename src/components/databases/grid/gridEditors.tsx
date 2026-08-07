@@ -53,6 +53,44 @@ export const TextEditor = createEditor("text");
 export const NumberEditor = createEditor("number");
 export const DateEditor = createEditor("date");
 
+/* ── rating editor ────────────────────────────────────────────────── */
+
+const STAR_PATH =
+  "M8 1.5l2 4.05 4.47.65-3.23 3.15.76 4.45L8 11.6l-4 2.2.76-4.45L1.53 6.2 6 5.55z";
+
+/** Rating editor: an in-cell row of star buttons (spec decision 3). The
+ *  chosen star commits immediately via `onValueChange` + `stopEditing`. */
+export function RatingEditor({ value, config, onValueChange, stopEditing }: EditorProps) {
+  const max = config?.max ?? 5;
+  const rating = value == null ? 0 : Number(value) || 0;
+  return (
+    <span className="ag-rating ag-rating-editor">
+      {Array.from({ length: max }, (_, i) => (
+        <button
+          key={i}
+          type="button"
+          className="ag-rating-btn"
+          aria-label={`Rate ${i + 1} of ${max}`}
+          onClick={() => {
+            onValueChange(String(i + 1));
+            stopEditing();
+          }}
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className={`ag-rating-star ${
+              i < rating ? "ag-rating-star-filled" : "ag-rating-star-empty"
+            }`}
+          >
+            <path d={STAR_PATH} />
+          </svg>
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /* ── popup editors (select, multi_select) ─────────────────────────── */
 
 /** Panel shared by the popup editors: focusable so Enter/Escape land here. */

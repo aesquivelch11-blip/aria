@@ -138,6 +138,7 @@ export function DatabaseTableCanvas({
       onUpdateRowTitle,
       onChangeType,
       onEditColumnConfig,
+      onCellValueChanged,
       cellErrors: cellErrorsMap,
     }),
     [
@@ -146,6 +147,7 @@ export function DatabaseTableCanvas({
       onUpdateRowTitle,
       onChangeType,
       onEditColumnConfig,
+      onCellValueChanged,
       cellErrorsMap,
     ],
   );

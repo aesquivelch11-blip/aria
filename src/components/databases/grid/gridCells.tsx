@@ -35,6 +35,12 @@ export interface GridContext {
   relationTitles: Map<string, string>;
   onOpenRow: (rowId: number, trigger: HTMLElement) => void;
   onUpdateRowTitle: (rowId: number, title: string) => void;
+  /** Commits for non-editable Cells (checkbox) through the same seam. */
+  onCellValueChanged: (
+    rowId: number,
+    columnId: number,
+    value: string | null,
+  ) => void | Promise<void>;
   /** Column menu intents; the menus land with the menus ticket. */
   onChangeType: (column: DatabaseColumn) => void;
   onEditColumnConfig: (column: DatabaseColumn) => void;
@@ -275,19 +281,48 @@ export function MultiSelectCell({ value, config }: GridCellProps) {
   );
 }
 
-export function CheckboxCell({ value }: GridCellProps) {
+export function CheckboxCell({
+  value,
+  colDef,
+  data,
+  context,
+  eGridCell,
+}: GridCellProps) {
+  const on = value === "1";
+  const rowId = data?.row.id;
+  const colId = colDef?.colId;
+  const commit = (next: boolean) => {
+    if (rowId == null || !colId) return;
+    void context.onCellValueChanged(rowId, Number(colId), next ? "1" : "0");
+  };
+
+  // Space toggles when keyboard focus is on the Cell (grid cell nav), not
+  // just on the checkbox input itself.
+  useEffect(() => {
+    const el = eGridCell;
+    if (!el || rowId == null || !colId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        commit(!on);
+      }
+    };
+    el.addEventListener("keydown", onKeyDown);
+    return () => el.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eGridCell, rowId, colId, on]);
+
   return (
-    <span
-      className="ag-check-visual"
-      data-checked={value === "1" ? "true" : "false"}
-      aria-hidden="true"
-    >
-      {value === "1" ? (
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M3 8.5l3.2 3.2L13 4.8" />
-        </svg>
-      ) : null}
-    </span>
+    <input
+      type="checkbox"
+      className="ag-check-input"
+      checked={on}
+      aria-label={colDef?.headerName ?? "Checkbox"}
+      tabIndex={-1}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => commit(e.target.checked)}
+    />
   );
 }
 

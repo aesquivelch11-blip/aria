@@ -190,11 +190,13 @@ describe("DatabaseTableCanvas", () => {
     }).format(12.5)}`;
     expect(screen.getAllByText(expectedPrice).length).toBe(2);
 
-    // rating stars and checkbox visuals
+    // rating stars and checkbox toggles (real inputs, ticket 04)
     expect(screen.getAllByLabelText("3 of 5").length).toBe(2);
-    const checkVisuals = document.querySelectorAll(".ag-check-visual");
-    expect(checkVisuals[0]).toHaveAttribute("data-checked", "true");
-    expect(checkVisuals[1]).toHaveAttribute("data-checked", "false");
+    const checkboxes = screen.getAllByRole("checkbox", {
+      name: "Favourite",
+    });
+    expect(checkboxes[0]).toBeChecked();
+    expect(checkboxes[1]).not.toBeChecked();
   });
 
   it("shows the Empty hint on cells without values", async () => {
@@ -659,3 +661,89 @@ describe("DatabaseTableCanvas select editors", () => {
   });
 });
 
+
+// Ticket 04: checkbox, rating, url, and currency Cells. Checkbox toggles on
+// click and Space and never enters edit mode; rating picks a value by
+// clicking a star; url renders as a link that opens; currency formats per
+// the Column's symbol and decimals config.
+describe("DatabaseTableCanvas checkbox/rating/url/currency cells", () => {
+  beforeEach(() => {
+    installAgGridTestStubs();
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  it("toggles a checkbox on click, commits, and never enters edit mode", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const checkbox = (
+      await screen.findAllByRole("checkbox", { name: "Favourite" })
+    )[0];
+    expect(checkbox).toBeChecked(); // row 1 holds "1"
+
+    await user.click(checkbox);
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 6, "0");
+    // The toggle is a direct renderer commit: no editor opened, the Cell
+    // never entered edit mode (no text/date/number editor in the DOM).
+    expect(screen.queryByDisplayValue("Some text")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rate 1 of 5" })).not.toBeInTheDocument();
+  });
+
+  it("toggles a checkbox with Space when the Cell is focused", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const checkbox = (
+      await screen.findAllByRole("checkbox", { name: "Favourite" })
+    )[0];
+    const cellEl = checkbox.closest(".ag-cell") as HTMLElement;
+    cellEl.focus();
+    await user.keyboard(" ");
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 6, "0");
+    expect(onCellValueChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("picks a rating by clicking a star and commits", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const rating = (await screen.getAllByLabelText("3 of 5"))[0];
+    await user.click(rating); // single click opens the rating editor
+
+    const star = screen.getByRole("button", { name: "Rate 5 of 5" });
+    await user.click(star);
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 9, "5");
+  });
+
+  it("renders a url Cell as a link that opens externally", async () => {
+    render(<DatabaseTableCanvas {...baseProps()} />);
+    const link = (await screen.findAllByRole("link", { name: /example\.com/ }))[0];
+    expect(link).toHaveAttribute("href", "https://example.com/book");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("formats currency with the Column's symbol and decimals", async () => {
+    render(
+      <DatabaseTableCanvas
+        {...baseProps({
+          visibleColumns: [
+            column(8, "Price", "currency", JSON.stringify({ symbol: "$", decimals: 0 })),
+          ],
+          cellsMap: new Map([[1, [cell(1, 8, "12.5")]]]),
+        })}
+      />,
+    );
+    expect(await screen.findByText("$13")).toBeInTheDocument();
+  });
+});

@@ -198,31 +198,35 @@
   stroke-width: 1.5;
 }
 
-/* checkbox cells: display-only visual until the interactive renderer
-   (ticket 04) replaces it with a real input */
+/* checkbox cells: a real HTML checkbox (ticket 04) — interactive toggle
+   that never enters edit mode */
 
-.ag-check-visual {
-  display: flex;
-  height: 16px;
-  width: 16px;
+.ag-check-input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* rating editor: star buttons (ticket 04) */
+
+.ag-rating-editor {
+  height: 100%;
+}
+
+.ag-rating-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 2px solid var(--border);
-  color: var(--accent-foreground);
+  padding: 2px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
 }
 
-.ag-check-visual[data-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.ag-check-visual svg {
-  width: 10px;
-  height: 10px;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  fill: none;
+.ag-rating-btn:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 /* header */

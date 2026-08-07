@@ -34,6 +34,7 @@ import {
   DateEditor,
   MultiSelectEditor,
   NumberEditor,
+  RatingEditor,
   SelectEditor,
   TextEditor,
 } from "./gridEditors";
@@ -123,6 +124,8 @@ export function buildColumnDefs(
         break;
       case "rating":
         cellRenderer = RatingCell;
+        cellEditor = RatingEditor;
+        editable = true;
         break;
       case "url":
         cellRenderer = UrlCell;
