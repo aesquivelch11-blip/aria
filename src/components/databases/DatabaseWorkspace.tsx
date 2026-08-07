@@ -463,13 +463,6 @@ export function DatabaseWorkspace({
     });
   }
 
-  async function handleDuplicateRow(rowId: number) {
-    await wrapMutation(async () => {
-      await repo.duplicateRow(rowId);
-      await loadData({ silent: true });
-    });
-  }
-
   async function handleCellSave(
     rowId: number,
     columnId: number,
@@ -576,41 +569,11 @@ export function DatabaseWorkspace({
     });
   }
 
-  async function handleRenameColumn(columnId: number, name: string) {
-    await wrapMutation(async () => {
-      await repo.updateColumn(columnId, { name });
-      await loadData({ silent: true });
-    });
-  }
-
   async function handleDeleteColumn(column: DatabaseColumn) {
     await wrapMutation(async () => {
       await repo.deleteCellsForColumn(column.id);
       await repo.deleteColumn(column.id);
       setDeletingColumn(null);
-      await loadData({ silent: true });
-    });
-  }
-
-  async function handleMoveColumn(columnId: number, direction: -1 | 1) {
-    const idx = columns.findIndex((c) => c.id === columnId);
-    if (idx < 0) return;
-    const targetIdx = idx + direction;
-    if (targetIdx < 0 || targetIdx >= columns.length) return;
-    const newOrder = [...columns];
-    [newOrder[idx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[idx]];
-    await wrapMutation(async () => {
-      await repo.reorderColumns(
-        databaseId,
-        newOrder.map((c) => c.id),
-      );
-      await loadData({ silent: true });
-    });
-  }
-
-  async function handleReorderColumns(orderedColumnIds: number[]) {
-    await wrapMutation(async () => {
-      await repo.reorderColumns(databaseId, orderedColumnIds);
       await loadData({ silent: true });
     });
   }

@@ -13,6 +13,10 @@ import type {
   SelectOption,
 } from "../../../db/types";
 import { decodeRelationRefs } from "../../../lib/databaseViews";
+import {
+  formatCellCurrency,
+  formatCellDate,
+} from "../cellFormats";
 
 /** Row shape the grid renders: the Row plus a per-row column→value lookup. */
 export interface GridRowData {
@@ -49,29 +53,6 @@ function parseConfig(raw: string | undefined): DatabaseColumnConfig {
   } catch {
     return {};
   }
-}
-
-function formatDate(value: string): string {
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
-}
-
-function formatCurrency(
-  value: string,
-  symbol: string | undefined,
-  decimals: number | undefined,
-): string {
-  const amount = Number(value);
-  if (Number.isNaN(amount)) return value;
-  return `${symbol ?? "$"}${new Intl.NumberFormat(undefined, {
-    minimumFractionDigits: decimals ?? 2,
-    maximumFractionDigits: decimals ?? 2,
-  }).format(amount)}`;
 }
 
 function Chip({ option }: { option: SelectOption }) {
@@ -203,7 +184,7 @@ export function NumberCell({ value }: GridCellProps) {
 export function DateCell({ value }: GridCellProps) {
   if (value == null || value === "") return EMPTY_HINT;
   return (
-    <span className="ag-cell-num text-sm text-text">{formatDate(value)}</span>
+    <span className="ag-cell-num text-sm text-text">{formatCellDate(value)}</span>
   );
 }
 
@@ -284,7 +265,7 @@ export function CurrencyCell({ value, config }: GridCellProps) {
   if (value == null || value === "") return EMPTY_HINT;
   return (
     <span className="ag-cell-num text-sm text-text">
-      {formatCurrency(value, config.symbol, config.decimals)}
+      {formatCellCurrency(value, config.symbol, config.decimals)}
     </span>
   );
 }

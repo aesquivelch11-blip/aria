@@ -1,6 +1,7 @@
 import { ExternalLink, Star } from "lucide-react";
 import type { ColumnType, DatabaseColumnConfig, SelectOption } from "../../db/types";
 import { decodeRelationRefs } from "../../lib/databaseViews";
+import { formatCellCurrency, formatCellDate } from "./cellFormats";
 import { cn } from "../../lib/utils";
 
 interface CellRendererProps {
@@ -92,16 +93,9 @@ export function CellRenderer({
       );
 
     case "date": {
-      const d = new Date(`${value}T00:00:00`);
-      if (Number.isNaN(d.getTime())) return <span className="text-sm text-text">{value}</span>;
+      const formatted = formatCellDate(value);
       return (
-        <span className="text-sm text-text">
-          {new Intl.DateTimeFormat(undefined, {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          }).format(d)}
-        </span>
+        <span className="text-sm text-text">{formatted}</span>
       );
     }
 
@@ -163,21 +157,11 @@ export function CellRenderer({
       );
 
     case "currency": {
-      const num = Number(value);
-      if (Number.isNaN(num))
-        return <span className="text-sm text-text">{value}</span>;
-      const decimals = cfg.decimals ?? 2;
       // Locale-neutral like the date branch: grouping follows the user's
       // environment, not a hardcoded en-US.
-      const formatted = new Intl.NumberFormat(undefined, {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals,
-      }).format(num);
+      const formatted = formatCellCurrency(value, cfg.symbol, cfg.decimals);
       return (
-        <span className="text-sm tabular-nums text-text">
-          {cfg.symbol ?? "$"}
-          {formatted}
-        </span>
+        <span className="text-sm tabular-nums text-text">{formatted}</span>
       );
     }
 
