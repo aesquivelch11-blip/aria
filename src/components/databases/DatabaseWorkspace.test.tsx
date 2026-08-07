@@ -47,7 +47,7 @@ vi.mock("@dnd-kit/utilities", () => ({
 // canvas's own rendering and behaviors are covered in
 // DatabaseTableCanvas.test.tsx with the real grid.
 interface FakeGridEvent {
-  data: { row: { id: number } };
+  data: { row: { id: number }; cellValues: Map<number, string | null> };
   column: { getColId: () => string };
   newValue: string | null;
 }
@@ -608,7 +608,7 @@ describe("DatabaseWorkspace", () => {
     // grid event; the workspace runs the optimistic save path).
     await screen.findByRole("button", { name: "New row" });
     capturedGridProps?.onCellValueChanged?.({
-      data: { row: { id: 1 } },
+      data: { row: { id: 1 }, cellValues: new Map([[1, "reading"]]) },
       column: { getColId: () => "1" },
       newValue: "reading",
     });
@@ -657,7 +657,7 @@ describe("DatabaseWorkspace", () => {
 
     const commit = () =>
       capturedGridProps?.onCellValueChanged?.({
-        data: { row: { id: 1 } },
+        data: { row: { id: 1 }, cellValues: new Map([[1, "reading"]]) },
         column: { getColId: () => "1" },
         newValue: "reading",
       });
