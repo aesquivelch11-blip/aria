@@ -144,6 +144,11 @@ function baseProps(
     onReorderRows: vi.fn(),
     onChangeType: vi.fn(),
     onEditColumnConfig: vi.fn(),
+    onRenameColumn: vi.fn(),
+    onMoveColumn: vi.fn(),
+    onRequestDeleteColumn: vi.fn(),
+    onDuplicateRow: vi.fn(),
+    onRequestDeleteRow: vi.fn(),
     ...overrides,
   };
 }
@@ -844,4 +849,5 @@ describe("DatabaseTableCanvas relation cells", () => {
     // And it never shows a raw id or "unavailable #id" fallback.
     expect(relationCell).not.toHaveTextContent("#");
   });
+
 });

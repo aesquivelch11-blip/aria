@@ -1,5 +1,5 @@
 import type { CustomCellRendererProps } from "@ag-grid-community/react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MoreVertical } from "lucide-react";
 // Display cell renderers for the Databases grid (ticket 01: basic display).
 // Each renderer formats the raw stored string for one Column type; editors
 // and interactive behaviors land with their tickets. Renderers read the
@@ -17,6 +17,7 @@ import {
   formatCellCurrency,
   formatCellDate,
 } from "../cellFormats";
+import { GridMenuDivider, GridMenuItem, GridMenuPortal } from "./GridMenuPortal";
 
 /** Row shape the grid renders: the Row plus a per-row column→value lookup. */
 export interface GridRowData {
@@ -41,9 +42,15 @@ export interface GridContext {
     columnId: number,
     value: string | null,
   ) => void | Promise<void>;
-  /** Column menu intents; the menus land with the menus ticket. */
+  /** Column menu intents (ticket 06). */
   onChangeType: (column: DatabaseColumn) => void;
   onEditColumnConfig: (column: DatabaseColumn) => void;
+  onRenameColumn: (column: DatabaseColumn, name: string) => void;
+  onMoveColumn: (column: DatabaseColumn, direction: "left" | "right") => void;
+  onRequestDeleteColumn: (column: DatabaseColumn) => void;
+  /** Row menu intents (ticket 06). */
+  onDuplicateRow: (rowId: number) => void;
+  onRequestDeleteRow: (row: DatabaseRow) => void;
   /** Per-Cell save failures, keyed by `${rowId}:${columnId}`. */
   cellErrors: ReadonlyMap<string, string>;
 }
@@ -101,8 +108,10 @@ function RatingStars({ value, max }: { value: number; max: number }) {
 
 export function TitleCell({ data, context }: GridCellProps) {
   const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState(data?.row.title ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (editing) {
@@ -173,6 +182,43 @@ export function TitleCell({ data, context }: GridCellProps) {
           <path d="M11.5 2.5l2 2L6 12l-3 1 1-3z" />
         </svg>
       </button>
+      <button
+        ref={menuBtnRef}
+        type="button"
+        aria-label={`Row menu: ${title || "Untitled"}`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((open) => !open)}
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-button text-text-tertiary opacity-0 transition-opacity duration-[var(--motion-duration-base)] hover:bg-surface hover:text-text focus-visible:opacity-100"
+      >
+        <MoreVertical size={12} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      {menuOpen && (
+        <GridMenuPortal
+          anchorRef={menuBtnRef}
+          label={`Row menu: ${title || "Untitled"}`}
+          onClose={() => setMenuOpen(false)}
+        >
+          <GridMenuItem
+            onSelect={() => {
+              setMenuOpen(false);
+              context.onDuplicateRow(row.id);
+            }}
+          >
+            Duplicate
+          </GridMenuItem>
+          <GridMenuDivider />
+          <GridMenuItem
+            danger
+            onSelect={() => {
+              setMenuOpen(false);
+              context.onRequestDeleteRow(row);
+            }}
+          >
+            Delete row
+          </GridMenuItem>
+        </GridMenuPortal>
+      )}
     </span>
   );
 }

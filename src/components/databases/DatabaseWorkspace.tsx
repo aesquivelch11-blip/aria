@@ -25,6 +25,7 @@ import {
 import {
   applyDatabaseView,
   decodeRelationRefs,
+  mergeReorderedColumnIds,
   parseDatabaseViewConfig,
 } from "../../lib/databaseViews";
 import { cn } from "../../lib/utils";
@@ -578,6 +579,42 @@ export function DatabaseWorkspace({
     });
   }
 
+  async function handleRenameColumn(column: DatabaseColumn, name: string) {
+    await wrapMutation(async () => {
+      await repo.updateColumn(column.id, { name });
+      setColumns((prev) =>
+        prev.map((c) => (c.id === column.id ? { ...c, name } : c)),
+      );
+    });
+  }
+
+  // ADR-0007: Column order is global, not per-view, so a move reorders the
+  // full Column list; mergeReorderedColumnIds keeps hidden Columns in their
+  // absolute slots while the visible ones swap.
+  async function handleMoveColumn(
+    column: DatabaseColumn,
+    direction: "left" | "right",
+  ) {
+    const index = visibleColumns.findIndex((c) => c.id === column.id);
+    const swapIndex = direction === "left" ? index - 1 : index + 1;
+    if (index === -1 || swapIndex < 0 || swapIndex >= visibleColumns.length) {
+      return;
+    }
+    const reorderedVisible = [...visibleColumns];
+    [reorderedVisible[index], reorderedVisible[swapIndex]] = [
+      reorderedVisible[swapIndex],
+      reorderedVisible[index],
+    ];
+    const fullOrder = mergeReorderedColumnIds(
+      columns,
+      reorderedVisible.map((c) => c.id),
+    );
+    await wrapMutation(async () => {
+      await repo.reorderColumns(databaseId, fullOrder);
+      await loadData({ silent: true });
+    });
+  }
+
   // ADR-0002: manual row order is one shared concept, so every drag gate must
   // stay in lockstep. The board omits the sort term because board views never
   // sort (config.sort is always empty for them).
@@ -898,6 +935,11 @@ export function DatabaseWorkspace({
               onReorderRows: handleReorderRows,
               onChangeType: setChangingTypeCol,
               onEditColumnConfig: setEditingColumn,
+              onRenameColumn: handleRenameColumn,
+              onMoveColumn: handleMoveColumn,
+              onRequestDeleteColumn: setDeletingColumn,
+              onDuplicateRow: handleDuplicateActiveRow,
+              onRequestDeleteRow: handleRequestDeleteRow,
             }}
             boardProps={{
               databaseId,

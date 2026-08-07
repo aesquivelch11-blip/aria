@@ -83,13 +83,16 @@ export function buildColumnDefs(
     },
   ];
 
-  for (const column of visibleColumns) {
+  visibleColumns.forEach((column, index) => {
     const columnId = String(column.id);
     const config = parseConfig(column.config);
     const params: GridCellParams = { ...cellParams, config };
     const headerParams: AriaHeaderParams = {
       sortDir: sortDirFor(sort, column.id),
       onSort: (dir) => onSort(column.id, dir),
+      column,
+      canMoveLeft: index > 0,
+      canMoveRight: index < visibleColumns.length - 1,
     };
     let cellRenderer: ColDef<GridRowData>["cellRenderer"];
     let cellEditor: ColDef<GridRowData>["cellEditor"];
@@ -176,7 +179,7 @@ export function buildColumnDefs(
       headerComponent: AriaHeader,
       headerComponentParams: headerParams,
     });
-  }
+  });
 
   return defs;
 }

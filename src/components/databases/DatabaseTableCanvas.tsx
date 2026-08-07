@@ -63,12 +63,16 @@ export interface DatabaseTableCanvasProps {
   /** A Row drag ended with the grid's new Row order (Manual row order). */
   onReorderRows: (orderedIds: number[]) => void;
   /**
-   * Column menu intents (spec decision 2): the menus themselves land with
-   * the menus ticket; the workspace-owned dialogs they open are wired here
-   * so the seam contract is exercised end to end.
+   * Column and Row menu intents (ticket 06). The dialogs onChangeType and
+   * onEditColumnConfig open are workspace-owned.
    */
   onChangeType: (column: DatabaseColumn) => void;
   onEditColumnConfig: (column: DatabaseColumn) => void;
+  onRenameColumn: (column: DatabaseColumn, name: string) => void;
+  onMoveColumn: (column: DatabaseColumn, direction: "left" | "right") => void;
+  onRequestDeleteColumn: (column: DatabaseColumn) => void;
+  onDuplicateRow: (rowId: number) => void;
+  onRequestDeleteRow: (row: DatabaseRow) => void;
 }
 
 /** Quartz theme class follows the app's [data-theme] attribute. */
@@ -105,6 +109,11 @@ export function DatabaseTableCanvas({
   onReorderRows,
   onChangeType,
   onEditColumnConfig,
+  onRenameColumn,
+  onMoveColumn,
+  onRequestDeleteColumn,
+  onDuplicateRow,
+  onRequestDeleteRow,
 }: DatabaseTableCanvasProps) {
   const themeClass = useGridThemeClass();
   const gridApiRef = useRef<GridApi<GridRowData> | null>(null);
@@ -138,6 +147,11 @@ export function DatabaseTableCanvas({
       onUpdateRowTitle,
       onChangeType,
       onEditColumnConfig,
+      onRenameColumn,
+      onMoveColumn,
+      onRequestDeleteColumn,
+      onDuplicateRow,
+      onRequestDeleteRow,
       onCellValueChanged,
       cellErrors: cellErrorsMap,
     }),
@@ -147,6 +161,11 @@ export function DatabaseTableCanvas({
       onUpdateRowTitle,
       onChangeType,
       onEditColumnConfig,
+      onRenameColumn,
+      onMoveColumn,
+      onRequestDeleteColumn,
+      onDuplicateRow,
+      onRequestDeleteRow,
       onCellValueChanged,
       cellErrorsMap,
     ],
