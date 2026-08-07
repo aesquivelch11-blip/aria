@@ -38,6 +38,8 @@ export interface GridContext {
   /** Column menu intents; the menus land with the menus ticket. */
   onChangeType: (column: DatabaseColumn) => void;
   onEditColumnConfig: (column: DatabaseColumn) => void;
+  /** Per-Cell save failures, keyed by `${rowId}:${columnId}`. */
+  cellErrors: ReadonlyMap<string, string>;
 }
 
 export type GridCellProps = CustomCellRendererProps<
@@ -171,20 +173,79 @@ export function TitleCell({ data, context }: GridCellProps) {
 
 const EMPTY_HINT = <span className="ag-cell-empty">Empty</span>;
 
-export function TextCell({ value }: GridCellProps) {
-  if (value == null || value === "") return EMPTY_HINT;
-  return <span className="ag-cell-text text-sm text-text">{value}</span>;
-}
-
-export function NumberCell({ value }: GridCellProps) {
-  if (value == null || value === "") return EMPTY_HINT;
-  return <span className="ag-cell-num text-sm text-text">{value}</span>;
-}
-
-export function DateCell({ value }: GridCellProps) {
-  if (value == null || value === "") return EMPTY_HINT;
+/** Per-Cell save-failure indicator (ticket 02). Shown when the workspace's
+ *  optimistic save for this Cell rejected; the canvas reverted the value. */
+function CellErrorBadge({ props }: { props: GridCellProps }) {
+  const { context, data, colDef } = props;
+  const message =
+    data && colDef?.colId
+      ? context.cellErrors.get(`${data.row.id}:${colDef.colId}`)
+      : undefined;
+  if (!message) return null;
   return (
-    <span className="ag-cell-num text-sm text-text">{formatCellDate(value)}</span>
+    <span
+      role="alert"
+      title={`Couldn't save: ${message}`}
+      className="absolute right-1 top-0 flex h-full items-center text-danger"
+      aria-label={`Couldn't save this cell: ${message}`}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
+        <path
+          d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zm0 3v4M8 11.5v.01"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/** Wrapper for editable cells: reserves the error-badge slot and shows the
+ *  Empty hint when there is no value. */
+function CellShell({
+  props,
+  children,
+}: {
+  props: GridCellProps;
+  children?: React.ReactNode;
+}) {
+  return (
+    <span className="relative block h-full">
+      {children ?? EMPTY_HINT}
+      <CellErrorBadge props={props} />
+    </span>
+  );
+}
+
+export function TextCell(props: GridCellProps) {
+  const { value } = props;
+  if (value == null || value === "") return <CellShell props={props} />;
+  return (
+    <CellShell props={props}>
+      <span className="ag-cell-text text-sm text-text">{value}</span>
+    </CellShell>
+  );
+}
+
+export function NumberCell(props: GridCellProps) {
+  const { value } = props;
+  if (value == null || value === "") return <CellShell props={props} />;
+  return (
+    <CellShell props={props}>
+      <span className="ag-cell-num text-sm text-text">{value}</span>
+    </CellShell>
+  );
+}
+
+export function DateCell(props: GridCellProps) {
+  const { value } = props;
+  if (value == null || value === "") return <CellShell props={props} />;
+  return (
+    <CellShell props={props}>
+      <span className="ag-cell-num text-sm text-text">{formatCellDate(value)}</span>
+    </CellShell>
   );
 }
 

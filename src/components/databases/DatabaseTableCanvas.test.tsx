@@ -4,9 +4,9 @@ import { useState } from "react";
 // DatabaseTableCanvas tests: the grid renders the View's Rows and Columns
 // with Aria's per-type display, honors persisted widths and the View sort,
 // and surfaces user gestures through the workspace seam. The real AG Grid
-// runs here (jsdom with layout stubs — see grid/testUtils.ts); interactions
-// that need real layout (single-click editing, drag) are browser-verified
-// per the spec's testing decisions.
+// runs here (jsdom with layout stubs — see grid/testUtils.ts). Single-click
+// editing is a plain click/key listener, so it is exercisable in jsdom; drag
+// (which needs real layout) stays browser-verified per the spec's decisions.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   DatabaseCell,
@@ -359,3 +359,209 @@ describe("DatabaseTableCanvas", () => {
     );
   });
 });
+
+// Ticket 02: single-click cell editing for text, number, and date Columns.
+// jsdom has no layout engine, but AG Grid's single-click-edit mode is a plain
+// click listener (no layout math involved), so it is exercisable here.
+describe("DatabaseTableCanvas cell editing", () => {
+  beforeEach(() => {
+    installAgGridTestStubs();
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  it("opens a text editor on single click and commits on Enter", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const textCell = (await screen.findAllByText("Some text"))[0];
+    await user.click(textCell);
+
+    const input = screen.getByDisplayValue("Some text");
+    await user.clear(input);
+    await user.type(input, "New text");
+    await user.keyboard("{Enter}");
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 1, "New text");
+  });
+
+  it("reverts a text edit on Escape without calling onCellValueChanged", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const textCell = (await screen.findAllByText("Some text"))[0];
+    await user.click(textCell);
+
+    const input = screen.getByDisplayValue("Some text");
+    await user.clear(input);
+    await user.type(input, "New text");
+    await user.keyboard("{Escape}");
+
+    expect(onCellValueChanged).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("New text")).not.toBeInTheDocument();
+    expect((await screen.findAllByText("Some text"))[0]).toBeVisible();
+  });
+
+  it("opens a number editor on single click and commits on Enter", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const numberCell = (await screen.findAllByText("42"))[0];
+    await user.click(numberCell);
+
+    const input = screen.getByDisplayValue("42");
+    await user.clear(input);
+    await user.type(input, "99");
+    await user.keyboard("{Enter}");
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 2, "99");
+  });
+
+  it("opens a date editor on single click and commits on Enter", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const expectedDate = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date("2026-07-30T00:00:00"));
+    const dateCell = (await screen.findAllByText(expectedDate))[0];
+    await user.click(dateCell);
+
+    const input = screen.getByDisplayValue("2026-07-30");
+    await user.clear(input);
+    await user.type(input, "2026-08-01");
+    await user.keyboard("{Enter}");
+
+    expect(onCellValueChanged).toHaveBeenCalledWith(1, 3, "2026-08-01");
+  });
+
+  it("surfaces a per-Cell error when the save fails", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn().mockRejectedValue(new Error("Offline"));
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const textCell = (await screen.findAllByText("Some text"))[0];
+    await user.click(textCell);
+    const input = screen.getByDisplayValue("Some text");
+    await user.clear(input);
+    await user.type(input, "New text");
+    await user.keyboard("{Enter}");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAccessibleName("Couldn't save this cell: Offline");
+  });
+
+  it("reverts a number edit on Escape without committing", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const numberCell = (await screen.findAllByText("42"))[0];
+    await user.click(numberCell);
+    const input = screen.getByDisplayValue("42");
+    await user.clear(input);
+    await user.type(input, "99");
+    await user.keyboard("{Escape}");
+
+    expect(onCellValueChanged).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("99")).not.toBeInTheDocument();
+    expect((await screen.findAllByText("42"))[0]).toBeVisible();
+  });
+
+  it("reverts a date edit on Escape without committing", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn();
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const expectedDate = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date("2026-07-30T00:00:00"));
+    const dateCell = (await screen.findAllByText(expectedDate))[0];
+    await user.click(dateCell);
+    const input = screen.getByDisplayValue("2026-07-30");
+    await user.clear(input);
+    await user.type(input, "2026-08-01");
+    await user.keyboard("{Escape}");
+
+    expect(onCellValueChanged).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("2026-08-01")).not.toBeInTheDocument();
+    expect((await screen.findAllByText(expectedDate))[0]).toBeVisible();
+  });
+
+  it("surfaces a per-Cell error when a number save fails", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn().mockRejectedValue(new Error("Offline"));
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const numberCell = (await screen.findAllByText("42"))[0];
+    await user.click(numberCell);
+    const input = screen.getByDisplayValue("42");
+    await user.clear(input);
+    await user.type(input, "99");
+    await user.keyboard("{Enter}");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAccessibleName("Couldn't save this cell: Offline");
+  });
+
+  it("surfaces a per-Cell error when a date save fails", async () => {
+    const user = userEvent.setup();
+    const onCellValueChanged = vi.fn().mockRejectedValue(new Error("Offline"));
+    render(<DatabaseTableCanvas {...baseProps({ onCellValueChanged })} />);
+
+    const expectedDate = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date("2026-07-30T00:00:00"));
+    const dateCell = (await screen.findAllByText(expectedDate))[0];
+    await user.click(dateCell);
+    const input = screen.getByDisplayValue("2026-07-30");
+    await user.clear(input);
+    await user.type(input, "2026-08-01");
+    await user.keyboard("{Enter}");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAccessibleName("Couldn't save this cell: Offline");
+  });
+
+  it("opens the editor with Enter from keyboard focus", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseTableCanvas {...baseProps()} />);
+
+    // Select the text Cell without starting an edit (programmatic focus),
+    // then Enter opens the editor — the keyboard path into editing.
+    const textCell = (await screen.findAllByText("Some text"))[0];
+    const gridCell = textCell.closest(".ag-cell") as HTMLElement;
+    gridCell.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByDisplayValue("Some text")).toBeVisible();
+  });
+
+  it("moves between Cells with arrow keys and opens the next editor on Enter", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseTableCanvas {...baseProps()} />);
+
+    const textCell = (await screen.findAllByText("Some text"))[0];
+    const gridCell = textCell.closest(".ag-cell") as HTMLElement;
+    gridCell.focus();
+    await user.keyboard("{ArrowRight}");
+
+    // Focus has moved to the next Cell (number column); Enter opens its editor.
+    await user.keyboard("{Enter}");
+    expect(screen.getByDisplayValue("42")).toBeVisible();
+  });
+});
+

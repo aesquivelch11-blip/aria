@@ -30,6 +30,7 @@ import {
   TitleCell,
   UrlCell,
 } from "./gridCells";
+import { DateEditor, NumberEditor, TextEditor } from "./gridEditors";
 import { AriaHeader, type AriaHeaderParams, type SortDir } from "./gridHeader";
 
 export const TITLE_COL_ID = TITLE_COLUMN_KEY;
@@ -83,15 +84,23 @@ export function buildColumnDefs(
       onSort: (dir) => onSort(column.id, dir),
     };
     let cellRenderer: ColDef<GridRowData>["cellRenderer"];
+    let cellEditor: ColDef<GridRowData>["cellEditor"];
+    let editable = false;
     switch (column.column_type) {
       case "text":
         cellRenderer = TextCell;
+        cellEditor = TextEditor;
+        editable = true;
         break;
       case "number":
         cellRenderer = NumberCell;
+        cellEditor = NumberEditor;
+        editable = true;
         break;
       case "date":
         cellRenderer = DateCell;
+        cellEditor = DateEditor;
+        editable = true;
         break;
       case "select":
         cellRenderer = SelectCell;
@@ -125,6 +134,20 @@ export function buildColumnDefs(
       valueGetter: (p) => p.data?.cellValues.get(column.id) ?? null,
       cellRenderer,
       cellRendererParams: params,
+      editable,
+      cellEditor,
+      // The workspace owns persistence, so editing needs a valueSetter (not a
+      // store write) to give AG Grid a mutable source for its newValue. We
+      // write into the row's own cellValues map; a failed save is reverted in
+      // the canvas's onCellValueChanged handler.
+      ...(editable
+        ? {
+            valueSetter: (p) => {
+              p.data.cellValues.set(column.id, p.newValue);
+              return true;
+            },
+          }
+        : {}),
       headerComponent: AriaHeader,
       headerComponentParams: headerParams,
     });

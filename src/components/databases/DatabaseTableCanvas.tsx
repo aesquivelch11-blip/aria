@@ -16,7 +16,7 @@ import { AgGridReact } from "@ag-grid-community/react";
 //
 // The grid chunk (AG Grid + this module) is imported only by the lazy
 // Databases route, so it never loads at app startup (spec decision 10).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   DatabaseCell,
   DatabaseColumn,
@@ -26,6 +26,7 @@ import type {
 import { TITLE_COLUMN_KEY } from "../../lib/databaseViews";
 import { buildColumnDefs } from "./grid/columnDefs";
 import type { GridContext, GridRowData } from "./grid/gridCells";
+import type { GridApi } from "@ag-grid-community/core";
 import { nextSortRules } from "./grid/gridHeader";
 import "./grid/AriaGridTheme.css";
 import "@ag-grid-community/styles/ag-grid.css";
@@ -106,6 +107,10 @@ export function DatabaseTableCanvas({
   onEditColumnConfig,
 }: DatabaseTableCanvasProps) {
   const themeClass = useGridThemeClass();
+  const gridApiRef = useRef<GridApi<GridRowData> | null>(null);
+  // Per-Cell save failures, keyed `${rowId}:${columnId}`; rendered by the cell
+  // renderers (ticket 02). Cleared whenever a new edit commits for the Cell.
+  const [cellErrors, setCellErrors] = useState<Record<string, string>>({});
 
   const rowData = useMemo<GridRowData[]>(
     () =>
@@ -121,6 +126,11 @@ export function DatabaseTableCanvas({
     [rows, cellsMap],
   );
 
+  const cellErrorsMap = useMemo(
+    () => new Map(Object.entries(cellErrors)),
+    [cellErrors],
+  );
+
   const context = useMemo<GridContext>(
     () => ({
       relationTitles,
@@ -128,6 +138,7 @@ export function DatabaseTableCanvas({
       onUpdateRowTitle,
       onChangeType,
       onEditColumnConfig,
+      cellErrors: cellErrorsMap,
     }),
     [
       relationTitles,
@@ -135,6 +146,7 @@ export function DatabaseTableCanvas({
       onUpdateRowTitle,
       onChangeType,
       onEditColumnConfig,
+      cellErrorsMap,
     ],
   );
 
@@ -163,14 +175,37 @@ export function DatabaseTableCanvas({
       if (columnId === TITLE_COLUMN_KEY) return;
       const parsedColumnId = Number(columnId);
       if (!Number.isInteger(parsedColumnId)) return;
+      const rowId = event.data.row.id;
+      const errorKey = `${rowId}:${parsedColumnId}`;
+      // A fresh commit clears any previous failure for this Cell.
+      setCellErrors((prev) => {
+        if (!(errorKey in prev)) return prev;
+        const next = { ...prev };
+        delete next[errorKey];
+        return next;
+      });
       const result = onCellValueChanged(
-        event.data.row.id,
+        rowId,
         parsedColumnId,
         event.newValue ?? null,
       );
-      // The workspace surfaces failed saves in its banner; per-Cell save
-      // status/error rendering arrives with the editors (editing ticket).
-      void Promise.resolve(result).catch(() => undefined);
+      // The workspace surfaces failed saves in its banner too; per-Cell the
+      // error stays visible on the Cell via cellErrors (ticket 02).
+      Promise.resolve(result).catch((err: unknown) => {
+        // A later commit for the same Cell supersedes this one: only revert
+        // and flag the error if this Cell still holds the value that failed.
+        if (event.data.cellValues.get(parsedColumnId) !== event.newValue) return;
+        const message =
+          err instanceof Error ? err.message : "Something went wrong";
+        // Revert the optimistic valueSetter so the Cell shows its stored value,
+        // and keep the failure visible on the Cell itself.
+        event.data.cellValues.set(parsedColumnId, event.oldValue ?? null);
+        setCellErrors((prev) => ({ ...prev, [errorKey]: message }));
+        gridApiRef.current?.refreshCells({
+          rowNodes: [event.node],
+          columns: [columnId],
+        });
+      });
     },
     [onCellValueChanged],
   );
@@ -197,6 +232,9 @@ export function DatabaseTableCanvas({
         columnDefs={columnDefs}
         getRowId={(params) => String(params.data.row.id)}
         context={context}
+        onGridReady={(params) => {
+          gridApiRef.current = params.api;
+        }}
         defaultColDef={{
           sortable: false,
           filter: false,
@@ -204,6 +242,7 @@ export function DatabaseTableCanvas({
           suppressMovable: true,
           editable: false,
         }}
+        singleClickEdit
         rowHeight={40}
         headerHeight={44}
         animateRows
