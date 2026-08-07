@@ -76,7 +76,7 @@ export function EdgePlusButtons({
           ref={colBtnRef}
           type="button"
           className="ag-edge-btn"
-          aria-label="Add column"
+          aria-label="New column"
           aria-haspopup="menu"
           aria-expanded={pickerOpen}
           onClick={() => setPicker(!pickerOpen)}
@@ -86,7 +86,7 @@ export function EdgePlusButtons({
         {pickerOpen && (
           <GridMenuPortal
             anchorRef={colBtnRef}
-            label="Add column"
+            label="New column"
             onClose={() => setPicker(false)}
           >
             <div className="grid grid-cols-2 gap-0.5 p-1">

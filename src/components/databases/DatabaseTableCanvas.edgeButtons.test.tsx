@@ -23,10 +23,10 @@ describe("DatabaseTableCanvas edge + affordances (ticket 07)", () => {
     const onAddColumn = vi.fn();
     render(<DatabaseTableCanvas {...menuTestBaseProps({ onAddColumn })} />);
     const user = userEvent.setup();
-    const trigger = await screen.findByRole("button", { name: "Add column" });
+    const trigger = await screen.findByRole("button", { name: "New column" });
     expect(trigger).toHaveAttribute("aria-haspopup", "menu");
     await user.click(trigger);
-    const menu = screen.getByRole("menu", { name: "Add column" });
+    const menu = screen.getByRole("menu", { name: "New column" });
     for (const label of [
       "Text",
       "Number",
@@ -45,7 +45,7 @@ describe("DatabaseTableCanvas edge + affordances (ticket 07)", () => {
     }
     await user.click(within(menu).getByRole("menuitem", { name: "Rating" }));
     expect(onAddColumn).toHaveBeenCalledWith("rating");
-    expect(screen.queryByRole("menu", { name: "Add column" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: "New column" })).not.toBeInTheDocument();
   });
 
   it("adds a Row through the seam when the Row + is clicked", async () => {
