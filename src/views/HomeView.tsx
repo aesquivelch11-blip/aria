@@ -1,6 +1,9 @@
 import { CheckSquare } from "lucide-react";
 import { type KeyboardEvent, useCallback, useEffect, useState } from "react";
-import { CalendarEventList } from "../components/calendar/CalendarEventList";
+import {
+  CalendarEventList,
+  type CalendarEventContext,
+} from "../components/calendar/CalendarEventList";
 import { DailyCheckInCard } from "../components/goals/DailyCheckInCard";
 import { GoalPulse } from "../components/home/GoalPulse";
 import { IntentionLine } from "../components/home/IntentionLine";
@@ -29,6 +32,7 @@ export interface HomeViewProps {
   onOpenGoal: (goalId: number) => void;
   onOpenGoals: () => void;
   onOpenNotes: () => void;
+  onOpenCalendarEvent: (context: CalendarEventContext) => void;
 }
 
 export function HomeView({
@@ -38,6 +42,7 @@ export function HomeView({
   onOpenGoal,
   onOpenGoals,
   onOpenNotes,
+  onOpenCalendarEvent,
 }: HomeViewProps) {
   const [todaysTasks, setTodaysTasks] = useState<Task[]>([]);
   const [overdueTasks, setOverdueTasks] = useState<Task[]>([]);
@@ -87,9 +92,7 @@ export function HomeView({
     onSettled: (id) => {
       setTodaysTasks((current) => current.filter((item) => item.id !== id));
       setOverdueTasks((current) => current.filter((item) => item.id !== id));
-      setTomorrowsTasks((current) =>
-        current.filter((item) => item.id !== id),
-      );
+      setTomorrowsTasks((current) => current.filter((item) => item.id !== id));
     },
     onError: (task) => {
       setTaskActionError(`Couldn't update ${task.title}. Try again.`);
@@ -106,6 +109,9 @@ export function HomeView({
   };
 
   const isTodayTab = activeTab === "today";
+  const scheduleDate = isTodayTab
+    ? formatLocalDateKey(now)
+    : formatLocalDateKey(addLocalDays(now, 1));
   const visibleOverdue = isTodayTab ? overdueTasks.slice(0, 6) : [];
   const visibleToday = isTodayTab
     ? todaysTasks.slice(0, Math.max(0, 6 - visibleOverdue.length))
@@ -133,11 +139,12 @@ export function HomeView({
     ? visibleOverdue.length + visibleToday.length
     : visibleTomorrow.length;
 
-  const renderTask = (task: Task, showDueMetadata: boolean) => (
+  const renderTask = (task: Task, showDueMetadata: boolean, lead = false) => (
     <TaskItem
       key={task.id}
       task={task}
       compact
+      lead={lead}
       showDueMetadata={showDueMetadata}
       pending={pendingTaskIds.has(task.id)}
       onToggleComplete={(taskId) => void handleToggleComplete(taskId)}
@@ -178,66 +185,57 @@ export function HomeView({
       >
         <div data-testid="home-primary" className="min-w-0 space-y-8">
           <IntentionLine />
-          {tasksLoading ? (
-            <output className="block" aria-label="Loading Home tasks">
-              <SkeletonCard />
-            </output>
-          ) : (
-            <Card variant="elevated" data-testid="home-task-surface">
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <p className="text-sm text-text-secondary">Next up</p>
-                    <div
-                      role="tablist"
-                      aria-label="Task timeline view"
-                      className="inline-flex items-center rounded-full bg-surface-elevated border border-border p-0.5"
-                    >
-                      <button
-                        id={taskTabId("today")}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === "today"}
-                        aria-controls={taskPanelId}
-                        tabIndex={activeTab === "today" ? 0 : -1}
-                        onClick={() => selectTaskTab("today")}
-                        onKeyDown={handleTaskTabKeyDown}
-                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-[var(--motion-duration-base)] ${
-                          activeTab === "today"
-                            ? "bg-surface text-text shadow-lift"
-                            : "text-text-secondary hover:text-text"
-                        }`}
-                      >
-                        Today
-                      </button>
-                      <button
-                        id={taskTabId("tomorrow")}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === "tomorrow"}
-                        aria-controls={taskPanelId}
-                        tabIndex={activeTab === "tomorrow" ? 0 : -1}
-                        onClick={() => selectTaskTab("tomorrow")}
-                        onKeyDown={handleTaskTabKeyDown}
-                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-[var(--motion-duration-base)] ${
-                          activeTab === "tomorrow"
-                            ? "bg-surface text-text shadow-lift"
-                            : "text-text-secondary hover:text-text"
-                        }`}
-                      >
-                        Tomorrow
-                      </button>
-                    </div>
-                  </div>
-                  <h3 className="mt-1 text-xl font-semibold tracking-tight text-text">
-                    {activeTab === "today"
-                      ? "Today's tasks"
-                      : "Tomorrow's tasks"}
-                  </h3>
-                  <p className="mt-1 text-xs text-text-tertiary">
-                    {visibleTaskCount}{" "}
-                    {visibleTaskCount === 1 ? "task" : "tasks"} in view
-                  </p>
+          <Card variant="elevated" data-testid="home-task-surface">
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 items-baseline gap-2.5">
+                <h3 className="text-xl font-semibold tracking-tight text-text">
+                  {activeTab === "today" ? "Today" : "Tomorrow"}
+                </h3>
+                <p className="text-xs text-text-tertiary">
+                  {visibleTaskCount} {visibleTaskCount === 1 ? "task" : "tasks"}{" "}
+                  in view
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Day overview"
+                  className="inline-flex items-center rounded-full bg-surface-elevated border border-border p-0.5"
+                >
+                  <button
+                    id={taskTabId("today")}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "today"}
+                    aria-controls={taskPanelId}
+                    tabIndex={activeTab === "today" ? 0 : -1}
+                    onClick={() => selectTaskTab("today")}
+                    onKeyDown={handleTaskTabKeyDown}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-[var(--motion-duration-base)] ${
+                      activeTab === "today"
+                        ? "bg-surface text-text shadow-lift"
+                        : "text-text-secondary hover:text-text"
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    id={taskTabId("tomorrow")}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "tomorrow"}
+                    aria-controls={taskPanelId}
+                    tabIndex={activeTab === "tomorrow" ? 0 : -1}
+                    onClick={() => selectTaskTab("tomorrow")}
+                    onKeyDown={handleTaskTabKeyDown}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors duration-[var(--motion-duration-base)] ${
+                      activeTab === "tomorrow"
+                        ? "bg-surface text-text shadow-lift"
+                        : "text-text-secondary hover:text-text"
+                    }`}
+                  >
+                    Tomorrow
+                  </button>
                 </div>
                 {leadTask ? (
                   <Button type="button" variant="ghost" onClick={onOpenTasks}>
@@ -245,141 +243,153 @@ export function HomeView({
                   </Button>
                 ) : null}
               </div>
+            </div>
 
-              {tasksError && (
-                <LoadErrorNotice
-                  message={tasksError}
-                  onRetry={() => void loadTasks(true)}
-                  retryLabel="Retry tasks"
-                  announce="polite"
-                />
-              )}
-              {taskActionError && (
-                <p role="alert" className="motion-fade-in mb-3 text-sm text-danger">
-                  {taskActionError}
-                </p>
-              )}
-
-              <div
-                id={taskPanelId}
-                role="tabpanel"
-                aria-labelledby={taskTabId(activeTab)}
-                key={activeTab}
-                className={updateFade}
+            {tasksError && (
+              <LoadErrorNotice
+                message={tasksError}
+                onRetry={() => void loadTasks(true)}
+                retryLabel="Retry tasks"
+                announce="polite"
+              />
+            )}
+            {taskActionError && (
+              <p
+                role="alert"
+                className="motion-fade-in mb-3 text-sm text-danger"
               >
-                {leadTask ? (
-                  <div>
-                    <section
-                      data-testid="home-task-lead"
-                      className="border-y border-border py-2"
-                    >
-                      <p
-                        className={
-                          isTodayTab &&
-                          leadTask.due_date &&
-                          leadTask.due_date < formatLocalDateKey(now)
-                            ? "px-3 pt-1 text-sm font-medium text-warning"
-                            : "px-3 pt-1 text-sm font-medium text-text-secondary"
-                        }
-                      >
-                        {isTodayTab &&
+                {taskActionError}
+              </p>
+            )}
+
+            <div
+              id={taskPanelId}
+              role="tabpanel"
+              aria-labelledby={taskTabId(activeTab)}
+              key={activeTab}
+              className={updateFade}
+            >
+              {tasksLoading ? (
+                <output className="block" aria-label="Loading Home tasks">
+                  <SkeletonCard />
+                </output>
+              ) : leadTask ? (
+                <div>
+                  <section
+                    data-testid="home-task-lead"
+                    className="border-y border-border py-2"
+                  >
+                    <p
+                      className={
+                        isTodayTab &&
                         leadTask.due_date &&
                         leadTask.due_date < formatLocalDateKey(now)
-                          ? "Overdue. Start here."
-                          : "Start here"}
-                      </p>
-                      {renderTask(leadTask, isTodayTab)}
+                          ? "px-3 pt-1 text-sm font-medium text-warning"
+                          : "px-3 pt-1 text-sm font-medium text-text-secondary"
+                      }
+                    >
+                      {isTodayTab &&
+                      leadTask.due_date &&
+                      leadTask.due_date < formatLocalDateKey(now)
+                        ? "Overdue. Start here."
+                        : "Start here"}
+                    </p>
+                    {renderTask(leadTask, isTodayTab, true)}
+                  </section>
+
+                  {remainingOverdue.length > 0 && (
+                    <section className="mt-4">
+                      <h4 className="mb-1 px-3 text-sm font-medium text-warning">
+                        Also overdue
+                      </h4>
+                      <div className="divide-y divide-border">
+                        {remainingOverdue.map((task) => renderTask(task, true))}
+                      </div>
                     </section>
+                  )}
 
-                    {remainingOverdue.length > 0 && (
-                      <section className="mt-4">
-                        <h4 className="mb-1 px-3 text-sm font-medium text-warning">
-                          Also overdue
-                        </h4>
-                        <div className="divide-y divide-border">
-                          {remainingOverdue.map((task) => renderTask(task, true))}
-                        </div>
-                      </section>
-                    )}
+                  {remainingToday.length > 0 && (
+                    <section className="mt-4">
+                      <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
+                        Later today
+                      </h4>
+                      <div className="divide-y divide-border">
+                        {remainingToday.map((task) => renderTask(task, false))}
+                      </div>
+                    </section>
+                  )}
 
-                    {remainingToday.length > 0 && (
-                      <section className="mt-4">
-                        <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
-                          Later today
-                        </h4>
-                        <div className="divide-y divide-border">
-                          {remainingToday.map((task) => renderTask(task, false))}
-                        </div>
-                      </section>
-                    )}
+                  {remainingTomorrow.length > 0 && (
+                    <section className="mt-4">
+                      <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
+                        Tomorrow
+                      </h4>
+                      <div className="divide-y divide-border">
+                        {remainingTomorrow.map((task) =>
+                          renderTask(task, false),
+                        )}
+                      </div>
+                    </section>
+                  )}
 
-                    {remainingTomorrow.length > 0 && (
-                      <section className="mt-4">
-                        <h4 className="mb-1 px-3 text-sm font-medium text-text-secondary">
-                          Tomorrow
-                        </h4>
-                        <div className="divide-y divide-border">
-                          {remainingTomorrow.map((task) =>
-                            renderTask(task, false),
-                          )}
-                        </div>
-                      </section>
-                    )}
-
-                    {totalTaskCount > 6 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="mt-3"
-                        onClick={onOpenTasks}
-                      >
-                        View all {totalTaskCount} tasks
-                      </Button>
-                    )}
-                  </div>
-                ) : tasksError ? null : (
-                  <EmptyState
-                    icon={CheckSquare}
-                    title={
-                      activeTab === "today" ? "A clear day" : "Tomorrow is clear"
-                    }
-                    description={
-                      activeTab === "today"
-                        ? "No tasks scheduled for today. Add one below or leave the space open."
-                        : "No tasks scheduled for tomorrow yet. Add one below to get a head start."
-                    }
-                  />
-                )}
-              </div>
-
-              <div className="mt-4 border-t border-border pt-4">
-                <QuickTaskInput
-                  onCreated={() => loadTasks()}
-                  dueDate={
-                    activeTab === "tomorrow"
-                      ? formatLocalDateKey(addLocalDays(new Date(), 1))
-                      : undefined
+                  {totalTaskCount > 6 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="mt-3"
+                      onClick={onOpenTasks}
+                    >
+                      View all {totalTaskCount} tasks
+                    </Button>
+                  )}
+                </div>
+              ) : tasksError ? null : (
+                <EmptyState
+                  icon={CheckSquare}
+                  title={
+                    activeTab === "today" ? "A clear day" : "Tomorrow is clear"
                   }
-                  placeholder={
-                    activeTab === "tomorrow"
-                      ? "Add a task due tomorrow"
-                      : undefined
+                  description={
+                    activeTab === "today"
+                      ? "No tasks scheduled for today. Add one below or leave the space open."
+                      : "No tasks scheduled for tomorrow yet. Add one below to get a head start."
                   }
                 />
-              </div>
-            </Card>
-          )}
+              )}
+            </div>
+
+            <div className="mt-5 border-t border-border pt-5">
+              <QuickTaskInput
+                onCreated={() => loadTasks()}
+                dueDate={isTodayTab ? undefined : scheduleDate}
+                placeholder={isTodayTab ? undefined : "Add a task due tomorrow"}
+              />
+            </div>
+
+            <div className="mt-5 border-t border-border pt-5">
+              <CalendarEventList
+                key={scheduleDate}
+                date={scheduleDate}
+                heading="Schedule"
+                variant="plain"
+                compact
+                onOpenEvent={onOpenCalendarEvent}
+              />
+            </div>
+
+            <div className="mt-5 border-t border-border pt-5">
+              <ReminderIndicator
+                key={scheduleDate}
+                onOpenTask={onOpenTask}
+                selectedDate={scheduleDate}
+              />
+            </div>
+          </Card>
 
           <div className="space-y-6">
             <TodayHabits />
             <DailyCheckInCard className="border-l-2 border-l-accent" />
           </div>
-          <CalendarEventList
-            date={formatLocalDateKey(now)}
-            heading="Schedule"
-            variant="plain"
-          />
-          <ReminderIndicator onOpenTask={onOpenTask} />
         </div>
 
         <aside

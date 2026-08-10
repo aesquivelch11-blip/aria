@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addLocalDays,
+  formatCalendarAnchorLabel,
+  formatHourLabel,
   formatLocalDateKey,
   localDateBoundsToUtcIso,
   localDateTimeToUtcIso,
@@ -304,5 +306,50 @@ describe("shiftCalendarAnchor", () => {
     expect(shiftCalendarAnchor("2026-07-23", "month", 1)).toBe("2026-08-01");
     expect(shiftCalendarAnchor("2026-07-23", "month", -1)).toBe("2026-06-01");
     expect(shiftCalendarAnchor("2026-11-15", "month", 1)).toBe("2026-12-01");
+  });
+});
+
+describe("formatCalendarAnchorLabel", () => {
+  it("month mode: long month and year", () => {
+    expect(formatCalendarAnchorLabel("2026-08-07", "month")).toBe(
+      "August 2026",
+    );
+  });
+
+  it("today mode: full date", () => {
+    expect(formatCalendarAnchorLabel("2026-08-07", "today")).toBe(
+      "August 7, 2026",
+    );
+  });
+
+  it("week within one month collapses the month", () => {
+    expect(formatCalendarAnchorLabel("2026-08-05", "week")).toBe(
+      "Aug 2 – 8, 2026",
+    );
+  });
+
+  it("week crossing months shows both months", () => {
+    expect(formatCalendarAnchorLabel("2026-09-01", "week")).toBe(
+      "Aug 30 – Sep 5, 2026",
+    );
+  });
+
+  it("week crossing years shows both years", () => {
+    expect(formatCalendarAnchorLabel("2026-12-31", "week")).toBe(
+      "Dec 27 – Jan 2, 2027",
+    );
+  });
+});
+
+describe("formatHourLabel", () => {
+  it("labels midnight and noon as 12", () => {
+    expect(formatHourLabel(0)).toBe("12a");
+    expect(formatHourLabel(12)).toBe("12p");
+  });
+
+  it("uses 12-hour am/pm without a zero prefix", () => {
+    expect(formatHourLabel(9)).toBe("9a");
+    expect(formatHourLabel(13)).toBe("1p");
+    expect(formatHourLabel(23)).toBe("11p");
   });
 });

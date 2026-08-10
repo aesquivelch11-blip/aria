@@ -5,6 +5,8 @@ import {
   completeTask,
   createTask,
   deleteTask,
+  getDueReminderCount,
+  getDueReminderPreview,
   getTodaysTasks,
   getTomorrowsTasks,
   normalizeLegacyReminderTimestamps,
@@ -12,9 +14,9 @@ import {
   updateTask,
   updateTaskOrder,
 } from "./tasks";
+import type { Task, TaskInput } from "../types";
 
 mockSelect.mockResolvedValueOnce([{ foreign_keys: 1 }]);
-import type { Task, TaskInput } from "../types";
 
 describe("tasks repository", () => {
   beforeEach(() => {
@@ -197,6 +199,23 @@ describe("tasks repository", () => {
       new Date("2026-07-15T09:30:00").toISOString(),
     );
     expect(updateCalls[0][1][1]).toBe(1);
+  });
+  it("scopes reminder preview and count to a selected local date", async () => {
+    mockSelect.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 2 }]);
+
+    await expect(getDueReminderPreview(5, "2026-07-18")).resolves.toEqual([]);
+    await expect(getDueReminderCount("2026-07-18")).resolves.toBe(2);
+
+    expect(mockSelect).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("reminder_at >= $2"),
+      [expect.any(String), expect.any(String), expect.any(String), 5],
+    );
+    expect(mockSelect).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("reminder_at < $3"),
+      [expect.any(String), expect.any(String), expect.any(String)],
+    );
   });
 
   describe("local date handling", () => {

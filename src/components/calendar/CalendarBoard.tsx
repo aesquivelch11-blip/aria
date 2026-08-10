@@ -11,6 +11,7 @@ import {
   addLocalDays,
   eventIntersectsDate,
   eventTimedOffset,
+  formatHourLabel,
   formatLocalDateKey,
 } from "../../lib/dateTime";
 import { cn } from "../../lib/utils";
@@ -24,11 +25,20 @@ interface CalendarBoardProps {
   onEdit?: (event: CalendarEvent) => void;
   onDelete?: (event: CalendarEvent) => void;
   onRetry?: (event: CalendarEvent) => void;
+  onViewDay?: (dateKey: string) => void;
 }
 
 // ─── Helpers ──────────────────────────────────────────────
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Week time gutter: a label every 2 hours, a slot line every hour.
+const HOUR_LABELS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+const HOUR_SLOTS = Array.from({ length: 23 }, (_, i) => i + 1);
+
+function isToday(dateKey: string): boolean {
+  return dateKey === formatLocalDateKey();
+}
 
 function parseDate(dateKey: string): Date {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -83,6 +93,7 @@ interface EventCardProps {
   onEdit?: (event: CalendarEvent) => void;
   onDelete?: (event: CalendarEvent) => void;
   onRetry?: (event: CalendarEvent) => void;
+  showTime?: boolean;
 }
 
 function EventCard({
@@ -90,6 +101,7 @@ function EventCard({
   onEdit,
   onDelete,
   onRetry,
+  showTime = false,
 }: EventCardProps) {
   const isFailed =
     event.syncStatus === "failed" || event.syncStatus === "deleting";
@@ -101,7 +113,7 @@ function EventCard({
         "group/event rounded-card px-2 py-1 text-xs",
         isFailed
           ? "border border-danger-border bg-danger-surface"
-          : "bg-accent-surface-selected",
+          : "border border-accent-border-subtle bg-accent-surface-selected",
       )}
     >
       <div className="flex items-start justify-between gap-1">
@@ -149,6 +161,20 @@ function EventCard({
           </span>
         )}
       </div>
+
+      {showTime && !event.allDay && event.startTime && (
+        <p className="mt-0.5 text-xs tabular-nums text-text-tertiary">
+          {new Date(event.startTime).toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+          })}
+          {" – "}
+          {new Date(event.endTime).toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+          })}
+        </p>
+      )}
 
       {event.meetUrl && (
         <a
@@ -298,13 +324,19 @@ function WeekView({
     return map;
   }, [events, ...dayKeys]);
 
+  const weekContainsToday = dayKeys.includes(formatLocalDateKey());
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: presentational calendar grid, not a native table.
     <div role="grid" aria-label="Week calendar">
       {/* Header row */}
       {/* biome-ignore lint/a11y/useSemanticElements: presentational calendar grid, not a native table. */}
       {/* biome-ignore lint/a11y/useFocusableInteractive: row is a layout wrapper only; each cell/event is separately focusable. */}
-      <div role="row" tabIndex={-1} className="grid grid-cols-7 gap-px">
+      <div role="row" tabIndex={-1} className="grid grid-cols-[2.5rem_repeat(7,minmax(0,1fr))] gap-px">
+        {/* Spacer over the time gutter */}
+        <div aria-hidden="true" className="bg-surface" />
         {dayKeys.map((dk) => {
           const { name, date } = formatDayHeader(dk);
           const dateObj = parseDate(dk);
@@ -316,17 +348,46 @@ function WeekView({
               className="bg-surface px-2 py-2 text-center text-xs font-medium text-text"
             >
               <div>{name}</div>
-              <div className="text-lg font-semibold">{date}</div>
+              <div className="text-lg font-semibold">
+                {isToday(dk) ? (
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                    {date}
+                  </span>
+                ) : (
+                  date
+                )}
+              </div>
             </div>
           );
         })}
       </div>
 
       {/* Day columns */}
-      {/* biome-ignore lint/a11y/useSemanticElements: presentational calendar grid, not a native table. */}
-      {/* biome-ignore lint/a11y/useFocusableInteractive: row is a layout wrapper only; each cell/event is separately focusable. */}
-      <div role="row" tabIndex={-1} className="grid grid-cols-7 gap-px">
-        {dayKeys.map((dk) => {
+      <div className="grid grid-cols-[2.5rem_repeat(7,minmax(0,1fr))] gap-px">
+        {/* Time gutter — decoration, excluded from grid semantics */}
+        <div aria-hidden="true" className="relative bg-surface py-1">
+          <div className="relative min-h-[480px] border-t border-border px-1 py-1">
+            {HOUR_LABELS.map((hour) => (
+              <span
+                key={hour}
+                className="absolute right-1.5 -translate-y-1/2 text-xs tabular-nums text-text-tertiary"
+                style={{ top: `${(hour / 24) * 100}%` }}
+              >
+                {formatHourLabel(hour)}
+              </span>
+            ))}
+            {weekContainsToday && (
+              <span
+                className="absolute right-1 -translate-y-1/2 h-2 w-2 rounded-full bg-accent"
+                style={{ top: `${(nowMinutes / 1440) * 100}%` }}
+              />
+            )}
+          </div>
+        </div>
+        {/* biome-ignore lint/a11y/useSemanticElements: presentational calendar grid, not a native table. */}
+        {/* biome-ignore lint/a11y/useFocusableInteractive: row is a layout wrapper only; each cell/event is separately focusable. */}
+        <div role="row" tabIndex={-1} className="contents">
+          {dayKeys.map((dk) => {
           const dayEvents = eventsByDay.get(dk) ?? [];
           const allDay = dayEvents.filter((e) => e.allDay);
           const timed = dayEvents.filter((e) => !e.allDay);
@@ -358,6 +419,19 @@ function WeekView({
               )}
 
               <div className="relative min-h-[480px] border-t border-border bg-surface px-1 py-1">
+                {HOUR_SLOTS.map((hour) => (
+                  <div
+                    key={hour}
+                    className="absolute inset-x-0 border-t border-border-muted"
+                    style={{ top: `${(hour / 24) * 100}%` }}
+                  />
+                ))}
+                {weekContainsToday && (
+                  <div
+                    className="absolute inset-x-0 border-t border-accent"
+                    style={{ top: `${(nowMinutes / 1440) * 100}%` }}
+                  />
+                )}
                 {timed.map((event) => {
                   const offset = eventTimedOffset(event, dk);
                   if (!offset) return null;
@@ -383,6 +457,7 @@ function WeekView({
                         onEdit={onEdit}
                         onDelete={onDelete}
                         onRetry={onRetry}
+                        showTime
                       />
                     </div>
                   );
@@ -391,6 +466,7 @@ function WeekView({
             </div>
           );
         })}
+        </div>
       </div>
     </div>
   );
@@ -404,12 +480,14 @@ function MonthView({
   onEdit,
   onDelete,
   onRetry,
+  onViewDay,
 }: {
   anchorDate: string;
   events: CalendarEvent[];
   onEdit?: (event: CalendarEvent) => void;
   onDelete?: (event: CalendarEvent) => void;
   onRetry?: (event: CalendarEvent) => void;
+  onViewDay?: (dateKey: string) => void;
 }) {
   const weeks = useMemo(() => getMonthGrid(anchorDate), [anchorDate]);
 
@@ -469,14 +547,20 @@ function MonthView({
                 // biome-ignore lint/a11y/useFocusableInteractive: cell is a layout wrapper; its EventCards are separately focusable.
                 role="gridcell"
                 tabIndex={-1}
-                aria-label={parseDate(dk).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
+                aria-label={`${parseDate(dk).toLocaleDateString(undefined, { month: "long", day: "numeric" })}${isToday(dk) ? ", today" : ""}`}
                 className={cn(
-                  "min-h-[100px] border-b border-r border-border px-1 py-1",
+                  "min-h-[100px] border-b border-r border-border bg-surface px-1 py-1",
                   !inMonth && "opacity-50",
                 )}
               >
-                <div className="mb-1 text-right text-xs text-text">
-                  {date}
+                <div className="mb-1 text-right text-xs font-semibold text-text">
+                  {isToday(dk) ? (
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent text-xs text-accent-foreground">
+                      {date}
+                    </span>
+                  ) : (
+                    date
+                  )}
                 </div>
                 <div className="space-y-0.5">
                   {visible.map((event) => (
@@ -488,11 +572,20 @@ function MonthView({
                       onRetry={onRetry}
                     />
                   ))}
-                  {overflow > 0 && (
-                    <p className="text-xs text-text-tertiary">
-                      +{overflow} more
-                    </p>
-                  )}
+                  {overflow > 0 &&
+                    (onViewDay ? (
+                      <button
+                        type="button"
+                        onClick={() => onViewDay(dk)}
+                        className="pressable text-xs font-medium text-accent hover:text-accent-hover"
+                      >
+                        +{overflow} more
+                      </button>
+                    ) : (
+                      <p className="text-xs text-text-tertiary">
+                        +{overflow} more
+                      </p>
+                    ))}
                 </div>
               </div>
             );
@@ -514,6 +607,7 @@ export function CalendarBoard({
   onEdit,
   onDelete,
   onRetry,
+  onViewDay,
 }: CalendarBoardProps) {
   if (loading) {
     return (
@@ -560,6 +654,7 @@ export function CalendarBoard({
           onEdit={onEdit}
           onDelete={onDelete}
           onRetry={onRetry}
+          onViewDay={onViewDay}
         />
       </div>
     );
@@ -582,6 +677,7 @@ export function CalendarBoard({
       onEdit={onEdit}
       onDelete={onDelete}
       onRetry={onRetry}
+      onViewDay={onViewDay}
     />
   );
 }
@@ -593,6 +689,7 @@ function ContentView(props: {
   onEdit?: (event: CalendarEvent) => void;
   onDelete?: (event: CalendarEvent) => void;
   onRetry?: (event: CalendarEvent) => void;
+  onViewDay?: (dateKey: string) => void;
 }) {
   switch (props.mode) {
     case "today":
@@ -622,6 +719,7 @@ function ContentView(props: {
           onEdit={props.onEdit}
           onDelete={props.onDelete}
           onRetry={props.onRetry}
+          onViewDay={props.onViewDay}
         />
       );
   }

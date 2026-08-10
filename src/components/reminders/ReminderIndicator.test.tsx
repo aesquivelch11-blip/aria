@@ -62,6 +62,77 @@ describe("ReminderIndicator", () => {
     expect(tasksRepo.getDueReminderPreview).not.toHaveBeenCalled();
   });
 
+  it("renders its title as a compact section heading", async () => {
+    render(<ReminderIndicator />);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 4,
+        name: "Upcoming reminders",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+  });
+  it("loads reminders for the selected day", async () => {
+    render(<ReminderIndicator selectedDate="2026-07-18" />);
+
+    await screen.findByRole("heading", {
+      level: 4,
+      name: "Upcoming reminders",
+    });
+    expect(tasksRepo.getDueReminderPreview).toHaveBeenCalledWith(
+      5,
+      "2026-07-18",
+    );
+    expect(tasksRepo.getDueReminderCount).toHaveBeenCalledWith("2026-07-18");
+  });
+  it("ignores a stale load after the selected day changes", async () => {
+    const staleReminder = {
+      ...reminderPreview,
+      id: 13,
+      title: "Today reminder",
+    };
+    const currentReminder = {
+      ...reminderPreview,
+      id: 14,
+      title: "Tomorrow reminder",
+    };
+    let resolveStale!: (value: (typeof reminderPreview)[]) => void;
+    const stalePreview = new Promise<(typeof reminderPreview)[]>((resolve) => {
+      resolveStale = resolve;
+    });
+    vi.mocked(tasksRepo.getDueReminderPreview).mockImplementation(
+      (_limit, date) =>
+        date === "2026-07-17"
+          ? stalePreview
+          : Promise.resolve([currentReminder]),
+    );
+    vi.mocked(tasksRepo.getDueReminderCount).mockResolvedValue(1);
+
+    const { rerender } = render(
+      <ReminderIndicator selectedDate="2026-07-17" />,
+    );
+    await waitFor(() =>
+      expect(tasksRepo.getDueReminderPreview).toHaveBeenCalledWith(
+        5,
+        "2026-07-17",
+      ),
+    );
+
+    rerender(<ReminderIndicator selectedDate="2026-07-18" />);
+    expect(
+      await screen.findByRole("button", {
+        name: "Open reminder Tomorrow reminder",
+      }),
+    ).toBeInTheDocument();
+
+    resolveStale([staleReminder]);
+    await Promise.resolve();
+    expect(
+      screen.queryByRole("button", { name: "Open reminder Today reminder" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("opens the exact reminder task", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-07-17T08:00:00Z"));

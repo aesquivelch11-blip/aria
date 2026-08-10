@@ -9,7 +9,8 @@ export type NavigationIntent =
   | { type: "mission"; id: number }
   | { type: "habit"; id: number }
   | { type: "database"; id: number }
-  | { type: "database_row"; id: number };
+  | { type: "database_row"; id: number }
+  | { type: "calendar"; date: string };
 
 export function viewForNavigationIntent(intent: NavigationIntent): ViewId {
   switch (intent.type) {
@@ -28,5 +29,7 @@ export function viewForNavigationIntent(intent: NavigationIntent): ViewId {
     case "database":
     case "database_row":
       return "databases";
+    case "calendar":
+      return "calendar";
   }
 }

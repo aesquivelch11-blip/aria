@@ -1,4 +1,8 @@
-import { addLocalDays, formatLocalDateKey } from "../../lib/dateTime";
+import {
+  addLocalDays,
+  formatLocalDateKey,
+  localDateBoundsToUtcIso,
+} from "../../lib/dateTime";
 import { getNextOccurrence, parseRecurrenceRule } from "../../lib/recurrence";
 import { getDb, withTransaction } from "../index";
 import type { DatabaseClient } from "../index";
@@ -260,21 +264,37 @@ export async function getDueReminders(limit = 50): Promise<Task[]> {
 
 export async function getDueReminderPreview(
   limit: number,
+  date?: string,
 ): Promise<Pick<Task, "id" | "title" | "reminder_at">[]> {
   const db = await getDb();
   const now = new Date().toISOString();
+  if (!date) {
+    return db.select<Pick<Task, "id" | "title" | "reminder_at">[]>(
+      "SELECT id, title, reminder_at FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1 ORDER BY reminder_at LIMIT $2",
+      [now, limit],
+    );
+  }
+  const { timeMin, timeMax } = localDateBoundsToUtcIso(date);
   return db.select<Pick<Task, "id" | "title" | "reminder_at">[]>(
-    "SELECT id, title, reminder_at FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1 ORDER BY reminder_at LIMIT $2",
-    [now, limit],
+    "SELECT id, title, reminder_at FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1 AND reminder_at >= $2 AND reminder_at < $3 ORDER BY reminder_at LIMIT $4",
+    [now, timeMin, timeMax, limit],
   );
 }
 
-export async function getDueReminderCount(): Promise<number> {
+export async function getDueReminderCount(date?: string): Promise<number> {
   const db = await getDb();
   const now = new Date().toISOString();
+  if (!date) {
+    const rows = await db.select<{ count: number }[]>(
+      "SELECT COUNT(*) as count FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1",
+      [now],
+    );
+    return rows[0].count;
+  }
+  const { timeMin, timeMax } = localDateBoundsToUtcIso(date);
   const rows = await db.select<{ count: number }[]>(
-    "SELECT COUNT(*) as count FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1",
-    [now],
+    "SELECT COUNT(*) as count FROM tasks WHERE reminder_sent = 0 AND completed = 0 AND reminder_at IS NOT NULL AND reminder_at > $1 AND reminder_at >= $2 AND reminder_at < $3",
+    [now, timeMin, timeMax],
   );
   return rows[0].count;
 }

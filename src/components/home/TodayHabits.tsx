@@ -48,7 +48,9 @@ export function TodayHabits() {
 
       setHabits(scheduledToday);
       setDoneToday(
-        new Set(logs.filter((log) => log.done === 1).map((log) => log.habit_id)),
+        new Set(
+          logs.filter((log) => log.done === 1).map((log) => log.habit_id),
+        ),
       );
     } catch {
       setError("Couldn't load today's habits.");
@@ -112,10 +114,12 @@ export function TodayHabits() {
               disabled={pendingTogglesRef.current.has(habit.id)}
               aria-pressed={isDone}
               aria-label={
-                isDone ? `Mark ${habit.title} as not done` : `Mark ${habit.title} as done`
+                isDone
+                  ? `Mark ${habit.title} as not done`
+                  : `Mark ${habit.title} as done`
               }
               className={cn(
-                "group flex w-full items-start gap-3 rounded-button px-1 py-3 text-left transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated pressable",
+                "group flex w-full items-start gap-3 rounded-button px-1 py-3 text-left transition-colors duration-[var(--motion-duration-base)] hover:bg-accent-surface-subtle pressable",
                 pendingTogglesRef.current.has(habit.id) && "opacity-70",
               )}
             >
@@ -128,7 +132,9 @@ export function TodayHabits() {
                 )}
               >
                 {isDone && (
-                  <span className="motion-fade-in"><Check aria-hidden="true" size={12} strokeWidth={3} /></span>
+                  <span className="motion-fade-in">
+                    <Check aria-hidden="true" size={12} strokeWidth={3} />
+                  </span>
                 )}
               </span>
               <span

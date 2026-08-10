@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   isGoogleCalendarConfigured: vi.fn(),
   isGoogleCalendarAuthenticated: vi.fn(),
   authenticateGoogleCalendar: vi.fn(),
+  getEventsForDate: vi.fn(),
   loadCalendarRange: vi.fn(),
   createCalendarEntry: vi.fn(),
   updateCalendarEntry: vi.fn(),
@@ -15,12 +16,19 @@ const mocks = vi.hoisted(() => ({
   formatLocalDateKey: vi.fn(),
   addLocalDays: vi.fn(),
   shiftCalendarAnchor: vi.fn(),
+  formatCalendarAnchorLabel: vi.fn(() => "August 2026"),
+  eventIntersectsDate: vi.fn(() => true),
+  formatHourLabel: vi.fn((hour: number) => {
+    const h = hour % 12 === 0 ? 12 : hour % 12;
+    return `${h}${hour < 12 ? "a" : "p"}`;
+  }),
 }));
 
 vi.mock("../lib/calendar/googleCalendar", () => ({
   isGoogleCalendarConfigured: mocks.isGoogleCalendarConfigured,
   isGoogleCalendarAuthenticated: mocks.isGoogleCalendarAuthenticated,
   authenticateGoogleCalendar: mocks.authenticateGoogleCalendar,
+  getEventsForDate: mocks.getEventsForDate,
 }));
 
 vi.mock("../lib/calendar/calendarService", () => ({
@@ -36,6 +44,9 @@ vi.mock("../lib/dateTime", () => ({
   formatLocalDateKey: mocks.formatLocalDateKey,
   addLocalDays: mocks.addLocalDays,
   shiftCalendarAnchor: mocks.shiftCalendarAnchor,
+  formatCalendarAnchorLabel: mocks.formatCalendarAnchorLabel,
+  eventIntersectsDate: mocks.eventIntersectsDate,
+  formatHourLabel: mocks.formatHourLabel,
   utcIsoToLocalFields: vi.fn(() => ({ date: "2026-07-15", time: "09:00" })),
   localDateTimeToUtcIso: vi.fn(
     (date: string, time: string) =>
@@ -86,6 +97,27 @@ beforeEach(() => {
     timeZone: "UTC",
   });
   mocks.loadCalendarRange.mockResolvedValue(defaultRangeResult);
+  mocks.getEventsForDate.mockResolvedValue({
+    events: [],
+    source: "cache",
+    syncedAt: null,
+    issue: null,
+  });
+});
+
+// ─── Toolbar ─────────────────────────────────────────────
+
+describe("CalendarView — toolbar", () => {
+  it("shows the anchor range label between selector and navigation", async () => {
+    render(<CalendarView />);
+    expect(
+      await screen.findByText("August 2026"),
+    ).toBeInTheDocument();
+    expect(mocks.formatCalendarAnchorLabel).toHaveBeenCalledWith(
+      "2026-07-15",
+      "today",
+    );
+  });
 });
 
 // ─── Auth states ──────────────────────────────────────────
@@ -251,16 +283,16 @@ describe("CalendarView — Navigation", () => {
 // ─── CRUD operations ──────────────────────────────────────
 
 describe("CalendarView — CRUD", () => {
-  it("Add entry opens the form", async () => {
+  it("Add event opens the form", async () => {
     render(<CalendarView />);
     await waitFor(() => {
       expect(mocks.loadCalendarRange).toHaveBeenCalledTimes(1);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /add entry/i }));
+    fireEvent.click(screen.getByRole("button", { name: /add event/i }));
 
     expect(
-      screen.getByText("New calendar entry"),
+      screen.getByText("New event"),
     ).toBeInTheDocument();
   });
 
@@ -278,9 +310,9 @@ describe("CalendarView — CRUD", () => {
     });
 
     // Open form
-    fireEvent.click(screen.getByRole("button", { name: /add entry/i }));
+    fireEvent.click(screen.getByRole("button", { name: /add event/i }));
     expect(
-      screen.getByText("New calendar entry"),
+      screen.getByText("New event"),
     ).toBeInTheDocument();
 
     // Fill and save
@@ -325,8 +357,35 @@ describe("CalendarView — CRUD", () => {
     const editButtons = screen.getAllByRole("button", { name: /edit/i });
     fireEvent.click(editButtons[0]);
     expect(
-      screen.getByText("Edit calendar entry"),
+      screen.getByText("Edit event"),
     ).toBeInTheDocument();
+  });
+
+  it("opens a day dialog from +N more in Month view and closes it", async () => {
+    mocks.loadCalendarRange.mockResolvedValue({
+      ...defaultRangeResult,
+      events: [1, 2, 3, 4].map((n) => ({
+        id: `evt-${n}`,
+        title: `Event ${n}`,
+        startTime: "2026-07-15T09:00:00.000Z",
+        endTime: "2026-07-15T10:00:00.000Z",
+        allDay: false,
+      })),
+    });
+    render(<CalendarView />);
+    await waitFor(() =>
+      expect(mocks.loadCalendarRange).toHaveBeenCalledTimes(1),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    const more = await screen.findAllByRole("button", { name: "+1 more" });
+    fireEvent.click(more[0]);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(mocks.getEventsForDate).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 
   it("Delete shows confirmation, confirm calls deleteCalendarEntry", async () => {
@@ -357,7 +416,7 @@ describe("CalendarView — CRUD", () => {
     // Confirm dialog should appear
     await waitFor(() => {
       expect(
-        screen.getByText("Delete this calendar entry?"),
+        screen.getByText("Delete this event?"),
       ).toBeInTheDocument();
     });
 
@@ -443,5 +502,45 @@ describe("CalendarView — States", () => {
     await waitFor(() => {
       expect(mocks.loadCalendarRange).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+// ─── Home handoff ─────────────────────────────────────────
+
+describe("CalendarView — Home handoff", () => {
+  it("seeds the anchor to the handed-off date and reports it handled once", async () => {
+    const onInitialDateHandled = vi.fn();
+    render(
+      <CalendarView
+        initialDate="2026-07-20"
+        onInitialDateHandled={onInitialDateHandled}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mocks.calendarRangeForView).toHaveBeenCalledWith(
+        "2026-07-20",
+        "today",
+      );
+    });
+    expect(onInitialDateHandled).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the default today anchor when no date is handed off", async () => {
+    const onInitialDateHandled = vi.fn();
+    render(
+      <CalendarView
+        initialDate={null}
+        onInitialDateHandled={onInitialDateHandled}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mocks.calendarRangeForView).toHaveBeenCalledWith(
+        "2026-07-15",
+        "today",
+      );
+    });
+    expect(onInitialDateHandled).not.toHaveBeenCalled();
   });
 });

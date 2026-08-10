@@ -9,6 +9,7 @@ interface TaskItemProps {
   onToggleComplete: (id: number) => void;
   onClick: (task: Task) => void;
   compact?: boolean;
+  lead?: boolean;
   showDueMetadata?: boolean;
   pending?: boolean;
   dragHandle?: ReactNode;
@@ -53,6 +54,7 @@ export function TaskItem({
   onToggleComplete,
   onClick,
   compact = false,
+  lead = false,
   showDueMetadata = false,
   pending = false,
   dragHandle,
@@ -71,7 +73,7 @@ export function TaskItem({
       data-testid={`task-item-${task.id}`}
       aria-busy={pending || undefined}
       className={cn(
-        "group flex items-start gap-3 rounded-button px-3 py-3 transition-colors duration-[var(--motion-duration-base)] hover:bg-surface-elevated",
+        "group flex items-start gap-3 rounded-button px-3 py-3 transition-colors duration-[var(--motion-duration-base)] hover:bg-accent-surface-subtle",
         compact && "py-2",
         pending && "opacity-70",
       )}
@@ -115,6 +117,7 @@ export function TaskItem({
         <span
           className={cn(
             "block text-sm text-text",
+            lead && "text-base font-medium",
             isCompleted && "text-text-tertiary line-through",
           )}
         >

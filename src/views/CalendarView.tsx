@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { CalendarBoard } from "../components/calendar/CalendarBoard";
 import { CalendarConnect } from "../components/calendar/CalendarConnect";
 import { CalendarEntryForm } from "../components/calendar/CalendarEntryForm";
+import { CalendarEventList } from "../components/calendar/CalendarEventList";
 import { PageContainer, PageHeader } from "../components/layout/PageContainer";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { DialogBackdrop, DialogSurface } from "../components/ui/DialogSurface";
 import { LoadErrorNotice } from "../components/ui/LoadErrorNotice";
 import { useDialogExit } from "../lib/useDialogExit";
 import {
@@ -29,11 +31,20 @@ import type { CalendarEntryFormData } from "../lib/calendar/calendarService";
 import {
   addLocalDays,
   calendarRangeForView,
+  formatCalendarAnchorLabel,
   formatLocalDateKey,
   shiftCalendarAnchor,
 } from "../lib/dateTime";
 
-export function CalendarView() {
+export interface CalendarViewProps {
+  initialDate?: string | null;
+  onInitialDateHandled?: () => void;
+}
+
+export function CalendarView({
+  initialDate = null,
+  onInitialDateHandled,
+}: CalendarViewProps = {}) {
   // Auth state
   const [authStatus, setAuthStatus] = useState<
     "loading" | "connected" | "disconnected" | "not-configured" | "error"
@@ -41,7 +52,9 @@ export function CalendarView() {
 
   // View state
   const [mode, setMode] = useState<CalendarViewMode>("today");
-  const [anchorDate, setAnchorDate] = useState(formatLocalDateKey());
+  const [anchorDate, setAnchorDate] = useState(
+    () => initialDate ?? formatLocalDateKey(),
+  );
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [issue, setIssue] = useState<CalendarRangeResult["issue"]>(null);
@@ -53,6 +66,25 @@ export function CalendarView() {
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [deleting, setDeleting] = useState<CalendarEvent | null>(null);
   const [saving, setSaving] = useState(false);
+  const [dayDate, setDayDate] = useState<string | null>(null);
+  const dayCloseRef = useRef<HTMLButtonElement>(null);
+  const handledInitialDateRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (dayDate) dayCloseRef.current?.focus();
+  }, [dayDate]);
+
+  // One-shot consumption of a Home handoff: the anchor is seeded from the
+  // prop at mount, and the intent is reported handled exactly once.
+  useEffect(() => {
+    if (
+      initialDate == null ||
+      handledInitialDateRef.current === initialDate
+    )
+      return;
+    handledInitialDateRef.current = initialDate;
+    onInitialDateHandled?.();
+  }, [initialDate, onInitialDateHandled]);
 
   // Auth check
   const checkConnection = useCallback(async () => {
@@ -105,6 +137,11 @@ export function CalendarView() {
   const goToToday = useCallback(() => {
     setAnchorDate(formatLocalDateKey());
   }, []);
+
+  const rangeLabel = useMemo(
+    () => formatCalendarAnchorLabel(anchorDate, mode),
+    [anchorDate, mode],
+  );
 
   // CRUD handlers
   const handleAddEntry = useCallback(() => {
@@ -223,7 +260,7 @@ export function CalendarView() {
         )}
 
         {/* Mode selector + Navigation */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-1 rounded-button border border-border bg-surface p-0.5">
             {modeLabels.map((m) => (
               <button
@@ -241,7 +278,11 @@ export function CalendarView() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="truncate text-sm font-medium text-text-secondary">
+            {rangeLabel}
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
             <Button
               variant="ghost"
               aria-label="Previous"
@@ -267,7 +308,7 @@ export function CalendarView() {
               onClick={handleAddEntry}
               trailingIcon={<Plus size={16} strokeWidth={1.5} />}
             >
-              Add entry
+              Add event
             </Button>
           </div>
         </div>
@@ -289,8 +330,44 @@ export function CalendarView() {
           onEdit={handleEdit}
           onDelete={handleDelete}
           onRetry={handleRetry}
+          onViewDay={setDayDate}
         />
       </div>
+
+      {/* Day dialog (from "+N more" in Month view) */}
+      {dayDate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+          <DialogBackdrop onMouseDown={() => setDayDate(null)} />
+          <DialogSurface
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="day-dialog-title"
+            tabIndex={-1}
+            className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden bg-surface"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setDayDate(null);
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+              <h2 id="day-dialog-title" className="text-xl font-semibold text-text">
+                {formatCalendarAnchorLabel(dayDate, "today")}
+              </h2>
+              <Button
+                ref={dayCloseRef}
+                variant="ghost"
+                aria-label="Close"
+                onClick={() => setDayDate(null)}
+              >
+                <X size={16} strokeWidth={1.5} />
+              </Button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <CalendarEventList date={dayDate} variant="plain" />
+            </div>
+          </DialogSurface>
+        </div>
+      )}
 
       {/* Form dialog */}
       {formVisible && (
@@ -308,7 +385,7 @@ export function CalendarView() {
       {deleting && (
         <ConfirmDialog
           open
-          title="Delete this calendar entry?"
+          title="Delete this event?"
           message="This will remove it from your calendar."
           confirmLabel="Delete"
           cancelLabel="Cancel"

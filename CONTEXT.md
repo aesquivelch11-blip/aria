@@ -40,3 +40,16 @@ The hand-arranged order of rows when no sort is applied. One shared concept: reo
 **The store**:
 The app's single SQLite file (aria.db) that holds everything, including Databases.
 _Avoid_: database — when referring to the file.
+
+### Calendar
+
+**Event**:
+A calendar item shown on the Calendar board, whether created in Aria or synced from Google Calendar. All user-facing copy uses "event".
+_Avoid_: entry — "entry" remains the internal write-path name only (`calendar_entries` table, `CalendarEntryForm`, `createCalendarEntry`).
+
+
+### Home
+
+**Day overview**:
+The selected-day Home surface that presents its tasks, schedule, and due reminders together. It has Today and Tomorrow tabs.
+_Avoid_: summary card, dashboard.

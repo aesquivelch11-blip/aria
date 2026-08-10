@@ -237,7 +237,7 @@ export function CalendarEntryForm({
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
           <div>
             <h2 id={titleId} className="text-xl font-semibold text-text">
-              {isEdit ? "Edit calendar entry" : "New calendar entry"}
+              {isEdit ? "Edit event" : "New event"}
             </h2>
           </div>
         </header>
@@ -400,7 +400,7 @@ export function CalendarEntryForm({
       {showDeleteConfirm && (
         <ConfirmDialog
           open
-          title="Delete this calendar entry?"
+          title="Delete this event?"
           message="This will remove it from your calendar."
           confirmLabel="Delete"
           cancelLabel="Cancel"

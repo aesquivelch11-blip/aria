@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   eventTimedOffset: vi.fn(),
   formatLocalDateKey: vi.fn((date?: Date) => realFormatLocalDateKey(date)),
   addLocalDays: vi.fn((d: Date, n: number) => realAddLocalDays(d, n)),
+  formatHourLabel: vi.fn((hour: number) => {
+    const h = hour % 12 === 0 ? 12 : hour % 12;
+    return `${h}${hour < 12 ? "a" : "p"}`;
+  }),
 }));
 
 vi.mock("../../lib/dateTime", () => ({
@@ -29,6 +33,7 @@ vi.mock("../../lib/dateTime", () => ({
   eventTimedOffset: mocks.eventTimedOffset,
   formatLocalDateKey: mocks.formatLocalDateKey,
   addLocalDays: mocks.addLocalDays,
+  formatHourLabel: mocks.formatHourLabel,
 }));
 
 const sampleTimedEvent: CalendarEvent = {
@@ -232,6 +237,60 @@ describe("CalendarBoard — Week mode", () => {
     // Event should be rendered
     expect(screen.getByText(event10am.title)).toBeInTheDocument();
   });
+
+  it("shows hour labels in the time gutter", () => {
+    render(
+      <CalendarBoard mode="week" anchorDate="2026-07-23" events={[]} />,
+    );
+    expect(screen.getByText("12a")).toBeInTheDocument();
+    expect(screen.getByText("6a")).toBeInTheDocument();
+    expect(screen.getByText("12p")).toBeInTheDocument();
+    expect(screen.getByText("6p")).toBeInTheDocument();
+    expect(screen.getByText("10p")).toBeInTheDocument();
+  });
+
+  it("shows start and end times on timed event chips", () => {
+    mocks.eventIntersectsDate.mockImplementation(
+      (_event: CalendarEvent, dateKey: string) => dateKey === "2026-07-23",
+    );
+    const event10am: CalendarEvent = {
+      ...sampleTimedEvent,
+      startTime: "2026-07-23T10:00:00.000Z",
+      endTime: "2026-07-23T11:00:00.000Z",
+    };
+    render(
+      <CalendarBoard
+        mode="week"
+        anchorDate="2026-07-23"
+        events={[event10am]}
+      />,
+    );
+    const startLabel = new Date(event10am.startTime).toLocaleTimeString(
+      undefined,
+      { hour: "numeric", minute: "2-digit" },
+    );
+    const endLabel = new Date(event10am.endTime).toLocaleTimeString(
+      undefined,
+      { hour: "numeric", minute: "2-digit" },
+    );
+    expect(screen.getByText(`${startLabel} – ${endLabel}`)).toBeInTheDocument();
+  });
+
+  it("marks today's date in the week header with an accent circle", () => {
+    const today = new Date();
+    const todayKey = realFormatLocalDateKey(today);
+    const dayName = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
+      today.getDay()
+    ];
+    render(
+      <CalendarBoard mode="week" anchorDate={todayKey} events={[]} />,
+    );
+    const header = screen.getByRole("columnheader", {
+      name: new RegExp(`^${dayName}`, "i"),
+    });
+    const circle = within(header).getByText(String(today.getDate()));
+    expect(circle.className).toContain("bg-accent");
+  });
 });
 
 // ─── Month mode ───────────────────────────────────────────
@@ -326,6 +385,56 @@ describe("CalendarBoard — Month mode", () => {
     );
     expect(screen.getByRole("grid")).toBeInTheDocument();
     expect(screen.getAllByRole("gridcell").length).toBeGreaterThan(0);
+  });
+
+  it("marks today's date with an accent circle", () => {
+    const today = new Date();
+    const anchor = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
+    render(<CalendarBoard mode="month" anchorDate={anchor} events={[]} />);
+    const todayLabel = today.toLocaleDateString(undefined, {
+      month: "long",
+      day: "numeric",
+    });
+    const cell = screen.getByRole("gridcell", {
+      name: new RegExp(todayLabel, "i"),
+    });
+    const circle = within(cell).getByText(String(today.getDate()));
+    expect(circle.className).toContain("bg-accent");
+  });
+
+  it("announces today in the gridcell label", () => {
+    const today = new Date();
+    const anchor = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
+    render(<CalendarBoard mode="month" anchorDate={anchor} events={[]} />);
+    const todayLabel = today.toLocaleDateString(undefined, {
+      month: "long",
+      day: "numeric",
+    });
+    expect(
+      screen.getByRole("gridcell", {
+        name: new RegExp(`${todayLabel}, today`, "i"),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("turns +N more into a clickable day shortcut when onViewDay is set", () => {
+    mocks.eventIntersectsDate.mockImplementation(
+      (_event: CalendarEvent, dateKey: string) => dateKey === "2026-07-15",
+    );
+    const events = Array.from({ length: 5 }, (_, i) =>
+      createEvent({ id: `e${i}`, title: `Event ${i}` }),
+    );
+    const onViewDay = vi.fn();
+    render(
+      <CalendarBoard
+        mode="month"
+        anchorDate="2026-07-15"
+        events={events}
+        onViewDay={onViewDay}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "+2 more" }));
+    expect(onViewDay).toHaveBeenCalledWith("2026-07-15");
   });
 });
 

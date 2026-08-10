@@ -57,7 +57,7 @@ describe("CalendarEntryForm", () => {
       <CalendarEntryForm onSave={vi.fn()} onClose={vi.fn()} />,
     );
 
-    expect(screen.getByText("New calendar entry")).toBeInTheDocument();
+    expect(screen.getByText("New event")).toBeInTheDocument();
     expect(screen.getByLabelText("Title")).toBeInTheDocument();
     expect(screen.getByLabelText("Date")).toBeInTheDocument();
     expect(screen.getByLabelText("Start time")).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe("CalendarEntryForm", () => {
       />,
     );
 
-    expect(screen.getByText("Edit calendar entry")).toBeInTheDocument();
+    expect(screen.getByText("Edit event")).toBeInTheDocument();
     expect(screen.getByLabelText("Title")).toHaveValue("Team standup");
     expect(screen.getByLabelText("Notes")).toHaveValue("Daily sync");
     expect(
@@ -212,7 +212,7 @@ describe("CalendarEntryForm", () => {
 
     // Confirm dialog should appear
     expect(
-      screen.getByText("Delete this calendar entry?"),
+      screen.getByText("Delete this event?"),
     ).toBeInTheDocument();
 
     // Delete should not have been called yet

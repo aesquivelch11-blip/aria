@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as tasksRepo from "../db/repositories/tasks";
 import type { Task } from "../db/types";
+import { formatLocalDateKey } from "../lib/dateTime";
 import { formatDate } from "../lib/utils";
 import { HomeView } from "./HomeView";
 
@@ -79,11 +80,29 @@ vi.mock("../components/reminders/ReminderIndicator", () => ({
 }));
 vi.mock("../components/calendar/CalendarEventList", () => ({
   CalendarEventList: ({
+    date,
     heading,
     variant,
-  }: { heading?: string; variant?: string }) => (
+    onOpenEvent,
+  }: {
+    date: string;
+    heading?: string;
+    variant?: string;
+    onOpenEvent?: (context: { date: string; event: unknown }) => void;
+  }) => (
     <div>
-      Calendar {heading} {variant}
+      <span>Calendar</span>
+      <span>{heading}</span>
+      <span>{variant}</span>
+      <span data-testid="home-schedule-date">{date}</span>
+      <button
+        type="button"
+        onClick={() =>
+          onOpenEvent?.({ date, event: { id: "e-home", title: "Home event" } })
+        }
+      >
+        Open Home event
+      </button>
     </div>
   ),
 }));
@@ -121,9 +140,17 @@ vi.mock("../components/tasks/TaskItem", () => ({
 vi.mock("../components/home/QuickTaskInput", () => ({
   QuickTaskInput: ({
     onCreated,
-  }: { onCreated: () => void | Promise<void> }) => (
+    dueDate,
+    placeholder,
+  }: {
+    onCreated: () => void | Promise<void>;
+    dueDate?: string;
+    placeholder?: string;
+  }) => (
     <div>
-      Quick task input
+      <span>Quick task input</span>
+      <span data-testid="quick-task-due-date">{dueDate ?? "today"}</span>
+      <span>{placeholder}</span>
       <button type="button" onClick={() => void onCreated()}>
         Simulate quick task
       </button>
@@ -166,6 +193,7 @@ function renderHome(
     onOpenGoal: (id: number) => void;
     onOpenGoals: () => void;
     onOpenNotes: () => void;
+    onOpenCalendarEvent: (context: { date: string; event: unknown }) => void;
   }> = {},
 ) {
   return render(
@@ -176,6 +204,7 @@ function renderHome(
       onOpenGoal={overrides.onOpenGoal ?? vi.fn()}
       onOpenGoals={overrides.onOpenGoals ?? vi.fn()}
       onOpenNotes={overrides.onOpenNotes ?? vi.fn()}
+      onOpenCalendarEvent={overrides.onOpenCalendarEvent ?? vi.fn()}
     />,
   );
 }
@@ -201,7 +230,9 @@ describe("HomeView", () => {
       screen.getByRole("status", { name: "Loading Home tasks" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Daily check-in")).toBeInTheDocument();
-    expect(screen.getByText("Calendar Schedule plain")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("home-schedule-date"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Open mocked goal" }),
     ).toBeInTheDocument();
@@ -377,8 +408,18 @@ describe("HomeView", () => {
       "desk:grid-cols-[minmax(0,1fr)_var(--layout-rail-standard)]",
     );
     expect(screen.getByTestId("home-primary")).toHaveTextContent(
-      "Daily check-inCalendar Schedule plainOpen mocked reminder",
+      "Daily check-in",
     );
+    expect(screen.getByTestId("home-primary")).toHaveTextContent(
+      "Open mocked reminder",
+    );
+    const surface = screen.getByTestId("home-task-surface");
+    expect(surface).toHaveTextContent("Calendar");
+    expect(surface).toHaveTextContent("Schedule");
+    expect(surface).toHaveTextContent("plain");
+    expect(surface).toHaveTextContent("Open mocked reminder");
+    expect(surface).not.toHaveTextContent("Daily check-in");
+    expect(surface).not.toHaveTextContent("Focus field");
     expect(screen.getByTestId("home-secondary")).toHaveTextContent(
       "Open mocked goalOpen GoalsOpen mocked noteOpen Notes",
     );
@@ -447,6 +488,7 @@ describe("HomeView", () => {
         onOpenGoal={vi.fn()}
         onOpenGoals={vi.fn()}
         onOpenNotes={vi.fn()}
+        onOpenCalendarEvent={vi.fn()}
       />,
     );
 
@@ -462,7 +504,7 @@ describe("HomeView", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Tomorrow's tasks" }),
+        screen.getByRole("heading", { name: "Tomorrow" }),
       ).toBeInTheDocument();
       expect(screen.getByText("Tomorrow task")).toBeInTheDocument();
       expect(tomorrowTab).toHaveAttribute("aria-selected", "true");
@@ -490,6 +532,60 @@ describe("HomeView", () => {
 
     fireEvent.keyDown(tomorrow, { key: "ArrowLeft" });
     await waitFor(() => expect(today).toHaveAttribute("aria-selected", "true"));
+  });
+
+  it("passes the selected tab's exact local date into Schedule", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-17T12:00:00"));
+    renderHome();
+
+    expect(screen.getByTestId("home-schedule-date")).toHaveTextContent(
+      "2026-07-17",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Tomorrow" }));
+    expect(screen.getByTestId("home-schedule-date")).toHaveTextContent(
+      "2026-07-18",
+    );
+  });
+
+  it("binds Quick Task's due date to the selected tab's day", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-17T12:00:00"));
+    renderHome();
+
+    expect(screen.getByTestId("quick-task-due-date")).toHaveTextContent(
+      "today",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Tomorrow" }));
+    expect(screen.getByTestId("quick-task-due-date")).toHaveTextContent(
+      "2026-07-18",
+    );
+  });
+
+  it("hands the exact date and event context to the calendar handoff", async () => {
+    const onOpenCalendarEvent = vi.fn();
+    renderHome({ onOpenCalendarEvent });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open Home event" }),
+    );
+    expect(onOpenCalendarEvent).toHaveBeenCalledWith({
+      date: formatLocalDateKey(),
+      event: { id: "e-home", title: "Home event" },
+    });
+  });
+
+  it("keeps TodayHabits and DailyCheckIn outside the Day overview", async () => {
+    renderHome();
+    await screen.findByText("Write implementation plan");
+
+    const surface = screen.getByTestId("home-task-surface");
+    expect(surface).not.toHaveTextContent("Daily check-in");
+    expect(surface).not.toHaveTextContent("Focus field");
+    expect(screen.getByText("Daily check-in")).toBeInTheDocument();
+    expect(screen.getByText("Focus field")).toBeInTheDocument();
   });
 
   it("keeps ambient Home text bare — no card around the greeting or supporting rail", async () => {
@@ -525,6 +621,7 @@ describe("HomeView with TodayHabits", () => {
         onOpenGoal={vi.fn()}
         onOpenGoals={vi.fn()}
         onOpenNotes={vi.fn()}
+        onOpenCalendarEvent={vi.fn()}
       />,
     );
     await waitFor(() => {

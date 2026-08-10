@@ -193,3 +193,59 @@ export function shiftCalendarAnchor(
   }
   return formatLocalDateKey(new Date(year, month - 1 + direction, 1, 12));
 }
+
+/**
+ * Compact, locale-independent hour label for the week time gutter:
+ * 0 → "12a", 9 → "9a", 12 → "12p", 23 → "11p".
+ */
+export function formatHourLabel(hour: number): string {
+  const display = hour % 12 === 0 ? 12 : hour % 12;
+  return `${display}${hour < 12 ? "a" : "p"}`;
+}
+
+/**
+ * Orientation label for the Calendar toolbar. Month: "August 2026".
+ * Today: "August 7, 2026". Week: the visible range, collapsing the
+ * month when start and end share one ("Aug 2 – 8, 2026").
+ */
+export function formatCalendarAnchorLabel(
+  anchorDate: string,
+  mode: CalendarViewMode,
+): string {
+  const [year, month, day] = anchorDate.split("-").map(Number);
+  const anchor = new Date(year, month - 1, day, 12, 0, 0, 0);
+
+  if (mode === "month") {
+    return anchor.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+  }
+  if (mode === "today") {
+    return anchor.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+
+  // Week: label the visible range, not just the anchor's month.
+  const weekStart = addLocalDays(anchor, -anchor.getDay());
+  const weekEnd = addLocalDays(weekStart, 6);
+  const startLabel = weekStart.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  const endLabel = weekEnd.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  if (
+    weekStart.getMonth() === weekEnd.getMonth() &&
+    weekStart.getFullYear() === weekEnd.getFullYear()
+  ) {
+    return `${startLabel} – ${weekEnd.getDate()}, ${weekEnd.getFullYear()}`;
+  }
+  return `${startLabel} – ${endLabel}`;
+}

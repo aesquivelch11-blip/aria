@@ -179,7 +179,10 @@ describe("CalendarEventList", () => {
     render(<CalendarEventList date="2026-07-16" />);
 
     const link = await screen.findByRole("link", { name: "Google Meet" });
-    expect(link).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+    expect(link).toHaveAttribute(
+      "href",
+      "https://meet.google.com/abc-defg-hij",
+    );
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
@@ -193,7 +196,11 @@ describe("CalendarEventList", () => {
           startTime: "2026-07-16T14:00:00Z",
           endTime: "2026-07-16T15:00:00Z",
           allDay: false,
-          attendees: ["alice@example.com", "bob@example.com", "carol@example.com"],
+          attendees: [
+            "alice@example.com",
+            "bob@example.com",
+            "carol@example.com",
+          ],
         },
       ],
       source: "network",
@@ -258,6 +265,82 @@ describe("CalendarEventList", () => {
       "border",
       "rounded-button",
     );
+  });
+
+  it("renders a compact section heading at h4 level", async () => {
+    mocks.getEventsForDate.mockResolvedValue({
+      events: [],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+
+    render(
+      <CalendarEventList
+        date="2026-07-16"
+        heading="Schedule"
+        variant="plain"
+        compact
+      />,
+    );
+
+    expect(
+      await screen.findByRole("heading", { level: 4, name: "Schedule" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+  });
+
+  it("activates event rows as accessible actions with the exact date and event context", async () => {
+    const event = {
+      id: "standup",
+      title: "Team stand-up",
+      startTime: "2026-07-16T09:00:00Z",
+      endTime: "2026-07-16T09:30:00Z",
+      allDay: false,
+    };
+    mocks.getEventsForDate.mockResolvedValue({
+      events: [event],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+    const onOpenEvent = vi.fn();
+
+    render(<CalendarEventList date="2026-07-16" onOpenEvent={onOpenEvent} />);
+
+    const row = await screen.findByRole("button", {
+      name: /Team stand-up/,
+    });
+    expect(row).toHaveClass("pressable");
+    fireEvent.click(row);
+
+    expect(onOpenEvent).toHaveBeenCalledWith({ date: "2026-07-16", event });
+  });
+
+  it("keeps the Meet link separate from row activation", async () => {
+    const event = {
+      id: "meet-event",
+      title: "Video call",
+      startTime: "2026-07-16T10:00:00Z",
+      endTime: "2026-07-16T11:00:00Z",
+      allDay: false,
+      meetUrl: "https://meet.google.com/abc-defg-hij",
+    };
+    mocks.getEventsForDate.mockResolvedValue({
+      events: [event],
+      source: "network",
+      syncedAt: null,
+      issue: null,
+    });
+    const onOpenEvent = vi.fn();
+
+    render(<CalendarEventList date="2026-07-16" onOpenEvent={onOpenEvent} />);
+
+    const link = await screen.findByRole("link", { name: "Google Meet" });
+    expect(link.closest("button")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Video call/ }));
+    expect(onOpenEvent).toHaveBeenCalledWith({ date: "2026-07-16", event });
   });
 
   it("shows a recoverable error and retries the schedule load", async () => {

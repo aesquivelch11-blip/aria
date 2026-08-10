@@ -51,7 +51,7 @@ export function QuickTaskInput({
   };
 
   return (
-    <form className="mb-4" onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit}>
       <label className="sr-only" htmlFor="quick-task-title">
         Quick task title
       </label>

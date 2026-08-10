@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import type { CalendarEventContext } from "./components/calendar/CalendarEventList";
 import { AppShell } from "./components/layout/AppShell";
 import { RouteSkeleton } from "./components/layout/RouteSkeleton";
 import { Sidebar, type ViewId } from "./components/layout/Sidebar";
@@ -96,6 +97,11 @@ export default function App() {
     (goalId: number) => navigateTo({ type: "goal", id: goalId }),
     [navigateTo],
   );
+  const onOpenCalendarEvent = useCallback(
+    (context: CalendarEventContext) =>
+      navigateTo({ type: "calendar", date: context.date }),
+    [navigateTo],
+  );
 
   const pendingNoteId = navigationIntent?.type === "note" ? navigationIntent.id : null;
   const pendingTaskId = navigationIntent?.type === "task" ? navigationIntent.id : null;
@@ -112,6 +118,8 @@ export default function App() {
   const pendingDatabaseRowId =
     navigationIntent?.type === "database_row" ? navigationIntent.id : null;
   const pendingHabitId = navigationIntent?.type === "habit" ? navigationIntent.id : null;
+  const pendingCalendarDate =
+    navigationIntent?.type === "calendar" ? navigationIntent.date : null;
 
   if (!onboarded) {
     return (
@@ -135,6 +143,7 @@ export default function App() {
         onOpenGoal={onOpenGoal}
         onOpenGoals={() => setActiveView("goals")}
         onOpenNotes={() => setActiveView("notes")}
+        onOpenCalendarEvent={onOpenCalendarEvent}
       />
     ),
     goals: (
@@ -168,7 +177,10 @@ export default function App() {
     ),
     calendar: (
       <Suspense fallback={<RouteSkeleton aria-label="Loading view" />}>
-        <CalendarView />
+        <CalendarView
+          initialDate={pendingCalendarDate}
+          onInitialDateHandled={consumeNavigationIntent}
+        />
       </Suspense>
     ),
     habits: (

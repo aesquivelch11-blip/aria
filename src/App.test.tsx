@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -121,10 +122,12 @@ vi.mock("./views/HomeView", () => ({
     onOpenNote,
     onOpenTask,
     onOpenGoal,
+    onOpenCalendarEvent,
   }: {
     onOpenNote: (noteId: number) => void;
     onOpenTask: (taskId: number) => void;
     onOpenGoal: (goalId: number) => void;
+    onOpenCalendarEvent: (context: { date: string; event: unknown }) => void;
   }) => (
     <div>
       <button type="button" onClick={() => onOpenNote(42)}>
@@ -135,6 +138,17 @@ vi.mock("./views/HomeView", () => ({
       </button>
       <button type="button" onClick={() => onOpenGoal(19)}>
         Open Home goal
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onOpenCalendarEvent({
+            date: "2026-07-16",
+            event: { id: "e1", title: "Standup" },
+          })
+        }
+      >
+        Open Home event
       </button>
     </div>
   ),
@@ -163,7 +177,19 @@ vi.mock("./views/TasksView", () => ({
   ),
 }));
 vi.mock("./views/CalendarView", () => ({
-  CalendarView: () => <div>Calendar</div>,
+  CalendarView: ({
+    initialDate,
+    onInitialDateHandled,
+  }: {
+    initialDate?: string | null;
+    onInitialDateHandled?: () => void;
+  }) => {
+    const [displayedInitialDate] = useState(initialDate);
+    useEffect(() => {
+      if (initialDate != null) onInitialDateHandled?.();
+    }, [initialDate, onInitialDateHandled]);
+    return <div>Calendar (initial: {displayedInitialDate ?? "none"})</div>;
+  },
 }));
 vi.mock("./views/DatabasesView", () => ({
   DatabasesView: ({
@@ -232,6 +258,23 @@ describe("App recent note navigation", () => {
       screen.getByRole("button", { name: "Search: database row result" }),
     );
     expect(await screen.findByText(/initial row: 55/)).toBeInTheDocument();
+  });
+
+  it("opens Calendar anchored to the handed-off event's date and clears the intent", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Home event" }));
+    expect(
+      await screen.findByText("Calendar (initial: 2026-07-16)"),
+    ).toBeInTheDocument();
+
+    // The handoff intent is consumed: revisiting Calendar via the sidebar
+    // starts at today's anchor again.
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(
+      await screen.findByText("Calendar (initial: none)"),
+    ).toBeInTheDocument();
   });
 });
 

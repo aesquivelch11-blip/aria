@@ -94,7 +94,7 @@ One global accent outline (`:focus-visible`, index.css) — never stack Tailwind
 - Daily A/B/C choices use `DailyLevelChoice` everywhere.
 - Project and Mission selectable surfaces use `InteractiveCard` with the 20px comfortable inset.
 - Modal/search backdrops and elevated surfaces use `DialogBackdrop` and `DialogSurface`; Search alone adds `glass`.
-- Home/Notes support rails use 18rem; Goals' mission rail uses 16rem.
+- Home and Notes support rails use 18rem; Goals' mission rail uses 16rem. Interactive task and habit rows use the accent-surface-subtle hover treatment so feedback remains visible on both surface tiers.
 
 ## Goals workspace contract
 
@@ -114,16 +114,17 @@ One global accent outline (`:focus-visible`, index.css) — never stack Tailwind
 
 ## Home tab contract
 
-- Greeting and daily focus remain the open emotional entry; no card surrounds them.
-- The elevated Today's Tasks surface is Home's single visual anchor. The first overdue task leads; otherwise the first task due today leads.
-- Overdue tasks always retain their due-date metadata and warning semantics, including compact rows.
+- Greeting and daily focus remain the open emotional entry: spacious, bare, immediate, and personalized by the current date/time. No card surrounds them and Home has no whole-view arrival animation.
+- The elevated Day overview is Home's single visual anchor. Its header keeps the selected-day title and honest rendered count on the left, with the Today/Tomorrow switch and Open Tasks action on the right.
+- The Today/Tomorrow tabs switch one complete selected day: tasks first, then schedule, followed by due reminders.
+- The first overdue task leads Today; otherwise the first task due on the selected day leads. The lead task uses a slightly stronger title treatment; overdue tasks always retain their due-date metadata and warning semantics, including compact rows.
 - Task completion is local and stable: the row confirms completion, remains for the 220ms completion motion, then leaves. Home never swaps to a full-page skeleton for a task mutation.
-- Initial task loading or failure is contained to the task surface. Calendar, Daily check-in, Goals, Reminders, and Recent Notes own independent loading/error states and remain available.
-- Quick Task remains due-today capture. A successful add refreshes only task data without hiding the rest of Home.
-- Home summaries preserve entity identity: task/reminder rows open the exact task, goal rows open the exact goal, and note rows open the exact note.
-- Schedule uses a concise Home heading; Calendar's full-date default remains unchanged outside Home.
-- Goals, Reminders, Schedule, and Recent Notes use divided open lists instead of nested bordered mini-cards.
-- Below `desk:`, Home is one column in this order: task anchor, reminders, schedule, Daily check-in, goals, recent notes. At `desk:` and wider, the supporting column is 18rem and contains goals/recent notes.
+- Task and Schedule loading/errors stay contained within the Day overview; their failures do not hide its remaining content. Daily check-in, Goals, and Recent Notes retain independent loading/error states.
+- Quick Task follows the selected Day overview tab: Today captures due today; Tomorrow captures due tomorrow. A successful add refreshes only task data without hiding the rest of Home.
+- Event rows are accessible links into Calendar's selected-date context. Task/reminder rows open the exact task, goal rows open the exact goal, and note rows open the exact note.
+- Schedule uses a concise compact section heading and shows all events for the selected day, including all-day events. Calendar's full-date default remains unchanged outside Home.
+- The Day overview uses one continuous elevated surface with compact, divided task, schedule, and reminder sections rather than nested bordered mini-cards. Section boundaries use the standard 20px divider rhythm. Today Habits and Daily check-in remain separate sections below it.
+- Below `desk:`, Home is one column: arrival, Day overview, habits, Daily check-in, goals, recent notes. At `desk:` and wider, the supporting 18rem column contains goals/recent notes.
 - Daily check-in uses native disclosure per system, disables only the system being written, restores failed writes, and announces successful logging.
 
 ## Guardrails (npm run check)

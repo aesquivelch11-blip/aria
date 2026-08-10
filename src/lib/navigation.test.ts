@@ -15,4 +15,10 @@ describe("navigation intents", () => {
   ] as const)("routes %s to %s", (type, view) => {
     expect(viewForNavigationIntent({ type, id: 1 })).toBe(view);
   });
+
+  it("routes a calendar handoff to the calendar view", () => {
+    expect(
+      viewForNavigationIntent({ type: "calendar", date: "2026-07-16" }),
+    ).toBe("calendar");
+  });
 });
